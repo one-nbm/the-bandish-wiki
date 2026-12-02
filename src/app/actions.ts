@@ -1076,6 +1076,7 @@ export interface StagingBandishRecord {
   matched_bandish_id: string | null;
   approved_bandish_id: string | null;
   reviewer_notes: string | null;
+  raag_ang?: string | null;
   created_at: string;
   reviewed_at: string | null;
 }
@@ -1247,15 +1248,16 @@ export async function approveStagingBandish(
   const normalizedComposer = finalData.composer.trim() || "unknown";
   const book = finalData.book.trim() || null;
 
-  // Fetch provenance metadata (300 DPI scan crop URL & printed book page) from staging row
+  // Fetch provenance metadata (300 DPI scan crop URL, printed book page & raag_ang) from staging row
   const { data: stagingMeta } = await supabaseAdmin
     .from('staging_bandishes')
-    .select('scan_image_url, book_page')
+    .select('scan_image_url, book_page, raag_ang')
     .eq('id', stagingId)
     .single();
 
   const scanImageUrl = stagingMeta?.scan_image_url ?? null;
   const sourcePage = stagingMeta?.book_page ? String(stagingMeta.book_page) : null;
+  const raagAng = stagingMeta?.raag_ang ? String(stagingMeta.raag_ang).trim() : null;
 
   let targetBandishId: string;
 
@@ -1272,6 +1274,7 @@ export async function approveStagingBandish(
     };
     if (scanImageUrl) updatePayload.scan_image_url = scanImageUrl;
     if (sourcePage) updatePayload.source_page = sourcePage;
+    if (raagAng) updatePayload.raag_ang = raagAng;
 
     const { data: updated, error: updateErr } = await supabaseAdmin
       .from('bandishes')
@@ -1298,6 +1301,7 @@ export async function approveStagingBandish(
           id: newId,
           title,
           raag,
+          raag_ang: raagAng,
           taal,
           lay: normalizedLay,
           composer: normalizedComposer,
@@ -1576,6 +1580,7 @@ export async function approveAllStagingBandishes(options: {
       id: newId,
       title,
       raag,
+      raag_ang: row.raag_ang ? String(row.raag_ang).trim() : null,
       taal,
       lay: normalizeLayArray(row.lay),
       composer: (row.composer || "").trim() || "unknown",
@@ -1760,6 +1765,334 @@ export async function submitOcrCorrectionReport(
       success: false,
       error: "Could not submit your correction right now. Please try again shortly.",
     };
+  }
+
+  revalidatePath("/editor");
+  return { success: true };
+}
+
+// ─── Integrated Role Applications (Contributor / Admin) ────────────────────
+
+export interface RoleApplicationRecord {
+  id: string;
+  applicant_email: string;
+  applicant_name: string;
+  requested_role: "contributor" | "admin";
+  musical_background: string;
+  motivation: string;
+  reference_links: string | null;
+  status: "pending" | "approved" | "rejected";
+  reviewer_email: string | null;
+  reviewer_notes: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export async function submitRoleApplication(payload: {
+  requestedRole?: "contributor";
+  applicantName: string;
+  musicalBackground: string;
+  motivation: string;
+  referenceLinks?: string;
+  website?: string;
+}): Promise<{ success: boolean; error?: string; data?: RoleApplicationRecord }> {
+  if (payload.website && payload.website.trim().length > 0) {
+    return { success: true };
+  }
+
+  const auth = await getAuthenticatedUserWithRole();
+  if (!auth.user?.email || !auth.supabaseAdmin) {
+    return { success: false, error: "Please sign in first before applying to become an Editor." };
+  }
+
+  if (payload.requestedRole && payload.requestedRole !== "contributor") {
+    return { success: false, error: "Administrator access is invite-only." };
+  }
+  if (auth.role === "admin") {
+    return { success: false, error: "You already hold Administrator privileges." };
+  }
+  if (auth.role === "contributor") {
+    return { success: false, error: "You already hold Editor (Contributor) privileges. Administrator access is invite-only." };
+  }
+
+  const requestedRole: "contributor" = "contributor";
+
+  const applicantName = (payload.applicantName || "").trim();
+  const musicalBackground = (payload.musicalBackground || "").trim();
+  const motivation = (payload.motivation || "").trim();
+  const referenceLinks = (payload.referenceLinks || "").trim() || null;
+
+  if (applicantName.length < 2) {
+    return { success: false, error: "Please enter your full name." };
+  }
+  if (musicalBackground.length < 15) {
+    return { success: false, error: "Please share a brief overview of your Hindustani classical music background (at least 15 characters)." };
+  }
+  if (motivation.length < 15) {
+    return { success: false, error: "Please tell us what you hope to contribute or help curate (at least 15 characters)." };
+  }
+  if (musicalBackground.length > 3000 || motivation.length > 3000 || (referenceLinks && referenceLinks.length > 1000)) {
+    return { success: false, error: "One or more fields exceed the maximum length." };
+  }
+
+  const { data: existingPending } = await auth.supabaseAdmin
+    .from("role_applications")
+    .select("id, requested_role")
+    .eq("applicant_email", auth.user.email)
+    .eq("status", "pending")
+    .limit(1);
+
+  if (existingPending && existingPending.length > 0) {
+    return {
+      success: false,
+      error: `You already have a pending ${existingPending[0].requested_role} application under review.`,
+    };
+  }
+
+  const { data, error } = await auth.supabaseAdmin
+    .from("role_applications")
+    .insert([
+      {
+        applicant_email: auth.user.email,
+        applicant_name: applicantName,
+        requested_role: requestedRole,
+        musical_background: musicalBackground,
+        motivation,
+        reference_links: referenceLinks,
+        status: "pending",
+      },
+    ])
+    .select()
+    .single();
+
+  if (error || !data) {
+    console.error("submitRoleApplication error:", error);
+    return { success: false, error: "Could not submit your application right now. Please try again." };
+  }
+
+  revalidatePath("/editor");
+  return { success: true, data: data as RoleApplicationRecord };
+}
+
+export async function getMyRoleApplications(): Promise<{
+  success: boolean;
+  data: RoleApplicationRecord[];
+  error?: string;
+}> {
+  const auth = await getAuthenticatedUserWithRole();
+  if (!auth.user?.email || !auth.supabaseAdmin) {
+    return { success: false, data: [], error: "Not authenticated." };
+  }
+
+  const { data, error } = await auth.supabaseAdmin
+    .from("role_applications")
+    .select("*")
+    .eq("applicant_email", auth.user.email)
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  if (error) {
+    console.error("getMyRoleApplications error:", error);
+    return { success: false, data: [], error: error.message };
+  }
+
+  return { success: true, data: (data as RoleApplicationRecord[]) || [] };
+}
+
+export async function getPendingRoleApplications(): Promise<{
+  success: boolean;
+  data: RoleApplicationRecord[];
+  error?: string;
+}> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, data: [], error: error ?? "Unauthorized" };
+  }
+
+  const { data, error: dbErr } = await supabaseAdmin
+    .from("role_applications")
+    .select("*")
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
+
+  if (dbErr) {
+    console.error("getPendingRoleApplications error:", dbErr);
+    return { success: false, data: [], error: dbErr.message };
+  }
+
+  return { success: true, data: (data as RoleApplicationRecord[]) || [] };
+}
+
+export async function approveRoleApplication(
+  applicationId: string,
+  reviewerNotes?: string
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, error, supabaseAdmin, user } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin || !user?.email) {
+    return { success: false, error: error ?? "Unauthorized" };
+  }
+
+  const { data: app, error: fetchErr } = await supabaseAdmin
+    .from("role_applications")
+    .select("*")
+    .eq("id", applicationId)
+    .single();
+
+  if (fetchErr || !app) {
+    return { success: false, error: "Application not found." };
+  }
+
+  const { error: editorErr } = await supabaseAdmin
+    .from("editors")
+    .upsert(
+      {
+        email: app.applicant_email,
+        role: app.requested_role,
+      },
+      { onConflict: "email" }
+    );
+
+  if (editorErr) {
+    console.error("approveRoleApplication editors upsert error:", editorErr);
+    return { success: false, error: "Failed to grant role privileges." };
+  }
+
+  const { error: updateErr } = await supabaseAdmin
+    .from("role_applications")
+    .update({
+      status: "approved",
+      reviewer_email: user.email,
+      reviewer_notes: reviewerNotes?.trim() || null,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", applicationId);
+
+  if (updateErr) {
+    console.error("approveRoleApplication status update error:", updateErr);
+    return { success: false, error: "Role granted, but failed to update application status." };
+  }
+
+  revalidatePath("/editor");
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function denyRoleApplication(
+  applicationId: string,
+  reviewerNotes?: string
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, error, supabaseAdmin, user } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin || !user?.email) {
+    return { success: false, error: error ?? "Unauthorized" };
+  }
+
+  const { error: updateErr } = await supabaseAdmin
+    .from("role_applications")
+    .update({
+      status: "rejected",
+      reviewer_email: user.email,
+      reviewer_notes: reviewerNotes?.trim() || null,
+      reviewed_at: new Date().toISOString(),
+    })
+    .eq("id", applicationId);
+
+  if (updateErr) {
+    console.error("denyRoleApplication error:", updateErr);
+    return { success: false, error: "Failed to reject application." };
+  }
+
+  revalidatePath("/editor");
+  return { success: true };
+}
+
+// ─── Integrated Public Bandish Submission (Replaces External Google Form) ──
+
+export async function submitPublicBandish(payload: {
+  title: string;
+  raag: string;
+  raag_ang?: string;
+  taal: string;
+  lay: string[];
+  composer: string;
+  tradition?: string;
+  book?: string;
+  lyrics: { devanagari: string; english: string };
+  submitterName?: string;
+  submitterEmail?: string;
+  notes?: string;
+  website?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  if (payload.website && payload.website.trim().length > 0) {
+    return { success: true };
+  }
+
+  const title = (payload.title || "").trim();
+  const raag = (payload.raag || "").trim();
+  const taal = (payload.taal || "").trim();
+  const devanagari = (payload.lyrics?.devanagari || "").trim();
+  const english = (payload.lyrics?.english || "").trim();
+
+  if (!title || !raag || !taal || (!devanagari && !english)) {
+    return {
+      success: false,
+      error: "Please fill in the Title, Raag, Taal, and at least one lyrics field.",
+    };
+  }
+
+  if (title.length > 200 || devanagari.length > 8000 || english.length > 8000) {
+    return { success: false, error: "Submission exceeds maximum field length." };
+  }
+
+  const auth = await getAuthenticatedUserWithRole();
+  if (!auth.user?.email) {
+    return {
+      success: false,
+      error: "Please sign in to submit a bandish.",
+    };
+  }
+
+  const supabaseAdmin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const contributorEmail = auth.user.email;
+  const contributorName =
+    (payload.submitterName || "").trim() ||
+    auth.user.user_metadata?.contributor_name ||
+    auth.user.email.split("@")[0] ||
+    "Community Contributor";
+
+  const raagAng = (payload.raag_ang || "").trim() || null;
+
+  const { error: insertErr } = await supabaseAdmin.from("contributions").insert([
+    {
+      type: "new_bandish",
+      status: "pending",
+      title,
+      data: {
+        title,
+        raag,
+        raag_ang: raagAng,
+        taal,
+        lay: normalizeLayArray(payload.lay),
+        composer: (payload.composer || "").trim() || "unknown",
+        tradition: normalizeTradition(payload.tradition || "N/A"),
+        book: (payload.book || "").trim() || null,
+        lyrics: { devanagari, english },
+        youtube_renditions: [],
+        contributor: contributorName,
+        source_type: "human",
+      },
+      contributor_email: contributorEmail,
+      contributor_name: contributorName,
+      contributor_notes: (payload.notes || "").trim() || "[Community Submission]",
+    },
+  ]);
+
+  if (insertErr) {
+    console.error("submitPublicBandish error:", insertErr);
+    return { success: false, error: "Could not submit your bandish right now. Please try again shortly." };
   }
 
   revalidatePath("/editor");

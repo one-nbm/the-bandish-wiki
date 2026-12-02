@@ -10,6 +10,7 @@ interface NormalizedBandish {
   id: string;
   title: string;
   raag: string;
+  raag_ang?: string | null;
   taal?: string;
   lay?: string[];
   composer?: string;
@@ -155,6 +156,7 @@ export default function BulkUploadClient() {
         id,
         title: item.title ? String(item.title).trim() : `Untitled #${idx + 1}`,
         raag: item.raag ? String(item.raag).trim() : "Unknown",
+        raag_ang: item.raag_ang && String(item.raag_ang).trim() ? String(item.raag_ang).trim() : null,
         taal: normalizeTaal(item.taal),
         lay,
         composer: item.composer ? String(item.composer).trim() : "unknown",
@@ -532,7 +534,7 @@ export default function BulkUploadClient() {
                         }
                       }}
                       placeholder={`[\n  {\n    "title": "Example Composition",\n    "raag": "Yaman",\n    "taal": "Tintaal",\n    "lay": ["Madhyalay"]\n  }\n]`}
-                      className="w-full bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white px-6 py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-400 min-h-[260px] font-mono text-sm resize-y m3-scrollbar leading-relaxed"
+                      className="w-full bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white px-6 py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-500 dark:placeholder-gray-400 min-h-[260px] font-mono text-sm resize-y m3-scrollbar leading-relaxed"
                       data-lenis-prevent="true"
                       onWheel={(e: React.WheelEvent) => e.stopPropagation()}
                       onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
@@ -791,7 +793,7 @@ export default function BulkUploadClient() {
                               <td className="py-3.5 px-4 font-bold text-gray-900 dark:text-white max-w-[200px]">
                                 <div className="truncate">{item.bandish.title}</div>
                                 {item.bandish.is_published === false && (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 dark:bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-500/20 dark:border-amber-400/20 uppercase tracking-wider mt-0.5">
+                                  <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 dark:bg-amber-400/10 px-2 py-0.5 rounded-full border border-amber-500/20 dark:border-amber-400/20 uppercase tracking-wider mt-0.5">
                                     <span className="material-symbols-rounded text-[11px]">lock</span> Admin Only
                                   </span>
                                 )}
@@ -815,7 +817,7 @@ export default function BulkUploadClient() {
                                   </div>
                                 )}
                                 {item.bandish.book && (
-                                  <div className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1 mt-0.5">
+                                  <div className="text-xs text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1 mt-0.5">
                                     <span className="material-symbols-rounded text-[11px]">menu_book</span>
                                     {item.bandish.book}
                                   </div>

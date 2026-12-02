@@ -9,18 +9,13 @@ import { motion } from "framer-motion";
 export default function Navbar({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLoginPage = pathname === "/login";
-  const [showTitle, setShowTitle] = useState(pathname !== "/");
+  const [browsingHome, setBrowsingHome] = useState(false);
 
   useEffect(() => {
-    if (pathname !== "/") {
-      setShowTitle(true);
-      return;
-    }
-    
-    setShowTitle(false);
+    if (pathname !== "/") return;
 
-    const handleStart = () => setShowTitle(true);
-    const handleReset = () => setShowTitle(false);
+    const handleStart = () => setBrowsingHome(true);
+    const handleReset = () => setBrowsingHome(false);
 
     window.addEventListener("start-browsing", handleStart);
     window.addEventListener("reset-browsing", handleReset);
@@ -31,8 +26,10 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
     };
   }, [pathname]);
 
+  const showTitle = pathname !== "/" || browsingHome;
+
   return (
-    <header className="relative w-full z-50 bg-transparent transition-colors duration-500">
+    <header className="relative w-full z-40 bg-transparent transition-colors duration-500">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 flex items-center justify-between gap-3 relative">
         <Link
           href="/"
@@ -40,11 +37,12 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
           onClick={(e) => {
             if (pathname === "/") {
               e.preventDefault();
+              setBrowsingHome(false);
               window.dispatchEvent(new Event("reset-browsing"));
               window.scrollTo({ top: 0, behavior: "smooth" });
             }
           }}
-          className="inline-flex items-center gap-3 hover:opacity-85 transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] hover:scale-105 active:scale-95 shrink-0 relative z-10"
+          className="inline-flex items-center gap-3 hover:opacity-85 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 active:scale-95 shrink-0 relative z-10 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
         >
           <Image
             src="/icon.svg"
@@ -57,15 +55,15 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
         </Link>
 
         {/* Centered App Title for Layout Animation */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none hidden lg:flex">
+        <div className="absolute inset-0 items-center justify-center pointer-events-none hidden lg:flex">
           {showTitle && (
-            <motion.h2 
+            <motion.span
               layoutId="app-title"
-              className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight pointer-events-auto m-0" 
+              className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight pointer-events-auto m-0"
               style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
             >
               The Bandish Wiki
-            </motion.h2>
+            </motion.span>
           )}
         </div>
 

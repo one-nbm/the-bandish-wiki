@@ -79,13 +79,13 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
 
       {submissions.length === 0 ? (
         <div className="text-center py-12 px-4 border border-dashed border-gray-200 dark:border-m3-surface-high-dark rounded-2xl">
-          <span className="material-symbols-rounded text-4xl text-gray-400 dark:text-gray-500 mb-2 block">
+          <span className="material-symbols-rounded text-4xl text-gray-600 dark:text-gray-400 mb-2 block">
             post_add
           </span>
           <p className="text-sm sm:text-base font-bold text-gray-700 dark:text-gray-300">
             No submissions yet!
           </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 max-w-md mx-auto">
+          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 max-w-md mx-auto">
             When you add new bandishes, propose raag entries, or suggest edits to existing compositions, their review status will appear here.
           </p>
         </div>

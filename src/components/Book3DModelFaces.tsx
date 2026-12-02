@@ -175,7 +175,7 @@ export function Book3DModelFaces({
               {volumeBadge && (
                 <div className="mt-1.5 flex justify-center">
                   <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-widest uppercase border"
+                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[11px] font-bold tracking-widest uppercase border"
                     style={{
                       borderColor: `${coverTheme.goldTrim}60`,
                       background: `${coverTheme.goldTrim}15`,
@@ -291,7 +291,7 @@ export function Book3DModelFaces({
         <div className="w-full h-1 border-y border-white/20 bg-white/10 opacity-70" />
         <div className="flex-1 flex items-center justify-center my-4 overflow-hidden">
           <span
-            className="text-[10px] font-bold tracking-wider uppercase whitespace-nowrap rotate-90 truncate max-w-[220px]"
+            className="text-[11px] font-bold tracking-wider uppercase whitespace-nowrap rotate-90 truncate max-w-[220px]"
             style={{ color: coverTheme.textColor }}
           >
             {book.title}
@@ -310,7 +310,7 @@ export function Book3DModelFaces({
 
       {/* ================= 4. RIGHT FORE-EDGE (X = bookWidth, Pages Block) ================= */}
       <div
-        className="absolute left-0 top-0 flex flex-col justify-between overflow-hidden border-y border-amber-900/25 pointer-events-none"
+        className="absolute left-0 top-0 overflow-hidden border-y border-amber-900/25 pointer-events-none"
         style={{
           width: bookDepth,
           height: bookHeight,
@@ -318,15 +318,7 @@ export function Book3DModelFaces({
           transform: `translateX(${bookWidth - halfDepth}px) rotateY(90deg)`,
           backfaceVisibility: "hidden",
         }}
-      >
-        <div
-          className="w-full h-full opacity-40"
-          style={{
-            backgroundImage:
-              "repeating-linear-gradient(to bottom, #d4a373 0px, #d4a373 1px, transparent 1px, transparent 3px)",
-          }}
-        />
-      </div>
+      />
 
       {/* ================= 5. TOP PAGE BLOCK ================= */}
       <div

@@ -20,6 +20,7 @@ interface BandishRecord {
   id: string;
   title: string;
   raag: string;
+  raag_ang?: string | null;
   taal?: string | null;
   lay?: string | string[] | null;
   composer?: string | null;
@@ -371,6 +372,15 @@ export default async function BandishPage({
                 arrow_outward
               </span>
             </Link>
+
+            {bandish.raag_ang && bandish.raag_ang.trim() && (
+              <span
+                title={`Melodic ang / variant within Raag ${raagName}`}
+                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 text-sm font-bold"
+              >
+                <span>{bandish.raag_ang.trim()}</span>
+              </span>
+            )}
 
             {(taalDisplay || layDisplay) && (
               <div className="inline-flex flex-wrap items-center gap-2 px-4 min-h-[40px] rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-sm font-semibold text-gray-800 dark:text-gray-200">

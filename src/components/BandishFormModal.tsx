@@ -54,6 +54,7 @@ export default function BandishFormModal({
   // Self-contained Form States: Completely decoupled from parent page re-renders!
   const [formTitle, setFormTitle] = useState("");
   const [formRaag, setFormRaag] = useState("");
+  const [formRaagAng, setFormRaagAng] = useState("");
   const [formTaal, setFormTaal] = useState("");
   const [formLay, setFormLay] = useState("");
   const [formComposer, setFormComposer] = useState("");
@@ -139,6 +140,7 @@ export default function BandishFormModal({
       if (isEdit && bandish) {
         setFormTitle(bandish.title || "");
         setFormRaag(bandish.raag || "");
+        setFormRaagAng(bandish.raag_ang || "");
         setFormTaal(bandish.taal || "");
         setFormLay(Array.isArray(bandish.lay) ? bandish.lay.join(", ") : bandish.lay || "");
         setFormComposer(bandish.composer || "");
@@ -151,6 +153,7 @@ export default function BandishFormModal({
       } else {
         setFormTitle("");
         setFormRaag("");
+        setFormRaagAng("");
         setFormTaal("");
         setFormLay("");
         setFormComposer("");
@@ -214,6 +217,7 @@ export default function BandishFormModal({
     const payload: any = {
       title: formTitle.trim(),
       raag: formRaag.trim(),
+      raag_ang: formRaagAng.trim() || null,
       taal: normalizeTaal(formTaal),
       lay: normalizeLayArray(formLay),
       composer: formComposer.trim(),
@@ -376,6 +380,28 @@ export default function BandishFormModal({
                   placeholder="e.g. Des"
                   required
                   quickPills={["Yaman", "Bhairav", "Bageshri", "Bhoopali", "Darbari", "Kafi"]}
+                />
+                <FormCombobox
+                  label="Raag Ang (Optional)"
+                  value={formRaagAng}
+                  onChange={setFormRaagAng}
+                  suggestions={[
+                    "Bageshri Ang",
+                    "Malkauns Ang",
+                    "Bhairav Ang",
+                    "Marwa Ang",
+                    "Poorvi Ang",
+                    "Des Ang",
+                    "Kafi Ang",
+                    "Bilawal Ang",
+                    "Kalyan Ang",
+                    "Kanada Ang",
+                    "Sarang Ang",
+                    "Malhar Ang",
+                    "Todi Ang",
+                  ]}
+                  placeholder="e.g. Bageshri Ang, Bhairav Ang"
+                  quickPills={["Bageshri Ang", "Bhairav Ang", "Marwa Ang", "Des Ang", "Kafi Ang"]}
                 />
                 <FormCombobox
                   label="Taal"

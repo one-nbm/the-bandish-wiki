@@ -123,13 +123,13 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
       {/* List or Empty State */}
       {pendingList.length === 0 ? (
         <div className="text-center py-12 px-4 border border-dashed border-gray-200 dark:border-m3-surface-high-dark rounded-2xl">
-          <span className="material-symbols-rounded text-4xl text-gray-400 dark:text-gray-500 mb-2 block">
+          <span className="material-symbols-rounded text-4xl text-gray-600 dark:text-gray-400 mb-2 block">
             task_alt
           </span>
           <p className="text-sm sm:text-base font-bold text-gray-700 dark:text-gray-300">
             All caught up! No pending contributions.
           </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
             New submissions from contributors will appear here automatically for review.
           </p>
         </div>
@@ -251,11 +251,11 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                             {key} {isChanged && <span className="text-amber-600 dark:text-amber-400 font-bold ml-1">• Modified</span>}
                           </div>
                           <div className="text-gray-600 dark:text-gray-400 break-words">
-                            <span className="md:hidden font-bold block text-[10px] text-gray-400 mb-0.5">ORIGINAL:</span>
+                            <span className="md:hidden font-bold block text-xs text-gray-400 mb-0.5">ORIGINAL:</span>
                             {oldVal ? (typeof oldVal === "object" ? JSON.stringify(oldVal, null, 2) : String(oldVal)) : <span className="italic text-gray-400">Empty</span>}
                           </div>
                           <div className={`break-words font-medium ${isChanged ? "text-emerald-700 dark:text-emerald-300 font-bold" : "text-gray-900 dark:text-white"}`}>
-                            <span className="md:hidden font-bold block text-[10px] text-emerald-500 mb-0.5">PROPOSED:</span>
+                            <span className="md:hidden font-bold block text-xs text-emerald-500 mb-0.5">PROPOSED:</span>
                             {newVal ? (typeof newVal === "object" ? JSON.stringify(newVal, null, 2) : String(newVal)) : <span className="italic text-gray-400">Empty</span>}
                           </div>
                         </div>

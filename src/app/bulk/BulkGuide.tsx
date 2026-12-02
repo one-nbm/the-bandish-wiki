@@ -33,7 +33,8 @@ function CopyCodeButton({ code }: { code: string }) {
 const TOP_LEVEL_SNIPPET = `[
   {
     "title": "Jhananana Jhananana Jhana Jhana",
-    "raag": "Deepak",
+    "raag": "Chandrakauns",
+    "raag_ang": "Bageshri Ang",
     "taal": "Ada Chautaal",
     "lay": ["Drut"],
     "composer": "unknown",
@@ -65,6 +66,7 @@ const FULL_EXAMPLE_SNIPPET = `[
     "id": "c09a4db1-8f0d-44dc-aa1d-4314f2a2f161",
     "title": "Jhananan Jhan Jhananan Jhan Baaje",
     "raag": "Deshkar",
+    "raag_ang": null,
     "taal": "Tintaal",
     "lay": ["Madhyalay"],
     "composer": "unknown",
@@ -131,7 +133,8 @@ export default function BulkGuide() {
             {[
               { field: "id", type: "UUID (Optional)", desc: "A valid UUID v4 string. If omitted, one will be generated automatically." },
               { field: "title", type: "String (Required)", desc: "Capitalize the first letter of each word (Title Case)." },
-              { field: "raag", type: "String (Required)", desc: "Must match an existing Raag name (e.g. \"Yaman\", \"Bhairav\", \"Deshkar\")." },
+              { field: "raag", type: "String (Required)", desc: "Must match a canonical indexed Raag name (e.g. \"Yaman\", \"Bhairav\", \"Chandrakauns\")." },
+              { field: "raag_ang", type: "String (Optional)", desc: "Specific ang or melodic tradition when a raag has multiple variants (e.g. \"Bageshri Ang\", \"Bhairav Ang\", \"Todi Ang\"). Omit or set to null when not applicable." },
               { field: "taal", type: "String (Required)", desc: "The rhythmic cycle name (e.g. \"Tintaal\", \"Ektaal\", \"Jhaptaal\")." },
               { field: "lay", type: "Array of Strings", desc: "Tempo designations (e.g. [\"Vilambit\"], [\"Madhyalay\"], [\"Drut\"])." },
               { field: "composer", type: "String (Optional)", desc: "If unknown, defaults to \"unknown\". Otherwise, composer name with optional mudra." },
@@ -197,7 +200,7 @@ export default function BulkGuide() {
           <ul className="space-y-2 mb-4 list-disc list-inside text-gray-700 dark:text-gray-300 leading-relaxed">
             <li><strong className="text-gray-900 dark:text-white">url:</strong> Valid YouTube watch link (<code className="text-xs">https://www.youtube.com/watch?v=...</code>).</li>
             <li><strong className="text-gray-900 dark:text-white">artist:</strong> Full name of the vocalist/artist without honorific prefixes.</li>
-            <li><strong className="text-gray-900 dark:text-white">year:</strong> Optional recording year or decade as a string (e.g. "1975", "1980s").</li>
+            <li><strong className="text-gray-900 dark:text-white">year:</strong> Optional recording year or decade as a string (e.g. &ldquo;1975&rdquo;, &ldquo;1980s&rdquo;).</li>
             <li><strong className="text-gray-900 dark:text-white">isVideo:</strong> Boolean indicating video vs audio-only upload.</li>
             <li className="leading-loose"><strong className="text-gray-900 dark:text-white">bandishes:</strong> Array of titles performed in the recording.</li>
           </ul>

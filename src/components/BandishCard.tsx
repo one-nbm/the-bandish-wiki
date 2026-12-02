@@ -85,7 +85,7 @@ export const BandishCard = memo(({
           {/* Renditions Badge */}
           {renditionCount > 0 && (
             <div className="group/rendition relative flex items-center">
-              <div className="flex items-center gap-1 text-gray-400 dark:text-gray-500 px-1.5 h-8 rounded-full transition-all duration-200 cursor-default">
+              <div className="flex items-center gap-1 text-gray-600 dark:text-gray-400 px-1.5 h-8 rounded-full transition-all duration-200 cursor-default">
                 <span className="material-symbols-rounded text-[1.1rem]" style={{ fontVariationSettings: '"FILL" 1' }}>play_circle</span>
                 <span className="text-xs font-semibold leading-none">{renditionCount}</span>
               </div>
@@ -100,13 +100,15 @@ export const BandishCard = memo(({
 
           {/* Favorite Button */}
           <button
+            type="button"
             onClick={(e) => onToggleFavorite(e, bandish.id)}
-            className={`w-9 h-9 flex items-center justify-center rounded-full transition duration-200 hover:scale-110 active:scale-90 ${
+            aria-pressed={isFavorited}
+            className={`w-11 h-11 flex items-center justify-center rounded-full transition duration-200 hover:scale-105 active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
               isFavorited
                 ? "text-m3-error dark:text-m3-error-dark bg-m3-error/10 dark:bg-m3-error-dark/20"
-                : "text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+                : "text-gray-500 dark:text-gray-400 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark"
             }`}
-            aria-label="Toggle Favorite"
+            aria-label={isFavorited ? "Remove from favorites" : "Add to favorites"}
           >
             <span
               className="material-symbols-rounded text-[1.35rem] transition"
@@ -118,7 +120,7 @@ export const BandishCard = memo(({
         </div>
 
         <div className="flex justify-between items-start mb-3 pr-28 md:pr-36">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight text-balance">
             <Link
               href={bandishUrl}
               onClick={(e) => {
@@ -137,10 +139,14 @@ export const BandishCard = memo(({
         </div>
         <div className="flex flex-wrap gap-2 mb-5">
           <button
+            type="button"
             onClick={(e) => { e.stopPropagation(); onToggleFilter("raag", bandish.raag); }}
             className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95"
           >
             {bandish.raag}
+            {bandish.raag_ang && (
+              <span className="ml-1.5 font-semibold opacity-80">? {bandish.raag_ang}</span>
+            )}
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onToggleFilter("taal", bandish.taal); }}

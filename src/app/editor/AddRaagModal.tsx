@@ -237,7 +237,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
                           required
                           value={formName}
                           onChange={(e) => setFormName(e.target.value)}
-                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 font-bold"
+                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-500 dark:placeholder-gray-400 font-bold"
                           placeholder="e.g. Yaman"
                         />
                       </div>
@@ -306,7 +306,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
                           type="text" 
                           value={formAaroh}
                           onChange={(e) => setFormAaroh(e.target.value)}
-                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 font-mono text-sm"
+                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-500 dark:placeholder-gray-400 font-mono text-sm"
                           placeholder="e.g. S R G M P D N S'"
                         />
                       </div>
@@ -317,7 +317,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
                           type="text" 
                           value={formAvaroh}
                           onChange={(e) => setFormAvaroh(e.target.value)}
-                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 font-mono text-sm"
+                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-500 dark:placeholder-gray-400 font-mono text-sm"
                           placeholder="e.g. S' N D P M G R S"
                         />
                       </div>
@@ -330,7 +330,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
                       value={formDescription}
                       onChange={(e) => setFormDescription(e.target.value)}
                       rows={4}
-                      className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 resize-y m3-scrollbar"
+                      className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-6 py-4 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-500 dark:placeholder-gray-400 resize-y m3-scrollbar"
                       placeholder="General description, mood, rules, or historical context..."
                       data-lenis-prevent="true"
                       onWheel={(e: React.WheelEvent) => e.stopPropagation()}

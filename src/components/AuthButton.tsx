@@ -22,13 +22,19 @@ export default async function AuthButton() {
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  // If user is Admin: fetch total pending requests count
+  // If user is Admin: fetch total pending contributions + role applications count
   if (role === "admin") {
-    const { count } = await supabaseAdmin
-      .from("contributions")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "pending");
-    pendingRequestsCount = count || 0;
+    const [contribRes, roleAppsRes] = await Promise.all([
+      supabaseAdmin
+        .from("contributions")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "pending"),
+      supabaseAdmin
+        .from("role_applications")
+        .select("*", { count: "exact", head: true })
+        .eq("status", "pending"),
+    ]);
+    pendingRequestsCount = (contribRes.count || 0) + (roleAppsRes.count || 0);
   }
 
   // Fetch approved or deleted contributions for this user's email

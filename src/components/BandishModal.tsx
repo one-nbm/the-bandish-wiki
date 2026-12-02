@@ -1,71 +1,127 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import CopyButton from "@/components/CopyButton";
-import { ProvenanceBadge } from "@/components/ProvenanceBadge";
+import { ProvenanceBadge, type BandishSourceType } from "@/components/ProvenanceBadge";
 import { motion, useIsPresent } from "framer-motion";
-import { ReactLenis } from 'lenis/react';
-import { LENIS_OPTIONS } from './SmoothScrolling';
-
+import { ReactLenis } from "lenis/react";
+import { LENIS_OPTIONS } from "./SmoothScrolling";
 import { UserRole } from "@/app/actions";
 import { formatGharanaDisplay } from "@/utils/traditionFormatters";
 
+export interface BandishModalRecord {
+  id: string;
+  title: string;
+  raag: string;
+  raag_ang?: string | null;
+  taal?: string | null;
+  lay?: string[] | null;
+  composer?: string | null;
+  tradition?: string | null;
+  book?: string | null;
+  contributor?: string | null;
+  is_published?: boolean | null;
+  source_type?: BandishSourceType;
+  lyrics?: {
+    devanagari?: string | null;
+    english?: string | null;
+  } | null;
+}
+
 interface BandishModalProps {
-  bandish: any;
+  bandish: BandishModalRecord;
   sourceRect: DOMRect | null;
   isAdmin: boolean;
   userRole?: UserRole;
   onClose: () => void;
-  onEdit: (bandish: any) => void;
+  onEdit: (bandish: BandishModalRecord) => void;
 }
 
-export function BandishModal({ bandish, isAdmin, userRole, onClose, onEdit }: BandishModalProps) {
+const emptySubscribe = () => () => {};
+
+function slugifyRaagName(name: string): string {
+  return (name || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)+/g, "");
+}
+
+export function BandishModal({
+  bandish,
+  sourceRect,
+  isAdmin,
+  userRole,
+  onClose,
+  onEdit,
+}: BandishModalProps) {
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const isPresent = useIsPresent();
   const effectiveRole: UserRole = userRole || (isAdmin ? "admin" : "viewer");
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Escape key handler
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const timer = setTimeout(() => closeBtnRef.current?.focus(), 60);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      clearTimeout(timer);
+    };
   }, [onClose]);
 
-  return (
+  if (!isClient) return null;
+
+  const initialOffset =
+    sourceRect && typeof window !== "undefined"
+      ? {
+          x: sourceRect.left + sourceRect.width / 2 - window.innerWidth / 2,
+          y: sourceRect.top + sourceRect.height / 2 - window.innerHeight / 2,
+          scale: Math.max(0.45, Math.min(0.92, sourceRect.width / Math.min(768, window.innerWidth - 32))),
+        }
+      : { x: 0, y: 20, scale: 0.95 };
+
+  const raagSlug = slugifyRaagName(bandish.raag);
+
+  return createPortal(
     <motion.div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       onClick={onClose}
       aria-modal="true"
       role="dialog"
+      aria-label={bandish.title || "Bandish details"}
     >
-      {/* Backdrop */}
+      {/* Backdrop — no transform on blur container */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: isPresent ? 0.35 : 0.2, ease: "easeInOut" }}
-        className="absolute inset-0 bg-gray-900/20 dark:bg-black/60 backdrop-blur-sm"
-        style={{ willChange: "opacity" }}
+        transition={{ duration: isPresent ? 0.3 : 0.2, ease: "easeInOut" }}
+        className="fixed inset-0 bg-gray-900/30 dark:bg-black/65 backdrop-blur-sm"
       />
 
-      {/*
-        Standard scale/fade entrance animation.
-        Replaces the expensive layoutId morph animation for better performance.
-      */}
+      {/* Morphing Modal Card */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        initial={{ opacity: 0, scale: initialOffset.scale, x: initialOffset.x, y: initialOffset.y }}
+        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+        exit={{ opacity: 0, scale: initialOffset.scale, x: initialOffset.x, y: initialOffset.y }}
         transition={{
-          duration: isPresent ? 0.35 : 0.2,
-          ease: isPresent ? [0.16, 1, 0.3, 1] : "easeInOut"
+          duration: isPresent ? 0.32 : 0.2,
+          ease: isPresent ? [0.16, 1, 0.3, 1] : "easeInOut",
         }}
-        className="relative w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-gray-100 dark:border-m3-surface-high-dark overflow-hidden flex flex-col"
+        className="relative z-10 w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.25rem] border border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
-        style={{ willChange: "transform, opacity, border-radius", transform: "translateZ(0)" }}
       >
-        <ReactLenis 
-          options={LENIS_OPTIONS} 
+        <ReactLenis
+          options={LENIS_OPTIONS}
           data-lenis-prevent="true"
           className="w-full max-h-[90vh] overflow-y-auto m3-scrollbar overscroll-contain"
           onWheel={(e: React.WheelEvent) => e.stopPropagation()}
@@ -73,127 +129,167 @@ export function BandishModal({ bandish, isAdmin, userRole, onClose, onEdit }: Ba
         >
           <motion.div
             initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.1, delay: 0 } }}
-          transition={{ duration: 0.25, delay: 0.1 }}
-          className="p-6 sm:p-8 md:p-12"
-        >
-          <div className="absolute top-6 right-6 md:top-8 md:right-8 flex flex-col gap-2 md:gap-3">
-            <button
-              onClick={onClose}
-              className="flex items-center justify-center p-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full transition-all duration-200 hover:scale-105 active:scale-95"
-            >
-              <span className="material-symbols-rounded text-[1.4rem]">close</span>
-            </button>
-            {effectiveRole === "admin" ? (
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.1, delay: 0 } }}
+            transition={{ duration: 0.22, delay: 0.08 }}
+            className="p-6 sm:p-8 md:p-12"
+          >
+            <div className="absolute top-5 right-5 md:top-7 md:right-7 flex flex-col gap-2">
               <button
-                onClick={() => onEdit(bandish)}
-                className="flex items-center justify-center p-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-200 hover:scale-105 active:scale-95"
-                title="Edit Bandish"
+                ref={closeBtnRef}
+                type="button"
+                onClick={onClose}
+                aria-label="Close bandish preview"
+                className="w-11 h-11 flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
-                <span className="material-symbols-rounded text-[1.4rem]">edit</span>
-              </button>
-            ) : effectiveRole === "contributor" ? (
-              <button
-                onClick={() => onEdit(bandish)}
-                className="flex items-center justify-center p-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-m3-tertiary dark:text-m3-tertiary-dark rounded-full transition-all duration-200 hover:scale-105 active:scale-95 border border-m3-tertiary/30"
-                title="Suggest Edits to Bandish"
-              >
-                <span className="material-symbols-rounded text-[1.4rem]">edit_note</span>
-              </button>
-            ) : null}
-          </div>
-
-          <div className="pr-12 mb-8 mt-2">
-            <h2
-              className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-6 tracking-tight"
-              style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
-            >
-              {bandish.title}
-            </h2>
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href={`/raag/${bandish.raag.toLowerCase().replace(/\s+/g, "-")}`}
-                className="group flex items-center gap-1.5 bg-m3-secondary/10 hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/10 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide transition-all duration-300"
-              >
-                {bandish.raag}
-                <span className="material-symbols-rounded text-[1rem] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1">
-                  arrow_outward
+                <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">
+                  close
                 </span>
-              </Link>
-              <span className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide">
-                {bandish.taal}
-              </span>
-              {bandish.lay?.map((l: string, i: number) => (
-                <span key={`modal-lay-${i}`} className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide">
-                  {l}
-                </span>
-              ))}
-              <span className="bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 text-m3-tertiary dark:text-m3-tertiary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide">
-                {bandish.composer}
-              </span>
-              {formatGharanaDisplay(bandish.tradition).map((g, i) => (
-                <span
-                  key={`modal-tradition-${i}`}
-                  className="bg-m3-surface-high dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 px-4 py-2 rounded-full text-sm font-bold tracking-wide"
+              </button>
+              {effectiveRole === "admin" ? (
+                <button
+                  type="button"
+                  onClick={() => onEdit(bandish)}
+                  aria-label="Edit bandish"
+                  className="w-11 h-11 flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-m3-primary dark:text-m3-primary-dark rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                  title="Edit Bandish"
                 >
-                  {g}
-                </span>
-              ))}
-              {bandish.book && bandish.book.trim() && bandish.book !== "N/A" && (
-                <span className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-700 dark:text-amber-400 px-4 py-2 rounded-full text-sm font-bold tracking-wide flex items-center gap-1.5 border border-amber-500/20 dark:border-amber-400/20">
-                  <span className="material-symbols-rounded text-sm">menu_book</span>
-                  {bandish.book}
-                </span>
-              )}
-              {bandish.is_published === false && (
-                <span className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-700 dark:text-amber-400 px-4 py-2 rounded-full text-sm font-bold tracking-wide flex items-center gap-1.5 border border-amber-500/20 dark:border-amber-400/20 uppercase">
-                  <span className="material-symbols-rounded text-sm">lock</span>
-                  Admin Only
-                </span>
-              )}
-              <ProvenanceBadge sourceType={bandish.source_type} size="sm" />
+                  <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">
+                    edit
+                  </span>
+                </button>
+              ) : effectiveRole === "contributor" ? (
+                <button
+                  type="button"
+                  onClick={() => onEdit(bandish)}
+                  aria-label="Suggest edits to bandish"
+                  className="w-11 h-11 flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-m3-tertiary dark:text-m3-tertiary-dark rounded-full border border-m3-tertiary/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-tertiary"
+                  title="Suggest Edits to Bandish"
+                >
+                  <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">
+                    edit_note
+                  </span>
+                </button>
+              ) : null}
             </div>
-          </div>
 
-          <div className="space-y-8 md:space-y-10">
-            {bandish.lyrics.devanagari && (
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold text-m3-primary dark:text-m3-primary-dark uppercase tracking-wider transition-colors duration-300">
-                    Devanagari
-                  </h3>
-                  <CopyButton textToCopy={bandish.lyrics.devanagari} />
-                </div>
-                <p className="text-gray-900 dark:text-white text-xl md:text-2xl leading-relaxed whitespace-pre-wrap font-medium transition-colors duration-300">
-                  {bandish.lyrics.devanagari}
-                </p>
+            <div className="pr-14 mb-8 mt-1">
+              <h2
+                className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-5 tracking-tight text-balance"
+                style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
+              >
+                {bandish.title}
+              </h2>
+              <div className="flex flex-wrap gap-2.5">
+                <Link
+                  href={`/raag/${raagSlug}`}
+                  className="group inline-flex items-center gap-1.5 bg-m3-secondary/10 hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/15 dark:hover:bg-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide transition-colors"
+                >
+                  <span>{bandish.raag}</span>
+                  <span
+                    className="material-symbols-rounded text-[1rem] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  >
+                    arrow_outward
+                  </span>
+                </Link>
+                {bandish.raag_ang && (
+                  <span className="bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 px-3.5 py-2 rounded-full text-sm font-bold tracking-wide">
+                    {bandish.raag_ang}
+                  </span>
+                )}
+                <span className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide">
+                  {bandish.taal}
+                </span>
+                {bandish.lay?.map((l: string, i: number) => (
+                  <span
+                    key={`modal-lay-${i}`}
+                    className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide"
+                  >
+                    {l}
+                  </span>
+                ))}
+                {bandish.composer && bandish.composer.toLowerCase() !== "unknown" && (
+                  <span className="bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide">
+                    {bandish.composer}
+                  </span>
+                )}
+                {formatGharanaDisplay(bandish.tradition).map((g, i) => (
+                  <span
+                    key={`modal-tradition-${i}`}
+                    className="bg-m3-surface-high dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 px-4 py-2 rounded-full text-sm font-bold tracking-wide"
+                  >
+                    {g}
+                  </span>
+                ))}
+                {bandish.book && bandish.book.trim() && bandish.book !== "N/A" && (
+                  <span className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300 px-4 py-2 rounded-full text-sm font-bold tracking-wide flex items-center gap-1.5 border border-amber-500/20 dark:border-amber-400/20">
+                    <span className="material-symbols-rounded text-sm" aria-hidden="true">
+                      menu_book
+                    </span>
+                    <span>{bandish.book}</span>
+                  </span>
+                )}
+                {bandish.is_published === false && (
+                  <span className="bg-amber-500/10 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300 px-4 py-2 rounded-full text-sm font-bold tracking-wide flex items-center gap-1.5 border border-amber-500/20 dark:border-amber-400/20 uppercase">
+                    <span className="material-symbols-rounded text-sm" aria-hidden="true">
+                      lock
+                    </span>
+                    <span>Admin Only</span>
+                  </span>
+                )}
+                <ProvenanceBadge sourceType={bandish.source_type} size="sm" />
               </div>
-            )}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-m3-primary dark:text-m3-primary-dark uppercase tracking-wider transition-colors duration-300">
-                  Transliteration
-                </h3>
-                <CopyButton textToCopy={bandish.lyrics.english} />
-              </div>
-              <p className="text-gray-900 dark:text-white text-xl md:text-2xl leading-relaxed whitespace-pre-wrap font-medium transition-colors duration-300">
-                {bandish.lyrics.english}
-              </p>
             </div>
-            <div className="pt-4 flex justify-end">
+
+            <div className="space-y-8 md:space-y-10">
+              {bandish.lyrics?.devanagari && (
+                <div className="relative bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-6 md:p-8 rounded-3xl">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark">
+                      Devanagari
+                    </h3>
+                    <CopyButton textToCopy={bandish.lyrics.devanagari} label="Copy Devanagari lyrics" />
+                  </div>
+                  <p className="text-xl md:text-2xl text-gray-900 dark:text-white leading-relaxed whitespace-pre-line font-medium">
+                    {bandish.lyrics.devanagari}
+                  </p>
+                </div>
+              )}
+
+              {bandish.lyrics?.english && (
+                <div className="relative bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-6 md:p-8 rounded-3xl">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-m3-secondary dark:text-m3-secondary-dark">
+                      Transliteration
+                    </h3>
+                    <CopyButton textToCopy={bandish.lyrics.english} label="Copy English transliteration" />
+                  </div>
+                  <p className="text-lg md:text-xl text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line">
+                    {bandish.lyrics.english}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4">
+              <span className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+                {bandish.contributor ? `Contributed by ${bandish.contributor}` : "Bandish Wiki Archive"}
+              </span>
               <Link
                 href={`/bandish/${bandish.id}`}
-                className="flex items-center gap-2 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark px-6 py-3 rounded-full text-sm font-bold transition-all duration-300 hover:scale-105 active:scale-95"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 font-bold text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
-                <span>Open Full View</span>
-                <span className="material-symbols-rounded text-[1.2rem]">arrow_outward</span>
+                <span>Open Full Page &amp; Renditions</span>
+                <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                  arrow_forward
+                </span>
               </Link>
             </div>
-          </div>
-        </motion.div>
-      </ReactLenis>
-    </motion.div>
-    </motion.div>
+          </motion.div>
+        </ReactLenis>
+      </motion.div>
+    </motion.div>,
+    document.body
   );
 }

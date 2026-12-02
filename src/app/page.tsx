@@ -10,6 +10,7 @@ import WelcomeScreen from "@/components/WelcomeScreen";
 import { BandishCard } from "@/components/BandishCard";
 import { BandishModal } from "@/components/BandishModal";
 import BandishFormModal from "@/components/BandishFormModal";
+import PublicBandishSubmitModal from "@/components/PublicBandishSubmitModal";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactLenis, useLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
@@ -104,6 +105,7 @@ export default function Home() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [userRole, setUserRole] = useState<UserRole>("viewer");
   const [isSignedIn, setIsSignedIn] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
   const [contributorName, setContributorName] = useState("Anonymous");
 
   // --- 3. MODAL VISIBILITY STATES ---
@@ -113,6 +115,7 @@ export default function Home() {
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isInfoClosing, setIsInfoClosing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
   const [toast, setToast] = useState<{
     message: string;
@@ -193,6 +196,7 @@ export default function Home() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         setIsSignedIn(true);
+        setUserEmail(session.user.email || "");
         if (session.user.user_metadata?.contributor_name) {
           setContributorName(session.user.user_metadata.contributor_name);
         }
@@ -212,6 +216,23 @@ export default function Home() {
     };
 
     fetchUserAndFavorites();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        setIsSignedIn(true);
+        setUserEmail(session.user.email || "");
+        if (session.user.user_metadata?.contributor_name) {
+          setContributorName(session.user.user_metadata.contributor_name);
+        }
+      } else {
+        setIsSignedIn(false);
+        setUserEmail("");
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [supabase]);
 
   // Auto-dismiss toast notification
@@ -236,6 +257,20 @@ export default function Home() {
     }
     return () => { document.body.style.paddingRight = ""; document.body.style.overflow = ""; };
   }, [selectedBandish, isInfoOpen, isAddOpen, editingBandish]);
+
+  const topRaags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of baseData) {
+      if (b.is_published === false) continue;
+      const r = (b.raag || "").trim();
+      if (!r) continue;
+      counts.set(r, (counts.get(r) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)))
+      .slice(0, 12);
+  }, [baseData]);
 
   // --- 6. HANDLERS ---
   const closeModal = () => { setSelectedBandish(null); setSelectedBandishRect(null); };
@@ -285,7 +320,7 @@ export default function Home() {
     return data;
   }, [baseData, isAdmin, showUnpublished, showFavoritesOnly, favorites, activeFilters]);
 
-  const fuseBandishes = useMemo(() => new Fuse(preSearchData, { keys: ["title", "raag", "composer", "taal", "lay"], threshold: 0.4 }), [preSearchData]);
+  const fuseBandishes = useMemo(() => new Fuse(preSearchData, { keys: ["title", "raag", "raag_ang", "composer", "taal", "lay"], threshold: 0.4 }), [preSearchData]);
 
   const processedData = useMemo(() => {
     if (deferredQuery) {
@@ -805,6 +840,7 @@ export default function Home() {
                   }}
                   totalBandishes={baseData.length}
                   totalRaags={new Set(baseData.map(b => b.raag)).size}
+                  topRaags={topRaags}
                   searchInputRef={searchInputRef}
                 />
               </motion.div>
@@ -889,16 +925,15 @@ export default function Home() {
                             <span className="hidden md:block font-bold text-sm ml-1">Add</span>
                           </button>
                         ) : (
-                          <a
-                            href="https://forms.gle/sTqp5q4Ym6JLzaSA9"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group flex items-center justify-center w-[3rem] h-[3rem] md:w-auto md:h-[3.25rem] md:px-5 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0"
+                          <button
+                            type="button"
+                            onClick={() => setIsPublicSubmitOpen(true)}
+                            className="group flex items-center justify-center w-[3rem] h-[3rem] md:w-auto md:h-[3.25rem] md:px-5 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer"
                             title="Submit a Bandish"
                           >
-                            <span className="material-symbols-rounded text-[1.35rem]">add</span>
+                            <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">add</span>
                             <span className="hidden md:block font-bold text-sm ml-1">Submit</span>
-                          </a>
+                          </button>
                         )}
                       </div>
 
@@ -1042,9 +1077,9 @@ export default function Home() {
                           Add New Bandish
                         </button>
                       ) : (
-                        <a href="https://forms.gle/sTqp5q4Ym6JLzaSA9" target="_blank" rel="noopener noreferrer" className="px-6 py-3 rounded-full font-bold text-white bg-m3-primary dark:bg-m3-primary-dark hover:bg-m3-primary/90 transition-all duration-300 active:scale-95 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04]">
+                        <button type="button" onClick={() => setIsPublicSubmitOpen(true)} className="px-6 py-3 rounded-full font-bold text-white dark:text-gray-900 bg-m3-primary dark:bg-m3-primary-dark hover:bg-m3-primary/90 transition-all duration-300 active:scale-95 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] cursor-pointer">
                           Submit a New Bandish
-                        </a>
+                        </button>
                       )}
                     </div>
                   </motion.div>
@@ -1584,6 +1619,15 @@ export default function Home() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Integrated Public Bandish Submission Modal */}
+      <PublicBandishSubmitModal
+        isOpen={isPublicSubmitOpen}
+        onClose={() => setIsPublicSubmitOpen(false)}
+        isSignedIn={isSignedIn}
+        defaultEmail={userEmail}
+        defaultName={contributorName !== "Anonymous" ? contributorName : ""}
+      />
     </main>
   );
 }

@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { getUserRole } from "@/app/actions";
 import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
 import {
   CURATED_BOOKS,
@@ -26,10 +27,7 @@ export const metadata: Metadata = {
     url: "https://bandish-wiki.vercel.app/books",
     type: "website",
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  robots: { index: true, follow: true },
 };
 
 interface DirectoryBookEntry {
@@ -50,17 +48,13 @@ export default async function BooksDirectoryPage() {
   const allBandishes = await fetchAllBandishes((from, to, countExact) => {
     let query = supabase
       .from("bandishes")
-      .select(
-        "book, raag, is_published",
-        countExact ? { count: "exact" } : undefined
-      );
+      .select("book, raag, is_published", countExact ? { count: "exact" } : undefined);
     if (!isAdmin) {
       query = query.neq("is_published", false);
     }
     return query.range(from, to);
   });
 
-  // Aggregate counts and distinct raags per normalized book prefix
   const statsByKey: Record<
     string,
     {
@@ -93,25 +87,20 @@ export default async function BooksDirectoryPage() {
     }
   }
 
-  // Deduplicate curated books (e.g. sangita-raga-kalpadruma + sangita-raga-kalpadruma-vol-1)
-  const bookMap = new Map<string, DirectoryBookEntry>();
+  const curatedByKey = new Map<string, BookMetadata>();
   for (const curated of Object.values(CURATED_BOOKS)) {
     const key = normalizeBookKey(curated.title);
-    if (bookMap.has(key)) continue;
-    const st = statsByKey[key];
-    bookMap.set(key, {
-      book: curated,
-      publishedCount: st?.publishedCount ?? 0,
-      privateCount: st?.privateCount ?? 0,
-      raagCount: st?.raags.size ?? 0,
-    });
+    if (!curatedByKey.has(key)) {
+      curatedByKey.set(key, curated);
+    }
   }
 
-  // Include any additional books present in Supabase that aren't in CURATED_BOOKS yet
+  const bookMap = new Map<string, DirectoryBookEntry>();
   for (const [key, st] of Object.entries(statsByKey)) {
-    if (bookMap.has(key)) continue;
-    const slug = slugifyBookTitle(st.rawTitle);
-    const meta = getBookBySlug(slug, st.rawTitle);
+    const visibleTotal = st.publishedCount + (isAdmin ? st.privateCount : 0);
+    if (visibleTotal === 0) continue;
+    const curated = curatedByKey.get(key);
+    const meta = curated ?? getBookBySlug(slugifyBookTitle(st.rawTitle), st.rawTitle);
     bookMap.set(key, {
       book: meta,
       publishedCount: st.publishedCount,
@@ -120,7 +109,6 @@ export default async function BooksDirectoryPage() {
     });
   }
 
-  // Sort books with bandishes first (descending), then alphabetically by title
   const directoryBooks = Array.from(bookMap.values()).sort((a, b) => {
     const totalA = a.publishedCount + (isAdmin ? a.privateCount : 0);
     const totalB = b.publishedCount + (isAdmin ? b.privateCount : 0);
@@ -151,18 +139,8 @@ export default async function BooksDirectoryPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      {
-        "@type": "ListItem",
-        position: 1,
-        name: "Home",
-        item: "https://bandish-wiki.vercel.app",
-      },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Books",
-        item: "https://bandish-wiki.vercel.app/books",
-      },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://bandish-wiki.vercel.app" },
+      { "@type": "ListItem", position: 2, name: "Books", item: "https://bandish-wiki.vercel.app/books" },
     ],
   };
 
@@ -178,32 +156,45 @@ export default async function BooksDirectoryPage() {
       />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-8 md:py-12 relative z-10">
-        <div className="flex items-center justify-between mb-8">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-m3-primary dark:text-m3-primary-dark font-bold hover:opacity-80 transition-opacity"
-          >
-            <span className="material-symbols-rounded text-[1.2rem]">
-              arrow_back
-            </span>
-            Back to Wiki
-          </Link>
-          <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <nav aria-label="Breadcrumb">
+            <ol className="flex items-center gap-1.5 text-sm font-bold text-gray-600 dark:text-gray-400">
+              <li>
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                >
+                  <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
+                    arrow_back
+                  </span>
+                  <span>Wiki</span>
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">
+                /
+              </li>
+              <li aria-current="page" className="text-gray-900 dark:text-white px-1">
+                Books
+              </li>
+            </ol>
+          </nav>
+
+          <span className="text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
             {directoryBooks.length} Books Catalogued
           </span>
         </div>
 
-        <div className="mb-10 text-left">
+        <header className="mb-10 text-left">
           <h1
             className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-3 tracking-tight leading-tight"
             style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
           >
             Book Directory
           </h1>
-          <p className="text-base sm:text-lg text-gray-600 dark:text-gray-300 max-w-2xl leading-relaxed">
+          <p className="text-base sm:text-lg text-gray-700 dark:text-gray-300 max-w-2xl leading-relaxed text-pretty">
             Browse foundational Hindustani classical treatises, notation anthologies, and archival songbooks preserved across The Bandish Wiki.
           </p>
-        </div>
+        </header>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
           {directoryBooks.map(({ book, publishedCount, privateCount, raagCount }) => {
@@ -214,26 +205,28 @@ export default async function BooksDirectoryPage() {
               <Link
                 key={book.slug}
                 href={`/book/${book.slug}`}
-                className="group p-5 bg-white dark:bg-m3-surface-container-dark hover:bg-white dark:hover:bg-m3-surface-high-dark rounded-3xl border border-gray-200/80 dark:border-gray-800 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between"
+                className="group p-5 bg-white dark:bg-m3-surface-container-dark hover:bg-white dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
                 <div>
                   <div className="flex items-start gap-3.5 mb-3">
-                    {/* Miniature Flat Book Cover Thumbnail */}
                     <div
                       className="w-12 h-16 rounded-xl shrink-0 border border-black/10 dark:border-white/10 overflow-hidden flex items-center justify-center relative"
                       style={{ background: book.coverTheme.primaryBg }}
                     >
                       {book.coverImage ? (
-                        <img
+                        <Image
                           src={book.coverImage}
-                          alt={book.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover"
+                          alt={`${book.title} cover`}
+                          fill
+                          sizes="48px"
+                          unoptimized
+                          className="object-cover"
                         />
                       ) : (
                         <span
                           className="material-symbols-rounded text-xl"
                           style={{ color: book.coverTheme.textColor }}
+                          aria-hidden="true"
                         >
                           menu_book
                         </span>
@@ -242,45 +235,48 @@ export default async function BooksDirectoryPage() {
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors leading-snug">
+                        <h2 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors leading-snug text-balance">
                           {book.title}
                         </h2>
-                        <span className="material-symbols-rounded text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors shrink-0 text-[1.2rem]">
+                        <span
+                          className="material-symbols-rounded text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors shrink-0 text-[1.2rem]"
+                          aria-hidden="true"
+                        >
                           arrow_outward
                         </span>
                       </div>
                       {book.originalTitleDevanagari &&
                         book.originalTitleDevanagari !== book.title && (
-                          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                          <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mt-0.5 truncate">
                             {book.originalTitleDevanagari}
                           </p>
                         )}
                     </div>
                   </div>
 
-                  <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2 mb-3 leading-relaxed">
+                  <p className="text-xs text-gray-700 dark:text-gray-300 line-clamp-2 mb-3 leading-relaxed">
                     {book.description}
                   </p>
 
                   <div className="flex flex-wrap gap-1.5 mb-4">
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-m3-tertiary/10 text-m3-tertiary dark:text-m3-tertiary-dark truncate max-w-full">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-m3-tertiary/10 text-m3-tertiary dark:text-m3-tertiary-dark truncate max-w-full">
                       {authorLabel}
                     </span>
                     {book.publicationYear && (
-                      <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-m3-surface-high dark:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300">
+                      <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200">
                         {book.publicationYear}
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 font-medium gap-2">
+                <div className="pt-3 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 font-medium gap-2">
                   <span className="flex items-center gap-1.5">
                     <span>
                       {visibleCount} bandish{visibleCount !== 1 ? "es" : ""}
                     </span>
                     {isAdmin && privateCount > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                      <span className="inline-flex items-center gap-0.5 text-xs text-gray-600 dark:text-gray-400">
                         · {privateCount} private
                       </span>
                     )}

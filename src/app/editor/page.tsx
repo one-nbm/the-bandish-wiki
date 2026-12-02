@@ -1,5 +1,12 @@
-import { getUserRole, getPendingContributions, getMyContributions, getStagingCounts } from "@/app/actions";
+import {
+  getUserRole,
+  getPendingContributions,
+  getMyContributions,
+  getStagingCounts,
+  getPendingRoleApplications,
+} from "@/app/actions";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import EditorDashboard from "./EditorDashboard";
@@ -23,7 +30,8 @@ export default async function EditorPage() {
     allRaagsRes,
     pendingContributionsRes,
     myContributionsRes,
-    stagingCountsRes
+    stagingCountsRes,
+    pendingRoleAppsRes
   ] = await Promise.all([
     supabase
       .from("bandishes")
@@ -50,7 +58,10 @@ export default async function EditorPage() {
     role === "contributor" ? getMyContributions() : Promise.resolve({ success: true, data: [] }),
     role === "admin"
       ? getStagingCounts()
-      : Promise.resolve({ success: true, totalPending: 0, needsReview: 0, totalAll: 0 })
+      : Promise.resolve({ success: true, totalPending: 0, needsReview: 0, totalAll: 0 }),
+    role === "admin"
+      ? getPendingRoleApplications()
+      : Promise.resolve({ success: true, data: [] })
   ]);
 
   const userBandishes = userBandishesRes.data || [];
@@ -61,8 +72,9 @@ export default async function EditorPage() {
   const allBandishes = allBandishesRes || [];
   const allRaags = allRaagsRes.data || [];
 
-  const pendingContributions = (pendingContributionsRes as any).data || [];
-  const myContributions = (myContributionsRes as any).data || [];
+  const pendingContributions = pendingContributionsRes.data || [];
+  const myContributions = myContributionsRes.data || [];
+  const pendingRoleApplications = pendingRoleAppsRes.data || [];
 
   return (
     <main className="min-h-screen bg-transparent relative transition-colors duration-500">
@@ -74,6 +86,22 @@ export default async function EditorPage() {
         
         {/* Editor Header */}
         <div className="mb-12">
+          <nav aria-label="Breadcrumb" className="mb-5">
+            <ol className="flex items-center gap-1.5 text-sm font-bold text-gray-600 dark:text-gray-400">
+              <li>
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                >
+                  <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">arrow_back</span>
+                  <span>Wiki</span>
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">/</li>
+              <li aria-current="page" className="text-gray-900 dark:text-white px-1">Editor Dashboard</li>
+            </ol>
+          </nav>
+
           <div className="flex items-center gap-2 mb-2">
             <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full uppercase tracking-wider ${
               role === "admin"
@@ -89,7 +117,7 @@ export default async function EditorPage() {
           >
             Editor Dashboard
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2 font-medium">
+          <p className="text-gray-600 dark:text-gray-400 mt-2 font-medium">
             Manage your compositions, theoretical contributions, and community submissions
           </p>
         </div>
@@ -104,6 +132,7 @@ export default async function EditorPage() {
           allBandishes={allBandishes}
           allRaags={allRaags}
           pendingContributions={pendingContributions}
+          pendingRoleApplications={pendingRoleApplications}
           myContributions={myContributions}
           stagingPendingCount={stagingCountsRes.totalPending}
           stagingNeedsReviewCount={stagingCountsRes.needsReview}

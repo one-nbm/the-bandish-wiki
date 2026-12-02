@@ -96,7 +96,7 @@ export function BookCatalogueView({
             const data = await fetchAllBandishes((from, to, countExact) => {
               return supabase
                 .from("bandishes")
-                .select("id, title, raag, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, scan_image_url, source_page", countExact ? { count: 'exact' } : undefined)
+                .select("id, title, raag, raag_ang, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, scan_image_url, source_page", countExact ? { count: 'exact' } : undefined)
                 .ilike("book", `${cleanBookPrefix}%`)
                 .range(from, to);
             });
@@ -286,15 +286,15 @@ export function BookCatalogueView({
       {/* Catalogue Header & Controls Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-            <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-[1.8rem]">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+            <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-[1.8rem]" aria-hidden="true">
               library_music
             </span>
-            Compositions in this Book
-          </h3>
+            <span>Compositions in this Book</span>
+          </h2>
           {isAdmin ? (
             hasActiveFilters ? (
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 font-medium">
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty">
                 Showing{" "}
                 <span className="font-bold text-gray-900 dark:text-white">
                   {filteredBandishes.length}
@@ -302,7 +302,7 @@ export function BookCatalogueView({
                 of {actualTotalCount} bandishes ({actualPublishedCount} public, {actualPrivateCount} private) from {bookTitle}
               </p>
             ) : (
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 font-medium">
+              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty">
                 Showing{" "}
                 <span className="font-bold text-gray-900 dark:text-white">
                   {actualPublishedCount}
@@ -311,7 +311,7 @@ export function BookCatalogueView({
                 {actualPrivateCount > 0 && (
                   <>
                     and{" "}
-                    <span className="font-bold text-amber-600 dark:text-amber-400">
+                    <span className="font-bold text-amber-700 dark:text-amber-400">
                       {actualPrivateCount}
                     </span>{" "}
                     private bandish{actualPrivateCount !== 1 ? "es" : ""}{" "}
@@ -321,7 +321,7 @@ export function BookCatalogueView({
               </p>
             )
           ) : (
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1 font-medium">
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty">
               Showing{" "}
               <span className="font-bold text-gray-900 dark:text-white">
                 {filteredBandishes.length}
@@ -414,19 +414,21 @@ export function BookCatalogueView({
             <span className="material-symbols-rounded text-xl">search</span>
           </span>
           <input
-            type="text"
+            type="search"
+            aria-label={`Search bandishes in ${bookTitle}`}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={`Search ${isAdmin ? actualTotalCount : actualPublishedCount} bandishes in ${bookTitle}...`}
-            className="w-full pl-11 pr-10 py-3 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 text-sm font-medium focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-colors"
+            className="w-full min-h-[44px] pl-11 pr-10 py-3 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
+              aria-label="Clear search query"
               onClick={() => setSearchQuery("")}
-              className="absolute inset-y-0 right-3 flex items-center justify-center p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer"
+              className="absolute inset-y-0 right-2 flex items-center justify-center w-9 h-9 my-auto text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
             >
-              <span className="material-symbols-rounded text-lg">close</span>
+              <span className="material-symbols-rounded text-lg" aria-hidden="true">close</span>
             </button>
           )}
         </div>
