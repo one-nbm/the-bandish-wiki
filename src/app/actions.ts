@@ -1317,8 +1317,13 @@ export async function approveStagingBandish(
       label: versionLabel,
       devanagari,
       english,
+      taal,
+      lay: normalizedLay,
+      composer: normalizedComposer,
+      tradition: normalizedTradition,
       source_book: book,
       source_page: sourcePage,
+      source_type: 'ocr',
       scan_image_url: scanImageUrl,
       notes: finalData.reviewer_notes?.trim() || null,
       contributor: contributorName,
@@ -2153,8 +2158,13 @@ export interface BandishLyricVersion {
   label: string;
   devanagari?: string | null;
   english?: string | null;
+  taal?: string | null;
+  lay?: string[] | null;
+  composer?: string | null;
+  tradition?: string | null;
   source_book?: string | null;
   source_page?: string | null;
+  source_type?: "human" | "ocr" | null;
   scan_image_url?: string | null;
   notes?: string | null;
   contributor?: string | null;

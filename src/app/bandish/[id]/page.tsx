@@ -2,7 +2,6 @@ import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProvenanceBadge, BandishSourceType } from "@/components/ProvenanceBadge";
-import { BandishScanViewer } from "@/components/BandishScanViewer";
 import { BookLinkButton } from "@/components/BookLinkButton";
 import BandishLyricsViewer from "./BandishLyricsViewer";
 import RenditionsSectionClient from "./RenditionsSectionClient";
@@ -251,13 +250,26 @@ export default async function BandishPage({
   ]);
 
   const raagToThaatMap: Record<string, string> = {};
+  const allRaagNames: string[] = [];
   if (raagsRes.data) {
     for (const r of raagsRes.data) {
-      if (r.name && r.thaat) {
-        raagToThaatMap[r.name.trim().toLowerCase()] = r.thaat.trim();
+      if (r.name) {
+        allRaagNames.push(r.name);
+        if (r.thaat) {
+          raagToThaatMap[r.name.trim().toLowerCase()] = r.thaat.trim();
+        }
       }
     }
   }
+  allRaagNames.sort();
+
+  const {
+    data: { user: currentUser },
+  } = await supabase.auth.getUser();
+  const currentContributorName =
+    currentUser?.user_metadata?.contributor_name ||
+    currentUser?.email?.split("@")[0] ||
+    "Editor";
 
   const recommendations = getRecommendedBandishes(
     {
@@ -438,54 +450,18 @@ export default async function BandishPage({
           </div>
         </header>
 
-        {/* Lyrics Section with Script Switcher, Optional Alternate Versions & Riyaz Font Scaler */}
+        {/* Lyrics Section with Script Switcher, Alternate Versions, Dynamic OCR Scan & Unified Edit Modal */}
         <BandishLyricsViewer
-          bandishId={bandish.id}
-          bandishTitle={bandish.title}
-          primarySourceLabel={bandish.book}
-          devanagari={bandish.lyrics?.devanagari}
-          english={bandish.lyrics?.english}
-          initialVersions={
-            Array.isArray(bandish.lyric_versions) ? bandish.lyric_versions : []
-          }
+          bandish={{
+            ...bandish,
+            lyric_versions: Array.isArray(bandish.lyric_versions)
+              ? bandish.lyric_versions
+              : [],
+          }}
+          contributorName={currentContributorName}
+          allRaags={allRaagNames}
           userRole={role}
         />
-
-        {/* Original Book Scan Section (for OCR-scanned bandishes) */}
-        {bandish.scan_image_url && (
-          <section
-            id="source-scan"
-            className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span
-                  className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
-                  aria-hidden="true"
-                >
-                  document_scanner
-                </span>
-                <span>Original Book Scan</span>
-              </h2>
-
-              <OcrCorrectionModal
-                bandishId={bandish.id}
-                bandishTitle={bandish.title}
-                initialDevanagari={bandish.lyrics?.devanagari || ""}
-                initialEnglish={bandish.lyrics?.english || ""}
-                userRole={role}
-              />
-            </div>
-
-            <BandishScanViewer
-              scanImageUrl={bandish.scan_image_url}
-              bookTitle={bandish.book}
-              sourcePage={bandish.source_page}
-              bandishTitle={bandish.title}
-              lyrics={bandish.lyrics}
-            />
-          </section>
-        )}
 
         {/* Audio-First Notable Renditions Section + Dockable Inline Player */}
         <RenditionsSectionClient

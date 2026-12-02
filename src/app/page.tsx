@@ -117,6 +117,7 @@ export default function Home() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
+  const [editingVersionId, setEditingVersionId] = useState<string>("primary");
   const [toast, setToast] = useState<{
     message: string;
     type: 'error' | 'success';
@@ -281,7 +282,8 @@ export default function Home() {
   }, []);
   const closeInfoModal = () => { setIsInfoClosing(true); setTimeout(() => { setIsInfoOpen(false); setIsInfoClosing(false); }, 300); };
 
-  const openEditModal = (bandish: any) => {
+  const openEditModal = (bandish: any, versionId: string = "primary") => {
+    setEditingVersionId(versionId || "primary");
     setEditingBandish(bandish);
     // Close the viewing modal without animation to transition smoothly to edit
     setSelectedBandish(null);
@@ -1205,6 +1207,7 @@ export default function Home() {
         isOpen={Boolean(editingBandish)}
         isEdit={true}
         bandish={editingBandish}
+        initialVersionId={editingVersionId}
         userRole={userRole}
         contributorName={contributorName}
         allRaags={allRaags}
