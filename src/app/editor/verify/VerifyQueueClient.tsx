@@ -187,7 +187,7 @@ interface BandishReviewPaneProps {
   onSaveProgress: (payload: ReviewFormData) => Promise<boolean>;
   onApprove: (
     payload: ReviewFormData,
-    mode: "publish" | "private_draft" | "update_matched"
+    mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version"
   ) => Promise<void>;
   onMarkStatus: (
     status: "duplicate" | "rejected" | "needs_review" | "pending",
@@ -344,7 +344,7 @@ function BandishReviewPane({
   }, [handleSave, registerSaveHandler]);
 
   const triggerApprove = useCallback(
-    async (mode: "publish" | "private_draft" | "update_matched") => {
+    async (mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version") => {
       if (!canSubmit) {
         onShowToast({
           type: "error",
@@ -357,6 +357,8 @@ function BandishReviewPane({
           ? "Publishing..."
           : mode === "update_matched"
           ? "Updating..."
+          : mode === "add_lyric_version"
+          ? "Adding Version..."
           : "Saving Private..."
       );
       try {
@@ -1234,17 +1236,31 @@ function BandishReviewPane({
         <div className="px-5 py-3.5 border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             {matchedExisting ? (
-              <button
-                type="button"
-                disabled={isBusy || !canSubmit}
-                onClick={() => setConfirmAction("overwrite")}
-                className={`px-5 py-2.5 bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center gap-2 disabled:opacity-50 ${SPRING_PILL}`}
-              >
-                <span aria-hidden="true" className="material-symbols-rounded text-lg">
-                  published_with_changes
-                </span>
-                <span>{activeActionLabel || "Overwrite Published"}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={isBusy || !canSubmit}
+                  onClick={() => void triggerApprove("add_lyric_version")}
+                  className={`px-4 py-2.5 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
+                  title={`Preserve both texts by adding this as an alternate lyric version on "${matchedExisting.title}"`}
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-lg">
+                    library_add
+                  </span>
+                  <span>{activeActionLabel || "Add as Lyric Version"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy || !canSubmit}
+                  onClick={() => setConfirmAction("overwrite")}
+                  className={`px-4 py-2.5 bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-lg">
+                    published_with_changes
+                  </span>
+                  <span>Overwrite Published</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -1630,10 +1646,10 @@ export default function VerifyQueueClient({
   const handleApprove = useCallback(
     async (
       payload: ReviewFormData,
-      mode: "publish" | "private_draft" | "update_matched"
+      mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version"
     ) => {
       if (!activeItem || isBusy) return;
-      if (mode === "update_matched" && !matchedExisting) return;
+      if ((mode === "update_matched" || mode === "add_lyric_version") && !matchedExisting) return;
 
       const resolvedId = activeItem.id;
       const prevStatus: "pending" | "needs_review" =
@@ -1692,14 +1708,19 @@ export default function VerifyQueueClient({
             ? "Verified & published live."
             : mode === "update_matched"
             ? "Updated existing published bandish."
+            : mode === "add_lyric_version"
+            ? "Added as alternate lyric version on matched bandish."
             : "Verified & saved as private draft.";
 
         showToast({
           type: "success",
           text: label,
-          undoLabel: mode !== "update_matched" && createdBandishId ? "Undo" : undefined,
+          undoLabel:
+            mode !== "update_matched" && mode !== "add_lyric_version" && createdBandishId
+              ? "Undo"
+              : undefined,
           onUndo:
-            mode !== "update_matched" && createdBandishId
+            mode !== "update_matched" && mode !== "add_lyric_version" && createdBandishId
               ? async () => {
                   const undoRes = await undoApproveStagingBandish(
                     resolvedId,

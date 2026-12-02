@@ -11,7 +11,7 @@ import OcrCorrectionModal from "./OcrCorrectionModal";
 import { BandishRendition } from "./RenditionFormModal";
 
 import type { Metadata } from "next";
-import { getUserRole } from "@/app/actions";
+import { getUserRole, type BandishLyricVersion } from "@/app/actions";
 import { getRecommendedBandishes } from "@/lib/recommendations";
 import { formatGharanaDisplay } from "@/utils/traditionFormatters";
 import { getBookBySlug, slugifyBookTitle } from "@/data/books";
@@ -35,6 +35,7 @@ interface BandishRecord {
     devanagari?: string | null;
     english?: string | null;
   } | null;
+  lyric_versions?: BandishLyricVersion[] | null;
   youtube_renditions?: BandishRendition[] | null;
 }
 
@@ -437,10 +438,17 @@ export default async function BandishPage({
           </div>
         </header>
 
-        {/* Lyrics Section with Script Switcher & Riyaz Font Scaler */}
+        {/* Lyrics Section with Script Switcher, Optional Alternate Versions & Riyaz Font Scaler */}
         <BandishLyricsViewer
+          bandishId={bandish.id}
+          bandishTitle={bandish.title}
+          primarySourceLabel={bandish.book}
           devanagari={bandish.lyrics?.devanagari}
           english={bandish.lyrics?.english}
+          initialVersions={
+            Array.isArray(bandish.lyric_versions) ? bandish.lyric_versions : []
+          }
+          userRole={role}
         />
 
         {/* Original Book Scan Section (for OCR-scanned bandishes) */}

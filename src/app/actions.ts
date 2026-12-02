@@ -1224,7 +1224,7 @@ export async function approveStagingBandish(
     lyrics: { devanagari: string; english: string };
     reviewer_notes?: string | null;
   },
-  mode: 'publish' | 'private_draft' | 'update_matched',
+  mode: 'publish' | 'private_draft' | 'update_matched' | 'add_lyric_version',
   matchedBandishId?: string | null
 ) {
   const { authorized, error, supabaseAdmin, user } = await authorizeAdmin();
@@ -1289,6 +1289,53 @@ export async function approveStagingBandish(
     }
     targetBandishId = String(updated.id);
     if (updated.is_published !== false) {
+      pingIndexNow([`https://bandish-wiki.vercel.app/bandish/${targetBandishId}`]);
+    }
+  } else if (mode === 'add_lyric_version' && matchedBandishId) {
+    const { data: existingRow, error: fetchMatchErr } = await supabaseAdmin
+      .from('bandishes')
+      .select('id, is_published, lyric_versions')
+      .eq('id', matchedBandishId)
+      .single();
+
+    if (fetchMatchErr || !existingRow) {
+      return { success: false, error: fetchMatchErr?.message || "Matched bandish not found." };
+    }
+
+    const currentVersions: BandishLyricVersion[] = Array.isArray(existingRow.lyric_versions)
+      ? (existingRow.lyric_versions as BandishLyricVersion[])
+      : [];
+
+    const versionLabel = book
+      ? sourcePage
+        ? `${book} (${sourcePage})`
+        : book
+      : "Alternate Version";
+
+    const newVersion: BandishLyricVersion = {
+      id: crypto.randomUUID(),
+      label: versionLabel,
+      devanagari,
+      english,
+      source_book: book,
+      source_page: sourcePage,
+      scan_image_url: scanImageUrl,
+      notes: finalData.reviewer_notes?.trim() || null,
+      contributor: contributorName,
+    };
+
+    const { error: verUpdateErr } = await supabaseAdmin
+      .from('bandishes')
+      .update({ lyric_versions: [...currentVersions, newVersion] })
+      .eq('id', matchedBandishId);
+
+    if (verUpdateErr) {
+      console.error("approveStagingBandish add_lyric_version error:", verUpdateErr);
+      return { success: false, error: verUpdateErr.message };
+    }
+
+    targetBandishId = String(existingRow.id);
+    if (existingRow.is_published !== false) {
       pingIndexNow([`https://bandish-wiki.vercel.app/bandish/${targetBandishId}`]);
     }
   } else {
@@ -2096,5 +2143,241 @@ export async function submitPublicBandish(payload: {
   }
 
   revalidatePath("/editor");
+  return { success: true };
+}
+
+// ─── Alternate Lyric Versions on a Bandish ─────────────────────────────────
+
+export interface BandishLyricVersion {
+  id: string;
+  label: string;
+  devanagari?: string | null;
+  english?: string | null;
+  source_book?: string | null;
+  source_page?: string | null;
+  scan_image_url?: string | null;
+  notes?: string | null;
+  contributor?: string | null;
+}
+
+export async function addBandishLyricVersion(
+  bandishId: string,
+  payload: {
+    label: string;
+    devanagari?: string;
+    english?: string;
+    source_book?: string;
+    source_page?: string;
+    notes?: string;
+  }
+): Promise<{
+  success: boolean;
+  queued?: boolean;
+  version?: BandishLyricVersion;
+  error?: string;
+}> {
+  const { authorized, error, supabaseAdmin, user, role } = await authorizeContributorOrAdmin();
+  if (!authorized || !supabaseAdmin || !user) {
+    return { success: false, error: error ?? "Please sign in as an Editor or Admin to add a lyric version." };
+  }
+
+  const label = (payload.label || "").trim();
+  const devanagari = (payload.devanagari || "").trim() || null;
+  const english = (payload.english || "").trim() || null;
+  const sourceBook = (payload.source_book || "").trim() || null;
+  const sourcePage = (payload.source_page || "").trim() || null;
+  const notes = (payload.notes || "").trim() || null;
+
+  if (label.length < 2 || label.length > 120) {
+    return { success: false, error: "Please enter a version label (e.g. 'Agra Gharana' or 'Kramik Pustak Malika')." };
+  }
+  if (!devanagari && !english) {
+    return { success: false, error: "Please provide Devanagari or English transliterated lyrics." };
+  }
+
+  const { data: existing, error: fetchErr } = await supabaseAdmin
+    .from("bandishes")
+    .select("*")
+    .eq("id", bandishId)
+    .single();
+
+  if (fetchErr || !existing) {
+    return { success: false, error: "Bandish not found." };
+  }
+
+  const contributorName =
+    user.user_metadata?.contributor_name || user.email?.split("@")[0] || "Editor";
+  const currentVersions: BandishLyricVersion[] = Array.isArray(existing.lyric_versions)
+    ? (existing.lyric_versions as BandishLyricVersion[])
+    : [];
+
+  const newVersion: BandishLyricVersion = {
+    id: crypto.randomUUID(),
+    label,
+    devanagari,
+    english,
+    source_book: sourceBook,
+    source_page: sourcePage,
+    scan_image_url: null,
+    notes,
+    contributor: contributorName,
+  };
+
+  const nextVersions = [...currentVersions, newVersion];
+
+  if (role === "admin") {
+    const { error: updateErr } = await supabaseAdmin
+      .from("bandishes")
+      .update({ lyric_versions: nextVersions })
+      .eq("id", bandishId);
+
+    if (updateErr) {
+      console.error("addBandishLyricVersion error:", updateErr);
+      return { success: false, error: updateErr.message };
+    }
+
+    revalidatePath(`/bandish/${bandishId}`);
+    return { success: true, queued: false, version: newVersion };
+  }
+
+  // Contributors queue an edit_bandish contribution for admin review
+  const { error: contribErr } = await supabaseAdmin.from("contributions").insert([
+    {
+      type: "edit_bandish",
+      status: "pending",
+      target_id: bandishId,
+      title: `${existing.title} — Alternate Lyric Version (${label})`,
+      data: {
+        ...existing,
+        lyric_versions: nextVersions,
+      },
+      contributor_email: user.email || "contributor@bandish.wiki",
+      contributor_name: contributorName,
+      contributor_notes: notes || `Added alternate lyric version: ${label}`,
+    },
+  ]);
+
+  if (contribErr) {
+    console.error("addBandishLyricVersion contribution error:", contribErr);
+    return { success: false, error: contribErr.message };
+  }
+
+  revalidatePath("/editor");
+  return { success: true, queued: true, version: newVersion };
+}
+
+export async function updateBandishLyricVersion(
+  bandishId: string,
+  versionId: string,
+  payload: {
+    label: string;
+    devanagari?: string;
+    english?: string;
+    source_book?: string;
+    source_page?: string;
+    notes?: string;
+  }
+): Promise<{ success: boolean; version?: BandishLyricVersion; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Only administrators can edit existing lyric versions directly." };
+  }
+
+  const label = (payload.label || "").trim();
+  const devanagari = (payload.devanagari || "").trim() || null;
+  const english = (payload.english || "").trim() || null;
+  const sourceBook = (payload.source_book || "").trim() || null;
+  const sourcePage = (payload.source_page || "").trim() || null;
+  const notes = (payload.notes || "").trim() || null;
+
+  if (label.length < 2 || label.length > 120) {
+    return { success: false, error: "Version label must be between 2 and 120 characters." };
+  }
+  if (!devanagari && !english) {
+    return { success: false, error: "Please provide Devanagari or English transliterated lyrics." };
+  }
+
+  const { data: existing, error: fetchErr } = await supabaseAdmin
+    .from("bandishes")
+    .select("lyric_versions")
+    .eq("id", bandishId)
+    .single();
+
+  if (fetchErr || !existing) {
+    return { success: false, error: "Bandish not found." };
+  }
+
+  const currentVersions: BandishLyricVersion[] = Array.isArray(existing.lyric_versions)
+    ? (existing.lyric_versions as BandishLyricVersion[])
+    : [];
+
+  let updatedVersion: BandishLyricVersion | undefined;
+  const nextVersions = currentVersions.map((v) => {
+    if (v.id !== versionId) return v;
+    updatedVersion = {
+      ...v,
+      label,
+      devanagari,
+      english,
+      source_book: sourceBook,
+      source_page: sourcePage,
+      notes,
+    };
+    return updatedVersion;
+  });
+
+  if (!updatedVersion) {
+    return { success: false, error: "Lyric version not found." };
+  }
+
+  const { error: updateErr } = await supabaseAdmin
+    .from("bandishes")
+    .update({ lyric_versions: nextVersions })
+    .eq("id", bandishId);
+
+  if (updateErr) {
+    console.error("updateBandishLyricVersion error:", updateErr);
+    return { success: false, error: updateErr.message };
+  }
+
+  revalidatePath(`/bandish/${bandishId}`);
+  return { success: true, version: updatedVersion };
+}
+
+export async function deleteBandishLyricVersion(
+  bandishId: string,
+  versionId: string
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Only administrators can delete lyric versions." };
+  }
+
+  const { data: existing, error: fetchErr } = await supabaseAdmin
+    .from("bandishes")
+    .select("lyric_versions")
+    .eq("id", bandishId)
+    .single();
+
+  if (fetchErr || !existing) {
+    return { success: false, error: "Bandish not found." };
+  }
+
+  const currentVersions: BandishLyricVersion[] = Array.isArray(existing.lyric_versions)
+    ? (existing.lyric_versions as BandishLyricVersion[])
+    : [];
+  const nextVersions = currentVersions.filter((v) => v.id !== versionId);
+
+  const { error: updateErr } = await supabaseAdmin
+    .from("bandishes")
+    .update({ lyric_versions: nextVersions })
+    .eq("id", bandishId);
+
+  if (updateErr) {
+    console.error("deleteBandishLyricVersion error:", updateErr);
+    return { success: false, error: updateErr.message };
+  }
+
+  revalidatePath(`/bandish/${bandishId}`);
   return { success: true };
 }
