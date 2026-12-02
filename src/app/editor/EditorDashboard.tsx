@@ -45,6 +45,8 @@ interface EditorDashboardProps {
   allRaags?: ContributedRaag[];
   pendingContributions?: any[];
   myContributions?: any[];
+  stagingPendingCount?: number;
+  stagingNeedsReviewCount?: number;
 }
 
 export default function EditorDashboard({
@@ -57,7 +59,9 @@ export default function EditorDashboard({
   allBandishes = [],
   allRaags = [],
   pendingContributions = [],
-  myContributions = []
+  myContributions = [],
+  stagingPendingCount = 0,
+  stagingNeedsReviewCount = 0
 }: EditorDashboardProps) {
   const [name, setName] = useState(initialName);
   const [isEditingName, setIsEditingName] = useState(false);
@@ -713,15 +717,32 @@ export default function EditorDashboard({
               {userRole === "admin" ? "Validate and batch upload multiple compositions." : "Batch upload tool is reserved for Level 3 Administrators."}
             </p>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 space-y-2">
             {userRole === "admin" ? (
-              <Link
-                href="/bulk"
-                className="w-full py-2.5 sm:py-3 px-3 sm:px-4 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-[1.25rem] sm:rounded-[1.5rem] font-bold text-xs sm:text-sm transition-transform duration-200 active:scale-95 flex items-center justify-center gap-2 border border-m3-primary/20 dark:border-m3-primary-dark/20"
-              >
-                <span className="material-symbols-rounded text-base sm:text-lg">cloud_upload</span>
-                <span>Open Bulk Tool</span>
-              </Link>
+              <>
+                <Link
+                  href="/editor/verify"
+                  className="w-full py-2.5 sm:py-3 px-3 sm:px-4 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 rounded-[1.25rem] sm:rounded-[1.5rem] font-bold text-xs sm:text-sm transition-transform duration-200 active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <span className="material-symbols-rounded text-base sm:text-lg">fact_check</span>
+                  <span>Verify OCR Queue</span>
+                  {stagingPendingCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 dark:bg-black/20">
+                      {stagingPendingCount}
+                    </span>
+                  )}
+                </Link>
+                <Link
+                  href="/bulk"
+                  className="w-full py-2 px-3 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-[1.25rem] font-bold text-[11px] sm:text-xs transition-transform duration-200 active:scale-95 flex items-center justify-center gap-1.5 border border-m3-primary/20 dark:border-m3-primary-dark/20"
+                >
+                  <span className="material-symbols-rounded text-sm">cloud_upload</span>
+                  <span>Bulk JSON Tool</span>
+                  {stagingNeedsReviewCount > 0 && (
+                    <span className="sr-only">({stagingNeedsReviewCount} flagged)</span>
+                  )}
+                </Link>
+              </>
             ) : (
               <button
                 type="button"

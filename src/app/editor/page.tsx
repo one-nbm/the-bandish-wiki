@@ -1,4 +1,4 @@
-import { getUserRole, getPendingContributions, getMyContributions } from "@/app/actions";
+import { getUserRole, getPendingContributions, getMyContributions, getStagingCounts } from "@/app/actions";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
@@ -22,7 +22,8 @@ export default async function EditorPage() {
     allBandishesRes, 
     allRaagsRes,
     pendingContributionsRes,
-    myContributionsRes
+    myContributionsRes,
+    stagingCountsRes
   ] = await Promise.all([
     supabase
       .from("bandishes")
@@ -46,7 +47,10 @@ export default async function EditorPage() {
       .select("id, name, slug, thaat, samay, vadi, samvadi", { count: "exact" })
       .order("name", { ascending: true }),
     role === "admin" ? getPendingContributions() : Promise.resolve({ success: true, data: [] }),
-    role === "contributor" ? getMyContributions() : Promise.resolve({ success: true, data: [] })
+    role === "contributor" ? getMyContributions() : Promise.resolve({ success: true, data: [] }),
+    role === "admin"
+      ? getStagingCounts()
+      : Promise.resolve({ success: true, totalPending: 0, needsReview: 0, totalAll: 0 })
   ]);
 
   const userBandishes = userBandishesRes.data || [];
@@ -101,6 +105,8 @@ export default async function EditorPage() {
           allRaags={allRaags}
           pendingContributions={pendingContributions}
           myContributions={myContributions}
+          stagingPendingCount={stagingCountsRes.totalPending}
+          stagingNeedsReviewCount={stagingCountsRes.needsReview}
         />
       </div>
     </main>
