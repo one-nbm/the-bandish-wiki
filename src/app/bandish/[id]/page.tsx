@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import AddRenditionModal from "./AddRenditionModal";
 import EditRenditionModal from "./EditRenditionModal";
 import CopyButton from "@/components/CopyButton";
+import { ProvenanceBadge } from "@/components/ProvenanceBadge";
+import { BandishScanViewer } from "@/components/BandishScanViewer";
 
 import type { Metadata } from "next";
 import { getUserRole } from "@/app/actions";
@@ -207,6 +209,10 @@ export default async function BandishPage({ params }: { params: Promise<{ id: st
           </h1>
 
           <div className="flex flex-wrap gap-3">
+            <ProvenanceBadge
+              sourceType={bandish.source_type}
+              scanAnchorHref={bandish.scan_image_url ? "#source-scan" : undefined}
+            />
             {bandish.is_published === false && (
               <span className="flex items-center gap-1.5 bg-amber-500/10 dark:bg-amber-400/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 dark:border-amber-400/20 px-5 py-2.5 rounded-full text-sm font-bold tracking-wider uppercase">
                 <span className="material-symbols-rounded text-sm">lock</span>
@@ -262,6 +268,26 @@ export default async function BandishPage({ params }: { params: Promise<{ id: st
             </p>
           </div>
         </div>
+
+        {/* Original Book Scan Section (for OCR-scanned bandishes) */}
+        {bandish.scan_image_url && (
+          <section id="source-scan" className="mt-16 pt-12 border-t border-gray-200 dark:border-gray-800 animate-page-enter animate-page-delay-3 scroll-mt-28">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+                <span className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]">
+                  document_scanner
+                </span>
+                Original Book Scan
+              </h3>
+            </div>
+            <BandishScanViewer
+              scanImageUrl={bandish.scan_image_url}
+              bookTitle={bandish.book}
+              sourcePage={bandish.source_page}
+              bandishTitle={bandish.title}
+            />
+          </section>
+        )}
 
         {/* NEW: YouTube Renditions Section */}
         <div className="mt-16 pt-12 border-t border-gray-200 dark:border-gray-800 animate-page-enter animate-page-delay-3">

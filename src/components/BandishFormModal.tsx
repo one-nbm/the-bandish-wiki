@@ -62,6 +62,7 @@ export default function BandishFormModal({
   const [formEnglish, setFormEnglish] = useState("");
   const [formDevanagari, setFormDevanagari] = useState("");
   const [formIsPublished, setFormIsPublished] = useState(true);
+  const [formSourceType, setFormSourceType] = useState<"human" | "ocr">("human");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: "error" | "success" } | null>(null);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -146,6 +147,7 @@ export default function BandishFormModal({
         setFormEnglish(bandish.lyrics?.english || "");
         setFormDevanagari(bandish.lyrics?.devanagari || "");
         setFormIsPublished(bandish.is_published !== false);
+        setFormSourceType(bandish.source_type === "ocr" ? "ocr" : "human");
       } else {
         setFormTitle("");
         setFormRaag("");
@@ -157,6 +159,7 @@ export default function BandishFormModal({
         setFormEnglish("");
         setFormDevanagari("");
         setFormIsPublished(true);
+        setFormSourceType("human");
       }
     }
   }, [isOpen, isEdit, bandish]);
@@ -217,6 +220,7 @@ export default function BandishFormModal({
       tradition: normalizeTradition(formTradition),
       book: formBook.trim() && formBook.trim() !== "N/A" ? formBook.trim() : null,
       is_published: formIsPublished,
+      source_type: formSourceType,
       lyrics: {
         english: formEnglish.trim(),
         devanagari: formDevanagari.trim() || "",
@@ -494,6 +498,39 @@ export default function BandishFormModal({
                       {formIsPublished ? "public" : "lock"}
                     </span>
                     {formIsPublished ? "Published" : "Admin Only"}
+                  </button>
+                </div>
+              )}
+
+              {/* Admin Transcription Provenance Toggle (Human vs OCR) */}
+              {userRole === "admin" && (
+                <div className="w-full p-4 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="material-symbols-rounded text-xl text-m3-primary dark:text-m3-primary-dark shrink-0">
+                      {formSourceType === "ocr" ? "document_scanner" : "verified_user"}
+                    </span>
+                    <div>
+                      <span className="text-sm font-bold text-gray-900 dark:text-white block">Transcription Provenance</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {formSourceType === "ocr"
+                          ? "Marked as Scanned using OCR · May not be accurate"
+                          : "Marked as Human Transcribed (Original scan PNG is still preserved if attached)"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormSourceType(formSourceType === "ocr" ? "human" : "ocr")}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-transform duration-200 active:scale-95 flex items-center gap-1.5 border shrink-0 ${
+                      formSourceType === "ocr"
+                        ? "bg-amber-500/10 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300 border-amber-500/30"
+                        : "bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    }`}
+                  >
+                    <span className="material-symbols-rounded text-sm">
+                      {formSourceType === "ocr" ? "document_scanner" : "verified_user"}
+                    </span>
+                    {formSourceType === "ocr" ? "Scanned (OCR)" : "Human"}
                   </button>
                 </div>
               )}

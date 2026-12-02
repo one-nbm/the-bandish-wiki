@@ -96,7 +96,7 @@ export function BookCatalogueView({
             const data = await fetchAllBandishes((from, to, countExact) => {
               return supabase
                 .from("bandishes")
-                .select("id, title, raag, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book", countExact ? { count: 'exact' } : undefined)
+                .select("id, title, raag, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, scan_image_url, source_page", countExact ? { count: 'exact' } : undefined)
                 .ilike("book", `${cleanBookPrefix}%`)
                 .range(from, to);
             });

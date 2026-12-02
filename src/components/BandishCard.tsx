@@ -64,6 +64,23 @@ export const BandishCard = memo(({
       >
         {/* Top Right Action Icons */}
         <div className="absolute top-5 right-5 z-10 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {/* OCR Source Badge with Tooltip */}
+          {bandish.source_type === "ocr" && (
+            <div className="group/ocr relative flex items-center">
+              <div
+                className="flex items-center text-amber-600 dark:text-amber-400 px-1.5 h-8 rounded-full transition-all duration-200 cursor-default"
+                aria-label="Scanned using OCR — May not be accurate"
+              >
+                <span className="material-symbols-rounded text-[1.1rem]">document_scanner</span>
+              </div>
+              <div className="pointer-events-none absolute top-full right-0 mt-2 opacity-0 group-hover/ocr:opacity-100 transition-opacity duration-200 z-20">
+                <div className="bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap border border-gray-800 dark:border-gray-200">
+                  Scanned using OCR · May not be accurate
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Admin Only Badge with Tooltip */}
           {bandish.is_published === false && (
             <div className="group/admin relative flex items-center">
@@ -189,6 +206,8 @@ export const BandishCard = memo(({
   return (
     prevProps.bandish.id === nextProps.bandish.id &&
     prevProps.bandish.is_published === nextProps.bandish.is_published &&
+    prevProps.bandish.source_type === nextProps.bandish.source_type &&
+    prevProps.bandish.scan_image_url === nextProps.bandish.scan_image_url &&
     prevProps.isSelected === nextProps.isSelected &&
     prevProps.isFavorited === nextProps.isFavorited &&
     prevProps.language === nextProps.language &&

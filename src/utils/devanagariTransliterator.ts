@@ -321,9 +321,10 @@ function transliterateWord(word: string): string {
     i += 1;
   }
 
-  // Count letter tokens to distinguish monosyllables (like न -> "na")
-  const letterCount = tokens.filter((t) => t.kind === "consonant" || t.kind === "vowel").length;
-
+  // Classical vocal / Braj Bhasha syllabic rule:
+  // Every bare Devanagari consonant (without a matra and without an explicit halant `्`)
+  // carries its inherent `a` vowel (e.g. निकसो -> nikaso, अरज -> araja, मुखसे -> mukhase).
+  // Only an explicit halant suppresses the inherent `a`.
   let out = "";
   for (let idx = 0; idx < tokens.length; idx++) {
     const t = tokens[idx];
@@ -331,41 +332,7 @@ function transliterateWord(word: string): string {
       out += t.text;
       continue;
     }
-
-    // Decide whether to emit the inherent schwa "a"
-    const isLastLetter =
-      idx === tokens.length - 1 ||
-      tokens.slice(idx + 1).every((nextTok) => nextTok.kind === "other" && !/[a-z]/i.test(nextTok.text));
-
-    if (letterCount === 1) {
-      // Single consonant word (e.g. न -> na) keeps its schwa
-      out += t.text + "a";
-    } else if (isLastLetter) {
-      // Drop final schwa UNLESS after a conjunct (e.g. कृष्ण -> krishna, भक्त -> bhakta)
-      // or final य after i/ee (e.g. प्रिय -> priya)
-      const prev = idx > 0 ? tokens[idx - 1] : null;
-      const keepFinalSchwa =
-        t.isConjunctEnd ||
-        (t.rawConsonant === "य" && prev && (prev.text.endsWith("i") || prev.text.endsWith("ee")));
-      out += keepFinalSchwa ? t.text + "a" : t.text;
-    } else {
-      // Medial schwa: drop if preceded by a vowel-bearing syllable and followed by a consonant with explicit vowel
-      // (standard Hindi syncope, e.g. कमल -> kamal, सजना -> sajnaa, समझत -> samjhat)
-      const next = idx + 1 < tokens.length ? tokens[idx + 1] : null;
-      const prev = idx > 0 ? tokens[idx - 1] : null;
-      const canSyncopate =
-        idx >= 1 &&
-        prev !== null &&
-        prev.kind !== "other" &&
-        !t.isConjunctEnd &&
-        next !== null &&
-        next.kind === "consonant" &&
-        next.hasExplicitVowel &&
-        !next.followedByHalant &&
-        idx + 1 === tokens.length - 1;
-
-      out += canSyncopate ? t.text : t.text + "a";
-    }
+    out += t.text + "a";
   }
 
   return out;

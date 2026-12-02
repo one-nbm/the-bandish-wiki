@@ -9,6 +9,8 @@ import {
   updateStagingBandish,
   markStagingBandishStatus,
   deleteStagingBandish,
+  dismissAllDuplicateStagingBandishes,
+  approveAllStagingBandishes,
 } from "@/app/actions";
 import {
   transliterateDevanagari,
@@ -51,7 +53,7 @@ const COMMON_TAALS = [
   "Teevra",
 ];
 
-type StatusFilter = "actionable" | "needs_review" | "pending" | "approved" | "dismissed" | "all";
+type StatusFilter = "actionable" | "needs_review" | "pending" | "duplicates" | "approved" | "dismissed" | "all";
 type ZoomMode = "fit" | "100" | "150" | "200";
 
 export default function VerifyQueueClient({
@@ -83,8 +85,11 @@ export default function VerifyQueueClient({
   const [english, setEnglish] = useState("");
   const [reviewerNotes, setReviewerNotes] = useState("");
 
-  // Action feedback
+  // Action feedback & bulk confirmation state
   const [isBusy, setIsBusy] = useState(false);
+  const [bulkPanel, setBulkPanel] = useState<"none" | "dismiss_dups" | "accept_all">("none");
+  const [bulkScope, setBulkScope] = useState<"pending" | "actionable">("actionable");
+  const [bulkPublishLive, setBulkPublishLive] = useState<boolean>(false);
   const [toast, setToast] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
   const showToast = useCallback((type: "success" | "error" | "info", text: string) => {
@@ -122,11 +127,24 @@ export default function VerifyQueueClient({
     let pending = 0;
     let approved = 0;
     let dismissed = 0;
+    let actionableDuplicates = 0;
+    let cleanNonDuplicates = 0;
+    let allNonDuplicates = 0;
     for (const i of scoped) {
+      const isActionable = i.status === "pending" || i.status === "needs_review";
       if (i.status === "needs_review") needsReview++;
       else if (i.status === "pending") pending++;
       else if (i.status === "approved") approved++;
       else if (i.status === "rejected" || i.status === "duplicate") dismissed++;
+
+      if (isActionable) {
+        if (i.matched_bandish_id) {
+          actionableDuplicates++;
+        } else {
+          allNonDuplicates++;
+          if (i.status === "pending") cleanNonDuplicates++;
+        }
+      }
     }
     return {
       total: scoped.length,
@@ -135,6 +153,9 @@ export default function VerifyQueueClient({
       pending,
       approved,
       dismissed,
+      actionableDuplicates,
+      cleanNonDuplicates,
+      allNonDuplicates,
     };
   }, [items, bookFilter]);
 
@@ -146,6 +167,7 @@ export default function VerifyQueueClient({
       if (statusFilter === "actionable" && item.status !== "pending" && item.status !== "needs_review") return false;
       if (statusFilter === "needs_review" && item.status !== "needs_review") return false;
       if (statusFilter === "pending" && item.status !== "pending") return false;
+      if (statusFilter === "duplicates" && !(item.matched_bandish_id && (item.status === "pending" || item.status === "needs_review"))) return false;
       if (statusFilter === "approved" && item.status !== "approved") return false;
       if (statusFilter === "dismissed" && item.status !== "rejected" && item.status !== "duplicate") return false;
       if (q) {
@@ -461,6 +483,79 @@ export default function VerifyQueueClient({
     }
   };
 
+  const handleDismissAllDuplicates = async () => {
+    if (isBusy || stats.actionableDuplicates === 0) return;
+    setIsBusy(true);
+    try {
+      const res = await dismissAllDuplicateStagingBandishes(bookFilter);
+      if (!res.success) {
+        showToast("error", res.error || "Failed to dismiss duplicates.");
+        return;
+      }
+      const dismissedSet = new Set(res.dismissedIds);
+      const nowIso = new Date().toISOString();
+      setItems((prev) =>
+        prev.map((item) =>
+          dismissedSet.has(item.id)
+            ? {
+                ...item,
+                status: "duplicate",
+                reviewer_notes: "Bulk dismissed matched duplicate",
+                reviewed_at: nowIso,
+              }
+            : item
+        )
+      );
+      setBulkPanel("none");
+      setSelectedId(null);
+      showToast("success", `Dismissed ${res.dismissedIds.length} matched duplicate(s).`);
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleAcceptAll = async () => {
+    const targetCount = bulkScope === "pending" ? stats.cleanNonDuplicates : stats.allNonDuplicates;
+    if (isBusy || targetCount === 0) return;
+    setIsBusy(true);
+    try {
+      const res = await approveAllStagingBandishes({
+        bookFilter,
+        statusScope: bulkScope,
+        publishImmediately: bulkPublishLive,
+        excludeDuplicates: true,
+      });
+      if (!res.success) {
+        showToast("error", res.error || "Bulk approval failed.");
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      setItems((prev) =>
+        prev.map((item) =>
+          res.approvedMap[item.id]
+            ? {
+                ...item,
+                status: "approved",
+                approved_bandish_id: res.approvedMap[item.id],
+                reviewed_at: nowIso,
+              }
+            : item
+        )
+      );
+      setBulkPanel("none");
+      setSelectedId(null);
+      const dest = bulkPublishLive ? "published live" : "saved as private drafts";
+      showToast(
+        "success",
+        `Accepted ${res.approvedCount} OCR bandish${res.approvedCount === 1 ? "" : "es"} (${dest}, tagged OCR with scan PNGs).`
+      );
+      router.refresh();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   // Keyboard shortcuts for rapid verification
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -582,6 +677,7 @@ export default function VerifyQueueClient({
               ["actionable", `To Verify (${stats.actionable})`],
               ["needs_review", `Diff Flagged (${stats.needsReview})`],
               ["pending", `Clean Match (${stats.pending})`],
+              ["duplicates", `Duplicates (${stats.actionableDuplicates})`],
               ["approved", `Approved (${stats.approved})`],
               ["dismissed", `Dismissed (${stats.dismissed})`],
               ["all", `All (${stats.total})`],
@@ -644,6 +740,184 @@ export default function VerifyQueueClient({
           </div>
         </div>
       </div>
+
+      {/* Bulk Queue Actions Bar (Dismiss All Duplicates & Accept All) */}
+      {(stats.actionableDuplicates > 0 || stats.allNonDuplicates > 0) && (
+        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-gray-300">
+              <span className="material-symbols-rounded text-lg text-m3-primary dark:text-m3-primary-dark">
+                checklist
+              </span>
+              <span>
+                Bulk Queue Actions
+                {bookFilter !== "all" ? ` · ${bookFilter}` : " · All Books"}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isBusy || stats.actionableDuplicates === 0}
+                onClick={() =>
+                  setBulkPanel((p) => (p === "dismiss_dups" ? "none" : "dismiss_dups"))
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 disabled:opacity-40 transition-colors"
+              >
+                <span className="material-symbols-rounded text-base">layers_clear</span>
+                <span>Dismiss All Duplicates ({stats.actionableDuplicates})</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy || stats.allNonDuplicates === 0}
+                onClick={() =>
+                  setBulkPanel((p) => (p === "accept_all" ? "none" : "accept_all"))
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 disabled:opacity-40 transition-colors"
+              >
+                <span className="material-symbols-rounded text-base">done_all</span>
+                <span>Accept All Bandishes ({stats.allNonDuplicates})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Inline Confirm: Dismiss All Duplicates */}
+          {bulkPanel === "dismiss_dups" && (
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-amber-900 dark:text-amber-200 space-y-0.5">
+                <p className="font-bold">
+                  Dismiss all {stats.actionableDuplicates} matched duplicate{stats.actionableDuplicates === 1 ? "" : "s"}?
+                </p>
+                <p className="opacity-85">
+                  This marks staged items that already exist in your live database as Duplicate. Existing live bandishes are not modified.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setBulkPanel("none")}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold border border-amber-500/40 text-amber-900 dark:text-amber-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleDismissAllDuplicates}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50"
+                >
+                  {isBusy ? "Dismissing..." : `Confirm Dismiss (${stats.actionableDuplicates})`}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Inline Confirm: Accept All Bandishes */}
+          {bulkPanel === "accept_all" && (
+            <div className="p-4 rounded-2xl bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-primary/30 space-y-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-gray-900 dark:text-white">
+                    Configure Bulk Acceptance (Duplicates automatically excluded: {stats.actionableDuplicates} skipped)
+                  </p>
+                  <p className="text-[11px] text-gray-600 dark:text-gray-400">
+                    Every accepted bandish will be labeled <strong>&ldquo;Scanned using OCR · May not be accurate&rdquo;</strong> with its 300 DPI book scan PNG attached.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {/* Scope Selection */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    Scope:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBulkScope("pending")}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                      bulkScope === "pending"
+                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
+                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300"
+                    }`}
+                  >
+                    Clean Matches Only ({stats.cleanNonDuplicates})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkScope("actionable")}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                      bulkScope === "actionable"
+                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
+                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300"
+                    }`}
+                  >
+                    All Non-Duplicates ({stats.allNonDuplicates})
+                  </button>
+                </div>
+
+                {/* Visibility Selection */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    Visibility:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBulkPublishLive(false)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                      !bulkPublishLive
+                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
+                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300"
+                    }`}
+                  >
+                    Private Drafts (Admin Only)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkPublishLive(true)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                      bulkPublishLive
+                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
+                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300"
+                    }`}
+                  >
+                    Publish Live (Public)
+                  </button>
+                </div>
+
+                {/* Confirm / Cancel */}
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setBulkPanel("none")}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isBusy ||
+                      (bulkScope === "pending" ? stats.cleanNonDuplicates : stats.allNonDuplicates) === 0
+                    }
+                    onClick={handleAcceptAll}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 disabled:opacity-50"
+                  >
+                    {isBusy
+                      ? "Accepting..."
+                      : `Confirm: ${bulkPublishLive ? "Publish" : "Save Private"} (${
+                          bulkScope === "pending" ? stats.cleanNonDuplicates : stats.allNonDuplicates
+                        })`}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Empty Queue State */}
       {!activeItem ? (
