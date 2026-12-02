@@ -151,7 +151,7 @@ export default async function BookDetailPage({ params }: PageProps) {
         "@type": "ListItem",
         "position": 2,
         "name": "Books",
-        "item": "https://bandish-wiki.vercel.app/#books",
+        "item": "https://bandish-wiki.vercel.app/books",
       },
       {
         "@type": "ListItem",
@@ -194,13 +194,12 @@ export default async function BookDetailPage({ params }: PageProps) {
             Back to Wiki
           </Link>
           <span className="text-gray-300 dark:text-gray-700">/</span>
-          <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          <Link
+            href="/books"
+            className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors"
+          >
             Books
-          </span>
-          <span className="text-gray-300 dark:text-gray-700">/</span>
-          <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Books
-          </span>
+          </Link>
           <span className="text-gray-300 dark:text-gray-700">/</span>
           <span className="text-xs font-bold text-gray-700 dark:text-gray-300 truncate max-w-[320px]">
             {book.title}

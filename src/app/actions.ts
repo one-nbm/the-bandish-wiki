@@ -158,6 +158,7 @@ export async function deleteRaagSecurely(slug: string) {
 
   revalidatePath('/');
   revalidatePath('/raags');
+  revalidatePath('/books');
   revalidatePath(`/raag/${slug}`);
   return { success: true };
 }
@@ -178,6 +179,7 @@ export async function updateRaagSecurely(slug: string, updatedRaag: any) {
 
   revalidatePath('/');
   revalidatePath('/raags');
+  revalidatePath('/books');
   revalidatePath(`/raag/${slug}`);
   pingIndexNow([`https://bandish-wiki.vercel.app/raag/${slug}`, `https://bandish-wiki.vercel.app/raags`]);
   return { success: true };
@@ -220,6 +222,7 @@ export async function addRaagSecurely(newRaag: any) {
 
   revalidatePath('/');
   revalidatePath('/raags');
+  revalidatePath('/books');
   if (raagToInsert.slug) {
     revalidatePath(`/raag/${raagToInsert.slug}`);
     pingIndexNow([`https://bandish-wiki.vercel.app/raag/${raagToInsert.slug}`, `https://bandish-wiki.vercel.app/raags`]);
@@ -251,6 +254,7 @@ export async function addBandishSecurely(newBandish: any) {
 
   revalidatePath('/');
   revalidatePath('/raags');
+  revalidatePath('/books');
   if (sanitized.id) {
     revalidatePath(`/bandish/${sanitized.id}`);
     if (sanitized.is_published !== false) {
@@ -668,6 +672,7 @@ export async function approveContribution(contributionId: string) {
   // Automatic Cache Revalidation & Real-Time Indexing Dispatch
   revalidatePath('/');
   revalidatePath('/raags');
+  revalidatePath('/books');
   if (item.type === 'new_bandish' || item.type === 'edit_bandish') {
     const bandishId = resolvedTargetId;
     if (bandishId) {
@@ -1407,6 +1412,47 @@ export async function deleteStagingBandish(id: string) {
   return { success: true };
 }
 
+export async function undoApproveStagingBandish(
+  stagingId: string,
+  bandishId: string,
+  previousStatus: 'pending' | 'needs_review'
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Unauthorized" };
+  }
+
+  const { error: delErr } = await supabaseAdmin
+    .from('bandishes')
+    .delete()
+    .eq('id', bandishId);
+
+  if (delErr) {
+    console.error("undoApproveStagingBandish delete error:", delErr);
+    return { success: false, error: delErr.message };
+  }
+
+  const { error: stageErr } = await supabaseAdmin
+    .from('staging_bandishes')
+    .update({
+      status: previousStatus,
+      approved_bandish_id: null,
+      reviewed_at: null,
+    })
+    .eq('id', stagingId);
+
+  if (stageErr) {
+    console.error("undoApproveStagingBandish stage reset error:", stageErr);
+    return { success: false, error: stageErr.message };
+  }
+
+  revalidatePath('/');
+  revalidatePath('/editor');
+  revalidatePath('/editor/verify');
+  revalidatePath('/books');
+  return { success: true };
+}
+
 export async function dismissAllDuplicateStagingBandishes(bookFilter?: string): Promise<{
   success: boolean;
   dismissedIds: string[];
@@ -1601,6 +1647,7 @@ export async function approveAllStagingBandishes(options: {
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
   revalidatePath('/raags');
+  revalidatePath('/books');
   for (const book of affectedBooks) {
     const slug = book.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "");
     if (slug) revalidatePath(`/book/${slug}`);

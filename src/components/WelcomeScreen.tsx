@@ -255,13 +255,22 @@ export default function WelcomeScreen({ query, setQuery, onStartBrowsing, totalB
             <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
               Explore Popular Raags
             </span>
-            <Link
-              href="/raags"
-              className="group/raags text-xs font-bold text-m3-primary dark:text-m3-primary-dark inline-flex items-center gap-1"
-            >
-              <span className="group-hover/raags:underline">Browse all {totalRaags || 42} raags</span>
-              <span className="inline-block transition-transform duration-200 group-hover/raags:translate-x-1">→</span>
-            </Link>
+            <div className="flex items-center gap-4">
+              <Link
+                href="/books"
+                className="group/books text-xs font-bold text-m3-primary dark:text-m3-primary-dark inline-flex items-center gap-1"
+              >
+                <span className="group-hover/books:underline">Browse books</span>
+                <span className="inline-block transition-transform duration-200 group-hover/books:translate-x-1">→</span>
+              </Link>
+              <Link
+                href="/raags"
+                className="group/raags text-xs font-bold text-m3-primary dark:text-m3-primary-dark inline-flex items-center gap-1"
+              >
+                <span className="group-hover/raags:underline">Browse all {totalRaags || 42} raags</span>
+                <span className="inline-block transition-transform duration-200 group-hover/raags:translate-x-1">→</span>
+              </Link>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {[

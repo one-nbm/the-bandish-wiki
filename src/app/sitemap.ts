@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { createClient } from "@supabase/supabase-js";
+import { CURATED_BOOKS } from "@/data/books";
 
 export const dynamic = 'force-dynamic';
 
@@ -34,6 +35,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.9,
   }));
 
+  const seenBookTitles = new Set<string>();
+  const bookUrls = Object.values(CURATED_BOOKS)
+    .filter((book) => {
+      const key = book.title.split(",")[0].trim().toLowerCase();
+      if (seenBookTitles.has(key)) return false;
+      seenBookTitles.add(key);
+      return true;
+    })
+    .map((book) => ({
+      url: `${baseUrl}/book/${book.slug}`,
+      lastModified: new Date(),
+      changeFrequency: 'weekly' as const,
+      priority: 0.85,
+    }));
+
   return [
     {
       url: baseUrl,
@@ -47,6 +63,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'daily',
       priority: 0.9,
     },
+    {
+      url: `${baseUrl}/books`,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    ...bookUrls,
     ...raagUrls,
     ...bandishUrls,
   ];

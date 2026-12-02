@@ -209,10 +209,6 @@ export default async function BandishPage({ params }: { params: Promise<{ id: st
           </h1>
 
           <div className="flex flex-wrap gap-3">
-            <ProvenanceBadge
-              sourceType={bandish.source_type}
-              scanAnchorHref={bandish.scan_image_url ? "#source-scan" : undefined}
-            />
             {bandish.is_published === false && (
               <span className="flex items-center gap-1.5 bg-amber-500/10 dark:bg-amber-400/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 dark:border-amber-400/20 px-5 py-2.5 rounded-full text-sm font-bold tracking-wider uppercase">
                 <span className="material-symbols-rounded text-sm">lock</span>
@@ -241,6 +237,10 @@ export default async function BandishPage({ params }: { params: Promise<{ id: st
                 {g}
               </span>
             ))}
+            <ProvenanceBadge
+              sourceType={bandish.source_type}
+              scanAnchorHref={bandish.scan_image_url ? "#source-scan" : undefined}
+            />
           </div>
         </div>
 

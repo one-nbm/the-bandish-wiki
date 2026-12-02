@@ -4,7 +4,6 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import CopyButton from "@/components/CopyButton";
 import { ProvenanceBadge } from "@/components/ProvenanceBadge";
-import { BandishScanViewer } from "@/components/BandishScanViewer";
 import { motion, useIsPresent } from "framer-motion";
 import { ReactLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from './SmoothScrolling';
@@ -113,7 +112,6 @@ export function BandishModal({ bandish, isAdmin, userRole, onClose, onEdit }: Ba
               {bandish.title}
             </h2>
             <div className="flex flex-wrap gap-3">
-              <ProvenanceBadge sourceType={bandish.source_type} size="sm" />
               <Link
                 href={`/raag/${bandish.raag.toLowerCase().replace(/\s+/g, "-")}`}
                 className="group flex items-center gap-1.5 bg-m3-secondary/10 hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/10 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-4 py-2 rounded-full text-sm font-bold tracking-wide transition-all duration-300"
@@ -154,6 +152,7 @@ export function BandishModal({ bandish, isAdmin, userRole, onClose, onEdit }: Ba
                   Admin Only
                 </span>
               )}
+              <ProvenanceBadge sourceType={bandish.source_type} size="sm" />
             </div>
           </div>
 
@@ -182,15 +181,6 @@ export function BandishModal({ bandish, isAdmin, userRole, onClose, onEdit }: Ba
                 {bandish.lyrics.english}
               </p>
             </div>
-            {bandish.scan_image_url && (
-              <BandishScanViewer
-                scanImageUrl={bandish.scan_image_url}
-                bookTitle={bandish.book}
-                sourcePage={bandish.source_page}
-                bandishTitle={bandish.title}
-                compact
-              />
-            )}
             <div className="pt-4 flex justify-end">
               <Link
                 href={`/bandish/${bandish.id}`}

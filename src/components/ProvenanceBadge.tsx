@@ -18,14 +18,14 @@ export function ProvenanceBadge({
   const iconClass = size === "sm" ? "text-[1rem]" : "text-[1.1rem]";
 
   if (isOcr) {
-    const className = `inline-flex items-center gap-1.5 bg-amber-500/10 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300 border border-amber-500/25 dark:border-amber-400/25 ${paddingClass} rounded-full font-bold tracking-wide transition-colors`;
+    const className = `inline-flex items-center gap-1.5 bg-m3-surface-container/70 dark:bg-white/[0.04] text-gray-600 dark:text-gray-400 border border-gray-200/80 dark:border-white/10 ${paddingClass} rounded-full font-medium tracking-normal transition-colors`;
 
     const content = (
       <>
-        <span className={`material-symbols-rounded ${iconClass}`}>document_scanner</span>
+        <span className={`material-symbols-rounded ${iconClass} opacity-75`}>document_scanner</span>
         <span>Scanned using OCR · May not be accurate</span>
         {scanAnchorHref && (
-          <span className={`material-symbols-rounded ${iconClass} opacity-75`}>south</span>
+          <span className={`material-symbols-rounded ${iconClass} opacity-60`}>south</span>
         )}
       </>
     );
@@ -34,7 +34,7 @@ export function ProvenanceBadge({
       return (
         <a
           href={scanAnchorHref}
-          className={`${className} hover:bg-amber-500/20 dark:hover:bg-amber-400/20`}
+          className={`${className} hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-white/20`}
           title="Jump to original book scan below"
         >
           {content}
@@ -47,9 +47,9 @@ export function ProvenanceBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 dark:border-emerald-400/25 ${paddingClass} rounded-full font-bold tracking-wide`}
+      className={`inline-flex items-center gap-1.5 bg-m3-surface-container/70 dark:bg-white/[0.04] text-gray-600 dark:text-gray-400 border border-gray-200/80 dark:border-white/10 ${paddingClass} rounded-full font-medium tracking-normal`}
     >
-      <span className={`material-symbols-rounded ${iconClass}`}>verified_user</span>
+      <span className={`material-symbols-rounded ${iconClass} opacity-75`}>verified_user</span>
       <span>Human</span>
     </span>
   );
