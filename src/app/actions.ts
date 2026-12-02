@@ -1664,3 +1664,104 @@ export async function approveAllStagingBandishes(options: {
     approvedMap,
   };
 }
+
+export async function submitOcrCorrectionReport(
+  bandishId: string,
+  payload: {
+    devanagari?: string;
+    english?: string;
+    notes: string;
+    reporterName?: string;
+    website?: string;
+  }
+): Promise<{ success: boolean; error?: string }> {
+  // Honeypot guard against automated spam
+  if (payload.website && payload.website.trim().length > 0) {
+    return { success: true };
+  }
+
+  const trimmedNotes = (payload.notes || "").trim();
+  const nextDevanagari = payload.devanagari?.trim();
+  const nextEnglish = payload.english?.trim();
+
+  if (!trimmedNotes && !nextDevanagari && !nextEnglish) {
+    return {
+      success: false,
+      error: "Please describe the OCR error or edit at least one line of lyrics.",
+    };
+  }
+
+  if (trimmedNotes.length > 2000 || (nextDevanagari && nextDevanagari.length > 8000) || (nextEnglish && nextEnglish.length > 8000)) {
+    return {
+      success: false,
+      error: "Submission is too long. Please keep corrections concise.",
+    };
+  }
+
+  const supabaseAdmin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const { data: bandish, error: fetchError } = await supabaseAdmin
+    .from("bandishes")
+    .select("id, title, lyrics, source_type, is_published")
+    .eq("id", bandishId)
+    .single();
+
+  if (fetchError || !bandish) {
+    return { success: false, error: "Bandish not found." };
+  }
+
+  const auth = await getAuthenticatedUserWithRole();
+  if (bandish.is_published === false && auth.role !== "admin") {
+    return { success: false, error: "Bandish not found." };
+  }
+
+  const existingLyrics = (bandish.lyrics as { devanagari?: string; english?: string } | null) || {};
+  const proposedLyrics = {
+    devanagari: nextDevanagari !== undefined ? nextDevanagari : existingLyrics.devanagari || "",
+    english: nextEnglish !== undefined ? nextEnglish : existingLyrics.english || "",
+  };
+
+  const reporterEmail = auth.user?.email || "ocr-report@bandish.wiki";
+  const cleanReporterName = (payload.reporterName || "").trim().slice(0, 80);
+  const reporterDisplayName =
+    auth.user?.user_metadata?.contributor_name ||
+    auth.user?.email?.split("@")[0] ||
+    cleanReporterName ||
+    "Community Reader";
+
+  const { error: insertError } = await supabaseAdmin.from("contributions").insert([
+    {
+      type: "edit_bandish",
+      status: "pending",
+      target_id: bandish.id,
+      title: bandish.title,
+      data: {
+        lyrics: proposedLyrics,
+        source_type: "human",
+      },
+      original_data: {
+        lyrics: existingLyrics,
+        source_type: bandish.source_type || "ocr",
+      },
+      contributor_email: reporterEmail,
+      contributor_name: reporterDisplayName,
+      contributor_notes: trimmedNotes
+        ? `[OCR Correction Report] ${trimmedNotes}`
+        : "[OCR Correction Report] Suggested lyric correction from source scan.",
+    },
+  ]);
+
+  if (insertError) {
+    console.error("OCR correction report error:", insertError);
+    return {
+      success: false,
+      error: "Could not submit your correction right now. Please try again shortly.",
+    };
+  }
+
+  revalidatePath("/editor");
+  return { success: true };
+}

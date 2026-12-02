@@ -57,7 +57,6 @@ input, textarea, select {
 
 .animate-page-enter {
   animation: pageElementEnter 0.35s cubic-bezier(0.2, 0, 0, 1) backwards;
-  will-change: opacity, transform;
 }
 
 .animate-page-delay-1 {
@@ -70,6 +69,10 @@ input, textarea, select {
 
 .animate-page-delay-3 {
   animation-delay: 0.15s;
+}
+
+.animate-page-delay-4 {
+  animation-delay: 0.2s;
 }
 
 @keyframes bookContentEnter {
@@ -178,12 +181,37 @@ body.is-scrolling .bandish-card {
 }
 
 /* Entrance classes */
-.animate-backdrop-enter { animation: backdropEnter 0.4s ease-out forwards; }
-.animate-modal-enter { animation: modalEnter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.animate-backdrop-enter { animation: backdropEnter 0.28s cubic-bezier(0.2, 0, 0, 1) forwards; }
+.animate-modal-enter { animation: modalEnter 0.32s cubic-bezier(0.2, 0, 0, 1) forwards; }
 
 /* Exit classes */
-.animate-backdrop-exit { animation: backdropExit 0.3s ease-in forwards; }
-.animate-modal-exit { animation: modalExit 0.3s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.animate-backdrop-exit { animation: backdropExit 0.22s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.animate-modal-exit { animation: modalExit 0.22s cubic-bezier(0.4, 0, 1, 1) forwards; }
+
+/* Toast slide-up entrance */
+@keyframes toastSlideUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-toast-slide-up {
+  animation: toastSlideUp 0.25s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-book-content,
+  .animate-book-page-fade,
+  .animate-backdrop-enter,
+  .animate-backdrop-exit,
+  .animate-modal-enter,
+  .animate-modal-exit,
+  .animate-toast-slide-up {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
 /* --- CUSTOM M3 SCROLLBAR --- */
 .m3-scrollbar::-webkit-scrollbar {
@@ -246,6 +274,10 @@ html.lenis, html.lenis body {
 
 .lenis.lenis-smooth iframe {
   pointer-events: none;
+}
+
+.lenis.lenis-smooth .bandish-audio-embed iframe {
+  pointer-events: auto !important;
 }
 
 
