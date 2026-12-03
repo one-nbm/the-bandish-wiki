@@ -1,17 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/ToastProvider";
 
 function CopyCodeButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      showToast({
+        id: "clipboard-copy",
+        type: "success",
+        icon: "content_copy",
+        message: "Copied snippet to clipboard.",
+        duration: 2400,
+      });
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // fallback
+      showToast({
+        id: "clipboard-copy",
+        type: "error",
+        message: "Could not copy snippet automatically.",
+      });
     }
   };
 

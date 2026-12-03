@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useState, useId, useEffect, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
+import { useToast } from "./ToastProvider";
 
 type AuthMode = "signin" | "signup" | "magic" | "reset";
 
@@ -33,6 +34,7 @@ export default function AuthFormCard({
   const router = useRouter();
   const pathname = usePathname();
   const supabase = createClient();
+  const { showToast } = useToast();
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [email, setEmail] = useState("");
@@ -40,12 +42,8 @@ export default function AuthFormCard({
   const [displayName, setDisplayName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const [error, setError] = useState<string | null>(initialError);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [resendingEmail, setResendingEmail] = useState(false);
-  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(false);
 
   const idPrefix = useId();
   const emailId = `${idPrefix}-email`;
@@ -54,17 +52,39 @@ export default function AuthFormCard({
 
   const resolvedNext = sanitizeNextPath(redirectPath ?? (pathname === "/login" ? "/" : pathname));
 
+  useEffect(() => {
+    if (initialError) {
+      showToast({ id: "auth-initial-error", type: "error", message: initialError });
+    }
+  }, [initialError, showToast]);
+
+  const handleResendConfirmation = useCallback(async (targetEmail: string) => {
+    const trimmedEmail = targetEmail.trim().toLowerCase();
+    if (!trimmedEmail) return;
+    const { error: resendErr } = await supabase.auth.resend({
+      type: "signup",
+      email: trimmedEmail,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(resolvedNext)}`,
+      },
+    });
+    if (resendErr) {
+      showToast({ type: "error", message: resendErr.message });
+    } else {
+      showToast({
+        type: "success",
+        icon: "mark_email_read",
+        message: `Verification email re-sent to ${trimmedEmail}.`,
+      });
+    }
+  }, [resolvedNext, showToast, supabase]);
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
-    setError(null);
-    setStatusMessage(null);
-    setNeedsEmailConfirmation(false);
   };
 
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
-    setError(null);
-    setStatusMessage(null);
 
     const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(resolvedNext)}`;
     const { error: oauthErr } = await supabase.auth.signInWithOAuth({
@@ -75,20 +95,17 @@ export default function AuthFormCard({
     });
 
     if (oauthErr) {
-      setError(oauthErr.message);
+      showToast({ type: "error", message: oauthErr.message });
       setGoogleLoading(false);
     }
   };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setStatusMessage(null);
-    setNeedsEmailConfirmation(false);
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError("Please enter a valid email address.");
+      showToast({ type: "error", message: "Please enter a valid email address." });
       return;
     }
 
@@ -98,7 +115,7 @@ export default function AuthFormCard({
     try {
       if (mode === "signin") {
         if (!password) {
-          setError("Please enter your password.");
+          showToast({ type: "error", message: "Please enter your password." });
           setLoading(false);
           return;
         }
@@ -108,14 +125,29 @@ export default function AuthFormCard({
         });
         if (signInErr) {
           if (signInErr.message.toLowerCase().includes("email not confirmed")) {
-            setNeedsEmailConfirmation(true);
-            setError("Your email address hasn't been confirmed yet. Check your inbox or resend the verification link below.");
+            showToast({
+              type: "warning",
+              icon: "mark_email_unread",
+              title: "Email Not Confirmed",
+              message: "Check your inbox or resend the verification link.",
+              actionLabel: "Resend Email",
+              onAction: () => {
+                void handleResendConfirmation(trimmedEmail);
+              },
+              duration: 8000,
+            });
           } else {
-            setError(signInErr.message);
+            showToast({ type: "error", message: signInErr.message });
           }
           setLoading(false);
           return;
         }
+        showToast({
+          id: "auth-signin",
+          type: "success",
+          icon: "login",
+          message: "Signed in successfully.",
+        });
         onAuthSuccess?.();
         router.push(resolvedNext);
         router.refresh();
@@ -124,7 +156,7 @@ export default function AuthFormCard({
 
       if (mode === "signup") {
         if (password.length < 6) {
-          setError("Password must be at least 6 characters long.");
+          showToast({ type: "error", message: "Password must be at least 6 characters long." });
           setLoading(false);
           return;
         }
@@ -141,24 +173,42 @@ export default function AuthFormCard({
           },
         });
         if (signUpErr) {
-          setError(signUpErr.message);
+          showToast({ type: "error", message: signUpErr.message });
           setLoading(false);
           return;
         }
         // Supabase returns an empty identities array if the email is already registered
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-          setError("An account with this email already exists. Try signing in with your password, Magic Link, or Google.");
+          showToast({
+            type: "error",
+            message: "An account with this email already exists. Try signing in with your password, Magic Link, or Google.",
+          });
           setLoading(false);
           return;
         }
         if (data.session) {
+          showToast({
+            id: "auth-signin",
+            type: "success",
+            icon: "person_add",
+            message: "Account created! Welcome to The Bandish Wiki.",
+          });
           onAuthSuccess?.();
           router.push(resolvedNext);
           router.refresh();
           return;
         }
-        setNeedsEmailConfirmation(true);
-        setStatusMessage(`Confirmation link sent to ${trimmedEmail}. Open it to activate your account.`);
+        showToast({
+          type: "success",
+          icon: "mark_email_read",
+          title: "Confirmation Link Sent",
+          message: `Open the link sent to ${trimmedEmail} to activate your account.`,
+          actionLabel: "Resend",
+          onAction: () => {
+            void handleResendConfirmation(trimmedEmail);
+          },
+          duration: 8500,
+        });
         setLoading(false);
         return;
       }
@@ -172,11 +222,17 @@ export default function AuthFormCard({
           },
         });
         if (otpErr) {
-          setError(otpErr.message);
+          showToast({ type: "error", message: otpErr.message });
           setLoading(false);
           return;
         }
-        setStatusMessage(`Magic sign-in link sent to ${trimmedEmail}. Check your inbox to continue.`);
+        showToast({
+          type: "success",
+          icon: "mark_email_read",
+          title: "Magic Link Sent",
+          message: `Check ${trimmedEmail} for your one-time sign-in link.`,
+          duration: 7000,
+        });
         setLoading(false);
         return;
       }
@@ -186,36 +242,25 @@ export default function AuthFormCard({
           redirectTo: `${window.location.origin}/auth/callback?next=/editor`,
         });
         if (resetErr) {
-          setError(resetErr.message);
+          showToast({ type: "error", message: resetErr.message });
           setLoading(false);
           return;
         }
-        setStatusMessage(`Password reset instructions sent to ${trimmedEmail}.`);
+        showToast({
+          type: "success",
+          icon: "lock_reset",
+          title: "Reset Link Sent",
+          message: `Password reset instructions sent to ${trimmedEmail}.`,
+          duration: 7000,
+        });
         setLoading(false);
       }
     } catch (unexpected) {
-      setError(unexpected instanceof Error ? unexpected.message : "Something went wrong. Please try again.");
+      showToast({
+        type: "error",
+        message: unexpected instanceof Error ? unexpected.message : "Something went wrong. Please try again.",
+      });
       setLoading(false);
-    }
-  };
-
-  const handleResendConfirmation = async () => {
-    const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail) return;
-    setResendingEmail(true);
-    setError(null);
-    const { error: resendErr } = await supabase.auth.resend({
-      type: "signup",
-      email: trimmedEmail,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(resolvedNext)}`,
-      },
-    });
-    setResendingEmail(false);
-    if (resendErr) {
-      setError(resendErr.message);
-    } else {
-      setStatusMessage(`Verification email re-sent to ${trimmedEmail}.`);
     }
   };
 
@@ -254,44 +299,6 @@ export default function AuthFormCard({
           {headingCopy[mode].subtitle}
         </p>
       </div>
-
-      {/* Feedback Alerts */}
-      {error && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-2xl bg-m3-error/10 dark:bg-m3-error-dark/15 border border-m3-error/30 dark:border-m3-error-dark/35 text-m3-error dark:text-m3-error-dark text-sm font-semibold flex items-start gap-2.5"
-        >
-          <span className="material-symbols-rounded text-lg shrink-0 mt-0.5" aria-hidden="true">
-            error
-          </span>
-          <div className="space-y-1.5 min-w-0">
-            <p className="leading-snug">{error}</p>
-            {needsEmailConfirmation && (
-              <button
-                type="button"
-                onClick={handleResendConfirmation}
-                disabled={resendingEmail}
-                className="text-xs font-bold underline underline-offset-2 hover:opacity-80 cursor-pointer disabled:opacity-50"
-              >
-                {resendingEmail ? "Resending..." : "Resend confirmation email"}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {statusMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-semibold flex items-start gap-2.5"
-        >
-          <span className="material-symbols-rounded text-lg shrink-0 mt-0.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true">
-            mark_email_read
-          </span>
-          <p className="leading-snug">{statusMessage}</p>
-        </div>
-      )}
 
       {/* Google OAuth Button */}
       <button

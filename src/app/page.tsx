@@ -17,6 +17,7 @@ import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
 import { stepCardIndex, pickFirstVisibleIndex, pickHorizontalNeighbor, computeScrollDelta } from "@/lib/cardNavigation";
 import { normalizeLayItem } from "@/utils/traditionFormatters";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
+import { useToast } from "@/components/ToastProvider";
 
 // Keyboard navigation: breathing room kept between a highlighted card and the sticky header / viewport bottom
 const KB_SCROLL_TOP_GAP = 36;
@@ -32,6 +33,7 @@ const KBD_CAP_CLASS = "inline-flex items-center justify-center min-w-[1.15rem] h
 export default function Home() {
   const supabase = useMemo(() => createClient(), []);
   const { isDarkMode, toggleDarkMode } = useTheme();
+  const { showToast } = useToast();
 
   // --- 1. SEARCH & FILTER STATES ---
   const [query, setQuery] = useState("");
@@ -118,12 +120,6 @@ export default function Home() {
   const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
   const [editingVersionId, setEditingVersionId] = useState<string>("primary");
-  const [toast, setToast] = useState<{
-    message: string;
-    type: 'error' | 'success';
-    actionLabel?: string;
-    onAction?: () => void;
-  } | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{ message: string, onConfirm: () => void } | null>(null);
   const [isViewOptionsOpen, setIsViewOptionsOpen] = useState(false);
   // Keyboard-highlighted card lives in refs (never React state) so arrow keys cause zero re-renders of the grid
@@ -235,16 +231,6 @@ export default function Home() {
       subscription.unsubscribe();
     };
   }, [supabase]);
-
-  // Auto-dismiss toast notification
-  useEffect(() => {
-    if (toast) {
-      const timer = setTimeout(() => {
-        setToast(null);
-      }, 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [toast]);
 
   // Lock Background Scrolling
   useEffect(() => {
@@ -365,23 +351,23 @@ export default function Home() {
   const handleBandishModalSuccess = useCallback((action: "add" | "edit" | "delete", data?: any, id?: string) => {
     if (action === "add") {
       if (userRole === "contributor") {
-        setToast({ message: "New bandish submitted for administrator approval!", type: 'success' });
+        showToast({ message: "New bandish submitted for administrator approval!", type: "success" });
       } else {
         if (data) {
           setBaseData(prev => [data, ...prev]);
         }
-        setToast({ message: "Bandish published successfully!", type: 'success' });
+        showToast({ message: "Bandish published successfully!", type: "success" });
       }
       setIsAddOpen(false);
     } else if (action === "edit") {
       if (userRole === "contributor") {
-        setToast({ message: "Suggested edits submitted for administrator approval!", type: 'success' });
+        showToast({ message: "Suggested edits submitted for administrator approval!", type: "success" });
       } else {
         if (data && id) {
           setBaseData(prev => prev.map(b => b.id === id ? data : b));
           setSelectedBandish(data);
         }
-        setToast({ message: "Bandish updated successfully!", type: 'success' });
+        showToast({ message: "Bandish updated successfully!", type: "success" });
       }
       setEditingBandish(null);
     } else if (action === "delete") {
@@ -390,9 +376,9 @@ export default function Home() {
       }
       setEditingBandish(null);
       setSelectedBandish(null);
-      setToast({ message: "Bandish deleted.", type: 'success' });
+      showToast({ message: "Bandish deleted.", type: "success" });
     }
-  }, [userRole]);
+  }, [userRole, showToast]);
 
   // --- KEYBOARD CARD NAVIGATION ---
   // Zero-render design: the active card is tracked in a ref and highlighted by toggling a data attribute
@@ -446,8 +432,7 @@ export default function Home() {
       const isModalOpen = Boolean(selectedBandish || isAddOpen || editingBandish);
 
       if (e.key === "Escape") {
-        if (toast) setToast(null);
-        else if (confirmDialog) setConfirmDialog(null);
+        if (confirmDialog) setConfirmDialog(null);
         else if (isViewOptionsOpen) setIsViewOptionsOpen(false);
         else if (isInfoOpen) closeInfoModal();
         else if (!isModalOpen) clearActiveCard(); // closing the bandish modal with Esc keeps the highlight
@@ -621,22 +606,23 @@ export default function Home() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("reset-browsing", handleResetBrowsing);
     };
-  }, [toast, confirmDialog, isViewOptionsOpen, isInfoOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
+  }, [confirmDialog, isViewOptionsOpen, isInfoOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
 
   const clearAllFiltersWithUndo = useCallback(() => {
     if (activeFilters.length === 0) return;
     const previous = [...activeFilters];
     setActiveFilters([]);
-    setToast({
+    showToast({
+      id: "clear-filters-undo",
       message: `Cleared ${previous.length} filter${previous.length !== 1 ? "s" : ""}`,
-      type: "success",
+      type: "info",
+      icon: "filter_alt_off",
       actionLabel: "Undo",
       onAction: () => {
         setActiveFilters(previous);
-        setToast(null);
       },
     });
-  }, [activeFilters]);
+  }, [activeFilters, showToast]);
 
   const toggleFilter = useCallback((key: string, value: string) => {
     setActiveFilters((prev) => {
@@ -1251,33 +1237,6 @@ export default function Home() {
               <button onClick={() => setConfirmDialog(null)} className="px-6 py-3 rounded-full font-bold text-gray-700 dark:text-gray-300 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">Cancel</button>
               <button onClick={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }} className="px-6 py-3 rounded-full font-bold text-white dark:text-gray-900 bg-m3-error dark:bg-m3-error-dark hover:opacity-90 transition-opacity">Delete</button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- CUSTOM TOAST NOTIFICATION --- */}
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] animate-modal-enter max-w-[90vw]">
-          <div className={`flex items-center gap-3 px-6 py-3.5 rounded-full border font-bold text-sm md:text-base ${
-            toast.type === 'error'
-              ? 'bg-red-100 dark:bg-red-950 text-red-900 dark:text-red-300 border-red-300 dark:border-red-800'
-              : 'bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white border-m3-surface-high dark:border-m3-surface-high-dark'
-          }`}>
-            <span className={`material-symbols-rounded text-xl ${toast.type === 'error' ? 'text-red-500' : 'text-m3-primary dark:text-m3-primary-dark'}`}>
-              {toast.type === 'error' ? 'error' : 'check_circle'}
-            </span>
-            <span className="truncate">{toast.message}</span>
-            {toast.actionLabel && toast.onAction && (
-              <button
-                onClick={toast.onAction}
-                className="ml-2 px-3 py-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold hover:opacity-90 active:scale-95 transition-all"
-              >
-                {toast.actionLabel}
-              </button>
-            )}
-            <button onClick={() => setToast(null)} className="ml-1 hover:opacity-70 flex items-center justify-center p-1 rounded-full" aria-label="Close notification">
-              <span className="material-symbols-rounded text-lg">close</span>
-            </button>
           </div>
         </div>
       )}

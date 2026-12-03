@@ -61,6 +61,7 @@ export function BandishScanViewer({
   const [morphSettled, setMorphSettled] = useState(false);
 
   const previewRef = useRef<HTMLButtonElement>(null);
+  const inlineImgRef = useRef<HTMLImageElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
@@ -170,6 +171,16 @@ export function BandishScanViewer({
     retryKey > 0
       ? `${scanImageUrl}${scanImageUrl.includes("?") ? "&" : "?"}retry=${retryKey}`
       : scanImageUrl;
+
+  // Reset status on URL change and immediately resolve already-cached PNGs
+  useEffect(() => {
+    const img = inlineImgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setImageStatus("loaded");
+    } else {
+      setImageStatus("loading");
+    }
+  }, [imageSrcWithRetry]);
 
   if (compact) {
     return (
@@ -387,25 +398,31 @@ export function BandishScanViewer({
               }`}
               aria-label={`Expand original book scan for ${bandishTitle}`}
             >
-              <div className="relative max-w-3xl mx-auto">
+              <div
+                className={`relative max-w-3xl mx-auto ${
+                  imageStatus === "loading" ? "min-h-[14rem]" : ""
+                }`}
+              >
                 {imageStatus === "loading" && (
                   <div
                     aria-hidden="true"
-                    className="w-full h-56 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface-container dark:bg-m3-surface-high-dark/40 animate-pulse"
+                    className="absolute inset-0 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface-container dark:bg-m3-surface-high-dark/40 animate-pulse"
                   />
                 )}
                 <Image
-                  key={retryKey}
+                  ref={inlineImgRef}
+                  key={`${scanImageUrl}-${retryKey}`}
                   src={imageSrcWithRetry}
                   alt={`Original book scan for ${bandishTitle}`}
                   width={1200}
                   height={800}
+                  loading="eager"
                   unoptimized
                   onLoad={() => setImageStatus("loaded")}
                   onError={() => setImageStatus("error")}
                   style={{ filter: filterStyle }}
-                  className={`w-full h-auto rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white transition-transform duration-300 group-hover:scale-[1.005] ${darkGlareClass} ${
-                    imageStatus === "loading" ? "sr-only" : ""
+                  className={`w-full h-auto rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white transition-[transform,opacity] duration-300 group-hover:scale-[1.005] ${darkGlareClass} ${
+                    imageStatus === "loading" ? "opacity-0" : "opacity-100"
                   }`}
                 />
               </div>

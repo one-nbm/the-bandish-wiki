@@ -7,6 +7,7 @@ import {
   denyRoleApplication,
   type RoleApplicationRecord,
 } from "@/app/actions";
+import { useToast } from "@/components/ToastProvider";
 
 interface RoleApplicationsListProps {
   initialApplications: RoleApplicationRecord[];
@@ -16,40 +17,38 @@ export default function RoleApplicationsList({
   initialApplications,
 }: RoleApplicationsListProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [applications, setApplications] = useState<RoleApplicationRecord[]>(initialApplications);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectNotes, setRejectNotes] = useState("");
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  if (applications.length === 0 && !feedback) {
+  if (applications.length === 0) {
     return null;
   }
 
   const handleApprove = async (app: RoleApplicationRecord) => {
     setProcessingId(app.id);
-    setFeedback(null);
     const res = await approveRoleApplication(app.id);
     setProcessingId(null);
 
     if (res.success) {
       setApplications((prev) => prev.filter((item) => item.id !== app.id));
-      setFeedback({
+      showToast({
         type: "success",
-        text: `Approved ${app.applicant_name} (${app.applicant_email}) as ${app.requested_role === "admin" ? "Administrator" : "Contributor"}.`,
+        message: `Approved ${app.applicant_name} (${app.applicant_email}) as ${app.requested_role === "admin" ? "Administrator" : "Contributor"}.`,
       });
       router.refresh();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("wiki-notifications-updated"));
       }
     } else {
-      setFeedback({ type: "error", text: res.error || "Failed to approve application." });
+      showToast({ type: "error", message: res.error || "Failed to approve application." });
     }
   };
 
   const handleReject = async (app: RoleApplicationRecord) => {
     setProcessingId(app.id);
-    setFeedback(null);
     const res = await denyRoleApplication(app.id, rejectNotes);
     setProcessingId(null);
 
@@ -57,16 +56,16 @@ export default function RoleApplicationsList({
       setApplications((prev) => prev.filter((item) => item.id !== app.id));
       setRejectingId(null);
       setRejectNotes("");
-      setFeedback({
-        type: "success",
-        text: `Declined application from ${app.applicant_name}.`,
+      showToast({
+        type: "info",
+        message: `Declined application from ${app.applicant_name}.`,
       });
       router.refresh();
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("wiki-notifications-updated"));
       }
     } else {
-      setFeedback({ type: "error", text: res.error || "Failed to decline application." });
+      showToast({ type: "error", message: res.error || "Failed to decline application." });
     }
   };
 
@@ -93,26 +92,6 @@ export default function RoleApplicationsList({
           {applications.length} Pending
         </span>
       </div>
-
-      {feedback && (
-        <div
-          role="status"
-          className={`p-3.5 rounded-2xl text-sm font-semibold border flex items-center justify-between gap-3 ${
-            feedback.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
-              : "bg-m3-error/10 dark:bg-m3-error-dark/15 border-m3-error/30 dark:border-m3-error-dark/35 text-m3-error dark:text-m3-error-dark"
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-xs font-bold underline cursor-pointer shrink-0"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       <div className="space-y-4">
         {applications.map((app) => {

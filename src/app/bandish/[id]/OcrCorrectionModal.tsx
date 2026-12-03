@@ -11,6 +11,7 @@ import React, {
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useTheme } from "@/app/ThemeProvider";
+import { useToast } from "@/components/ToastProvider";
 import {
   UserRole,
   updateBandishSecurely,
@@ -37,6 +38,7 @@ export default function OcrCorrectionModal({
 }: OcrCorrectionModalProps) {
   const router = useRouter();
   const { isDarkMode } = useTheme();
+  const { showToast } = useToast();
   const titleId = useId();
   const devanagariId = useId();
   const englishId = useId();
@@ -68,10 +70,6 @@ export default function OcrCorrectionModal({
   const [website, setWebsite] = useState(""); // honeypot
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    message: string;
-    type: "error" | "success";
-  } | null>(null);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -99,7 +97,6 @@ export default function OcrCorrectionModal({
     setEnglish(initialEnglish);
     setMarkHumanVerified(true);
     setNotes("");
-    setFeedback(null);
     setShowDiscardConfirm(false);
     setMorphSettled(false);
     setIsClosing(false);
@@ -119,19 +116,18 @@ export default function OcrCorrectionModal({
     setTimeout(() => {
       setIsOpen(false);
       setIsClosing(false);
-      setFeedback(null);
       triggerRef.current?.focus();
     }, 240);
   }, []);
 
   const requestClose = useCallback(() => {
     if (isSubmitting) return;
-    if (isDirty && feedback?.type !== "success") {
+    if (isDirty) {
       setShowDiscardConfirm(true);
       return;
     }
     forceClose();
-  }, [isDirty, isSubmitting, feedback?.type, forceClose]);
+  }, [isDirty, isSubmitting, forceClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -193,7 +189,6 @@ export default function OcrCorrectionModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setFeedback(null);
 
     try {
       if (isAdmin) {
@@ -209,14 +204,14 @@ export default function OcrCorrectionModal({
           throw new Error(result.error || "Failed to update lyrics.");
         }
 
-        setFeedback({
+        showToast({
           message: markHumanVerified
             ? "Lyrics saved and marked as Human-verified!"
             : "Lyrics updated successfully.",
           type: "success",
         });
         router.refresh();
-        setTimeout(() => forceClose(), 1100);
+        forceClose();
       } else {
         const result = await submitOcrCorrectionReport(bandishId, {
           devanagari,
@@ -230,19 +225,20 @@ export default function OcrCorrectionModal({
           throw new Error(result.error || "Could not submit your correction.");
         }
 
-        setFeedback({
+        showToast({
+          title: "Correction Submitted",
           message:
             "Thank you! Your OCR correction has been queued for an editor to review.",
           type: "success",
         });
-        setTimeout(() => forceClose(), 1600);
+        forceClose();
       }
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
           : "Something went wrong. Please try again.";
-      setFeedback({ message: msg, type: "error" });
+      showToast({ message: msg, type: "error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -472,22 +468,6 @@ export default function OcrCorrectionModal({
                         </div>
                       )}
                     </>
-                  )}
-
-                  {feedback && (
-                    <div
-                      role={feedback.type === "error" ? "alert" : "status"}
-                      className={`p-4 rounded-2xl border text-sm font-bold flex items-center gap-2.5 ${
-                        feedback.type === "error"
-                          ? "bg-m3-error dark:bg-m3-error-dark text-white dark:text-m3-surface-dark border-m3-error dark:border-m3-error-dark"
-                          : "bg-emerald-700 dark:bg-emerald-400 text-white dark:text-gray-950 border-emerald-700 dark:border-emerald-400"
-                      }`}
-                    >
-                      <span className="material-symbols-rounded text-lg shrink-0" aria-hidden="true">
-                        {feedback.type === "error" ? "error" : "check_circle"}
-                      </span>
-                      <span>{feedback.message}</span>
-                    </div>
                   )}
 
                   <div className="flex flex-wrap items-center justify-end gap-3 pt-2">

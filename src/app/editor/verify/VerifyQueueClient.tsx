@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/ToastProvider";
 import {
   StagingBandishRecord,
   approveStagingBandish,
@@ -1419,21 +1420,26 @@ export default function VerifyQueueClient({
   const saveCurrentRef = useRef<(() => Promise<boolean>) | null>(null);
   const activeQueueBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  // Busy & Floating Toast state (with pause-on-hover + Undo)
+  // Busy state + global spring toast bridge (with pause-on-hover + Undo)
   const [isBusy, setIsBusy] = useState(false);
-  const [toast, setToast] = useState<ToastPayload | null>(null);
-  const [toastPaused, setToastPaused] = useState(false);
+  const { showToast: pushGlobalToast } = useToast();
 
-  const showToast = useCallback((payload: ToastPayload) => {
-    setToast(payload);
-  }, []);
-
-  useEffect(() => {
-    if (!toast || toastPaused) return;
-    const duration = toast.onUndo ? 6500 : 4500;
-    const t = setTimeout(() => setToast(null), duration);
-    return () => clearTimeout(t);
-  }, [toast, toastPaused]);
+  const showToast = useCallback(
+    (payload: ToastPayload) => {
+      pushGlobalToast({
+        type: payload.type,
+        message: payload.text,
+        actionLabel: payload.undoLabel,
+        onAction: payload.onUndo
+          ? () => {
+              void payload.onUndo?.();
+            }
+          : undefined,
+        duration: payload.onUndo ? 6500 : undefined,
+      });
+    },
+    [pushGlobalToast]
+  );
 
   // Close open cockpit overlays on Escape
   useEffect(() => {
@@ -2502,57 +2508,6 @@ export default function VerifyQueueClient({
             saveCurrentRef.current = fn;
           }}
         />
-      )}
-
-      {/* FIXED FLOATING TOAST WITH UNDO (z-70 per AGENTS.md strata, WCAG aria-live) */}
-      {toast && (
-        <div
-          role={toast.type === "error" ? "alert" : "status"}
-          aria-live={toast.type === "error" ? "assertive" : "polite"}
-          onMouseEnter={() => setToastPaused(true)}
-          onMouseLeave={() => setToastPaused(false)}
-          onFocus={() => setToastPaused(true)}
-          onBlur={() => setToastPaused(false)}
-          className={`fixed bottom-5 right-5 z-[70] max-w-md px-4 py-3 rounded-full border text-xs sm:text-sm font-bold flex items-center gap-3 ${
-            toast.type === "success"
-              ? "bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-500/40"
-              : toast.type === "error"
-              ? "bg-m3-error text-white border-m3-error/40"
-              : "bg-gray-900 dark:bg-m3-surface-high-dark text-white border-white/15"
-          }`}
-        >
-          <span aria-hidden="true" className="material-symbols-rounded text-lg shrink-0">
-            {toast.type === "success"
-              ? "check_circle"
-              : toast.type === "error"
-              ? "error"
-              : "info"}
-          </span>
-          <span className="leading-snug">{toast.text}</span>
-          {toast.onUndo && toast.undoLabel && (
-            <button
-              type="button"
-              onClick={() => {
-                const fn = toast.onUndo;
-                setToast(null);
-                if (fn) void fn();
-              }}
-              className={`px-3 py-1 bg-white/20 hover:bg-white/30 text-white text-xs font-bold shrink-0 ${SPRING_PILL}`}
-            >
-              {toast.undoLabel}
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            onClick={() => setToast(null)}
-            className="p-1 rounded-full hover:bg-white/20 shrink-0"
-          >
-            <span aria-hidden="true" className="material-symbols-rounded text-base block">
-              close
-            </span>
-          </button>
-        </div>
       )}
     </div>
   );

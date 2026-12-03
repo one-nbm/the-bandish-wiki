@@ -13,6 +13,7 @@ import AdminApprovalList from "./AdminApprovalList";
 import RoleApplicationsList from "./RoleApplicationsList";
 import ContributorSubmissionsList from "./ContributorSubmissionsList";
 import { UserRole, type RoleApplicationRecord } from "@/app/actions";
+import { useToast } from "@/components/ToastProvider";
 
 interface ContributedBandish {
   id: string;
@@ -69,7 +70,7 @@ export default function EditorDashboard({
   const [name, setName] = useState(initialName);
   const [isEditingName, setIsEditingName] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { showToast } = useToast();
 
   // Dataset Scope State: User's contributions vs Full database
   const [datasetScope, setDatasetScope] = useState<"user" | "all">("user");
@@ -154,7 +155,6 @@ export default function EditorDashboard({
   const handleSaveName = async () => {
     if (!name.trim()) return;
     setIsSavingName(true);
-    setToast(null);
 
     // Update user metadata in Supabase Auth
     const { error } = await supabase.auth.updateUser({
@@ -164,10 +164,10 @@ export default function EditorDashboard({
     setIsSavingName(false);
 
     if (error) {
-      setToast({ type: "error", message: `Failed to update name: ${error.message}` });
+      showToast({ type: "error", message: `Failed to update name: ${error.message}` });
     } else {
       setIsEditingName(false);
-      setToast({ type: "success", message: "Contributor name updated successfully." });
+      showToast({ type: "success", message: "Contributor name updated successfully." });
       router.refresh();
     }
   };
@@ -486,31 +486,6 @@ export default function EditorDashboard({
 
   return (
     <div className="relative z-10 flex flex-col gap-8">
-      {/* Toast Notification Banner */}
-      {toast && (
-        <div
-          className={`px-6 py-4 rounded-2xl font-medium text-sm flex items-center justify-between border transition-all animate-modal-enter ${
-            toast.type === "error"
-              ? "bg-red-100 dark:bg-red-950 text-red-900 dark:text-red-300 border-red-300 dark:border-red-800"
-              : "bg-green-100 dark:bg-green-950 text-green-900 dark:text-green-300 border-green-300 dark:border-green-800"
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-rounded text-lg">
-              {toast.type === "error" ? "error" : "check_circle"}
-            </span>
-            <span>{toast.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="p-1 hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors flex"
-          >
-            <span className="material-symbols-rounded text-base">close</span>
-          </button>
-        </div>
-      )}
-
       {/* Profile Settings Card */}
       <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-6 sm:p-8 rounded-[2.5rem] animate-page-enter">
         <div className="flex items-center justify-between mb-4">
@@ -537,7 +512,7 @@ export default function EditorDashboard({
                   if (e.key === "Enter") handleSaveName();
                   if (e.key === "Escape") setIsEditingName(false);
                 }}
-                className="w-full px-4 py-3 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all text-sm"
+                className="w-full px-5 py-2.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-all text-sm"
                 placeholder="Enter your name as it should appear on wiki bandishes"
               />
             ) : (
@@ -551,7 +526,7 @@ export default function EditorDashboard({
                 <button
                   type="button"
                   onClick={() => setIsEditingName(false)}
-                  className="px-4 py-2.5 text-xs sm:text-sm font-bold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                  className="px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -725,7 +700,7 @@ export default function EditorDashboard({
               <>
                 <Link
                   href="/editor/verify"
-                  className="w-full py-2.5 sm:py-3 px-3 sm:px-4 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 rounded-[1.25rem] sm:rounded-[1.5rem] font-bold text-xs sm:text-sm transition-transform duration-200 active:scale-95 flex items-center justify-center gap-2"
+                  className="w-full py-2.5 sm:py-3 px-4 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 rounded-full font-bold text-xs sm:text-sm transition-transform duration-200 active:scale-95 flex items-center justify-center gap-2"
                 >
                   <span className="material-symbols-rounded text-base sm:text-lg">fact_check</span>
                   <span>Verify OCR Queue</span>
@@ -737,7 +712,7 @@ export default function EditorDashboard({
                 </Link>
                 <Link
                   href="/bulk"
-                  className="w-full py-2 px-3 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-[1.25rem] font-bold text-[11px] sm:text-xs transition-transform duration-200 active:scale-95 flex items-center justify-center gap-1.5 border border-m3-primary/20 dark:border-m3-primary-dark/20"
+                  className="w-full py-2 px-4 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-[11px] sm:text-xs transition-transform duration-200 active:scale-95 flex items-center justify-center gap-1.5 border border-m3-primary/20 dark:border-m3-primary-dark/20"
                 >
                   <span className="material-symbols-rounded text-sm">cloud_upload</span>
                   <span>Bulk JSON Tool</span>
@@ -750,7 +725,7 @@ export default function EditorDashboard({
               <button
                 type="button"
                 disabled
-                className="w-full py-2.5 sm:py-3 px-3 sm:px-4 bg-gray-100 dark:bg-gray-800/80 text-gray-600 dark:text-gray-400 rounded-[1.25rem] sm:rounded-[1.5rem] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 border border-gray-200 dark:border-gray-700 cursor-not-allowed"
+                className="w-full py-2.5 sm:py-3 px-4 bg-gray-100 dark:bg-gray-800/80 text-gray-600 dark:text-gray-400 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 border border-gray-200 dark:border-gray-700 cursor-not-allowed"
                 title="Bulk Ingestion requires Level 3 Administrator privileges"
               >
                 <span className="material-symbols-rounded text-base sm:text-lg">lock</span>
@@ -1293,7 +1268,7 @@ export default function EditorDashboard({
 
             <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
-                {datasetScope === "user" ? "Raags Authored" : "Raags Covered"}
+                Raags Covered
               </span>
               <span className="text-xl sm:text-2xl font-bold text-m3-primary dark:text-m3-primary-dark">
                 {bandishAnalytics.distinctRaags}
@@ -1370,7 +1345,7 @@ export default function EditorDashboard({
               <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-2xl">library_music</span>
               <span>My Contributions</span>
             </h2>
-            <p className="text-xs sm:text-sm text-m3-secondary dark:text-m3-secondary-dark mt-1 font-medium">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Browse, inspect, and manage compositions and scales authored under your contributor name.
             </p>
           </div>
@@ -1435,7 +1410,7 @@ export default function EditorDashboard({
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-24 py-2.5 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400"
+              className="w-full pl-11 pr-20 py-2.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400"
             />
             <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery ? (
@@ -1448,7 +1423,7 @@ export default function EditorDashboard({
                   <span className="material-symbols-rounded text-base">close</span>
                 </button>
               ) : (
-                <kbd className="hidden sm:inline-flex items-center justify-center px-2 py-0.5 text-xs font-mono font-bold text-gray-600 dark:text-gray-400 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-md">
+                <kbd className="hidden sm:inline-flex items-center justify-center w-6 h-6 text-xs font-mono font-bold text-gray-600 dark:text-gray-400 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-full">
                   /
                 </kbd>
               )}
@@ -1515,75 +1490,76 @@ export default function EditorDashboard({
               </button>
             </div>
           ) : (
-            <div className="border border-m3-surface-high dark:border-m3-surface-high-dark rounded-2xl overflow-hidden">
-              <ReactLenis
-                options={LENIS_OPTIONS}
-                data-lenis-prevent="true"
-                className="max-h-[380px] overflow-y-auto m3-scrollbar overscroll-contain"
-                onWheel={(e: React.WheelEvent) => e.stopPropagation()}
-                onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
-              >
-                <table className="w-full text-left text-xs sm:text-sm">
-                  <thead className="sticky top-0 bg-m3-surface dark:bg-m3-surface-dark border-b border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-400 uppercase tracking-wider text-[11px] font-bold z-10">
-                    <tr>
-                      <th className="py-3 px-4">Title</th>
-                      <th className="py-3 px-4">Raag</th>
-                      <th className="py-3 px-4">Taal</th>
-                      <th className="py-3 px-4">Composer</th>
-                      <th className="py-3 pl-4 pr-6 sm:pr-8 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-m3-surface-high dark:divide-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark">
-                    {paginatedBandishes.map((b) => (
-                      <tr
-                        key={b.id}
-                        className="hover:bg-m3-surface/60 dark:hover:bg-m3-surface-dark/40 transition-colors"
+            <ReactLenis
+              options={LENIS_OPTIONS}
+              data-lenis-prevent="true"
+              className="max-h-[380px] overflow-y-auto m3-scrollbar pr-2 space-y-2 overscroll-contain"
+              onWheel={(e: React.WheelEvent) => e.stopPropagation()}
+              onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
+            >
+              {paginatedBandishes.map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between gap-3 p-3.5 bg-m3-surface dark:bg-m3-surface-dark rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 group transition-colors"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {b.is_published === false && (
+                        <span
+                          className="material-symbols-rounded text-gray-500 dark:text-gray-400 text-[15px] shrink-0"
+                          title="Unpublished Draft (Admin Only)"
+                        >
+                          lock
+                        </span>
+                      )}
+                      <Link
+                        href={`/bandish/${b.id}`}
+                        className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors truncate"
                       >
-                        <td className="py-3.5 px-4 font-bold text-gray-900 dark:text-white max-w-[220px] truncate">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            {b.is_published === false && (
-                              <span
-                                className="material-symbols-rounded text-gray-600 dark:text-gray-400 text-sm shrink-0"
-                                title="Unpublished Draft (Admin Only)"
-                              >
-                                lock
-                              </span>
-                            )}
-                            <Link
-                              href={`/bandish/${b.id}`}
-                              className="hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors truncate"
-                            >
-                              {b.title}
-                            </Link>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-m3-secondary dark:text-m3-secondary-dark font-medium whitespace-nowrap">
-                          {b.raag}
-                        </td>
-                        <td className="py-3.5 px-4 text-gray-600 dark:text-gray-300 whitespace-nowrap">{b.taal}</td>
-                        <td className="py-3.5 px-4 text-gray-600 dark:text-gray-400 capitalize">
-                          <div className="font-medium">{b.composer || "unknown"}</div>
-                          {b.tradition && b.tradition !== "N/A" && (
-                            <div className="text-[11px] text-m3-tertiary dark:text-m3-tertiary-dark font-medium">
-                              {b.tradition}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3.5 pl-4 pr-6 sm:pr-8 text-right whitespace-nowrap">
-                          <Link
-                            href={`/bandish/${b.id}`}
-                            className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 transition-colors"
-                          >
-                            <span>Open</span>
-                            <span className="material-symbols-rounded text-sm">open_in_new</span>
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ReactLenis>
-            </div>
+                        {b.title}
+                      </Link>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-xs">
+                      <span className="font-semibold text-m3-primary dark:text-m3-primary-dark">
+                        {b.raag}
+                      </span>
+                      {b.taal && (
+                        <>
+                          <span className="text-gray-300 dark:text-gray-600">·</span>
+                          <span className="text-gray-600 dark:text-gray-300 font-medium">
+                            {b.taal}
+                          </span>
+                        </>
+                      )}
+                      <span className="text-gray-300 dark:text-gray-600">·</span>
+                      <span className="text-gray-500 dark:text-gray-400 truncate max-w-[200px]">
+                        {b.composer || "unknown"}
+                      </span>
+                      {b.tradition && b.tradition !== "N/A" && (
+                        <>
+                          <span className="text-gray-300 dark:text-gray-600 hidden sm:inline">·</span>
+                          <span className="text-m3-tertiary dark:text-m3-tertiary-dark font-medium hidden sm:inline">
+                            {b.tradition}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/bandish/${b.id}`}
+                    aria-label={`Open ${b.title}`}
+                    title={`Open ${b.title}`}
+                    className="w-9 h-9 sm:w-auto sm:px-3.5 sm:py-1.5 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 hover:border-m3-primary/35 dark:hover:border-m3-primary-dark/35 active:scale-95 transition-all text-xs font-bold"
+                  >
+                    <span className="hidden sm:inline">Open</span>
+                    <span className="material-symbols-rounded text-[1.05rem]" aria-hidden="true">
+                      open_in_new
+                    </span>
+                  </Link>
+                </div>
+              ))}
+            </ReactLenis>
           )
         ) : userRaags.length === 0 ? (
           <div className="text-center py-12 px-6 rounded-2xl border border-dashed border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface/30 dark:bg-m3-surface-dark/30">
@@ -1628,56 +1604,62 @@ export default function EditorDashboard({
             </button>
           </div>
         ) : (
-          <div className="border border-m3-surface-high dark:border-m3-surface-high-dark rounded-2xl overflow-hidden">
-            <ReactLenis
-              options={LENIS_OPTIONS}
-              data-lenis-prevent="true"
-              className="max-h-[380px] overflow-y-auto m3-scrollbar overscroll-contain"
-              onWheel={(e: React.WheelEvent) => e.stopPropagation()}
-              onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
-            >
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="sticky top-0 bg-m3-surface dark:bg-m3-surface-dark border-b border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-400 uppercase tracking-wider text-[11px] font-bold z-10">
-                  <tr>
-                    <th className="py-3 px-4">Raag Name</th>
-                    <th className="py-3 px-4">Thaat</th>
-                    <th className="py-3 px-4">Samay (Time)</th>
-                    <th className="py-3 pl-4 pr-6 sm:pr-8 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-m3-surface-high dark:divide-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark">
-                  {paginatedRaags.map((r) => (
-                    <tr
-                      key={r.id}
-                      className="hover:bg-m3-surface/60 dark:hover:bg-m3-surface-dark/40 transition-colors"
-                    >
-                      <td className="py-3.5 px-4 font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                        <Link
-                          href={`/raag/${r.slug}`}
-                          className="hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors"
-                        >
-                          {r.name}
-                        </Link>
-                      </td>
-                      <td className="py-3.5 px-4 text-m3-secondary dark:text-m3-secondary-dark font-medium whitespace-nowrap">
-                        {r.thaat || "N/A"}
-                      </td>
-                      <td className="py-3.5 px-4 text-gray-600 dark:text-gray-300 whitespace-nowrap">{r.samay || "N/A"}</td>
-                      <td className="py-3.5 pl-4 pr-6 sm:pr-8 text-right whitespace-nowrap">
-                        <Link
-                          href={`/raag/${r.slug}`}
-                          className="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 transition-colors"
-                        >
-                          <span>Open</span>
-                          <span className="material-symbols-rounded text-sm">open_in_new</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ReactLenis>
-          </div>
+          <ReactLenis
+            options={LENIS_OPTIONS}
+            data-lenis-prevent="true"
+            className="max-h-[380px] overflow-y-auto m3-scrollbar pr-2 space-y-2 overscroll-contain"
+            onWheel={(e: React.WheelEvent) => e.stopPropagation()}
+            onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
+          >
+            {paginatedRaags.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between gap-3 p-3.5 bg-m3-surface dark:bg-m3-surface-dark rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 group transition-colors"
+              >
+                <div className="flex-1 min-w-0">
+                  <Link
+                    href={`/raag/${r.slug}`}
+                    className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors truncate block"
+                  >
+                    {r.name}
+                  </Link>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-xs">
+                    <span className="font-semibold text-m3-primary dark:text-m3-primary-dark">
+                      {r.thaat || "Unclassified Thaat"}
+                    </span>
+                    {r.samay && (
+                      <>
+                        <span className="text-gray-300 dark:text-gray-600">·</span>
+                        <span className="text-gray-600 dark:text-gray-300 font-medium">
+                          {r.samay}
+                        </span>
+                      </>
+                    )}
+                    {r.vadi && (
+                      <>
+                        <span className="text-gray-300 dark:text-gray-600 hidden sm:inline">·</span>
+                        <span className="text-gray-500 dark:text-gray-400 hidden sm:inline">
+                          Vadi: {r.vadi}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <Link
+                  href={`/raag/${r.slug}`}
+                  aria-label={`Open ${r.name}`}
+                  title={`Open ${r.name}`}
+                  className="w-9 h-9 sm:w-auto sm:px-3.5 sm:py-1.5 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 hover:border-m3-primary/35 dark:hover:border-m3-primary-dark/35 active:scale-95 transition-all text-xs font-bold"
+                >
+                  <span className="hidden sm:inline">Open</span>
+                  <span className="material-symbols-rounded text-[1.05rem]" aria-hidden="true">
+                    open_in_new
+                  </span>
+                </Link>
+              </div>
+            ))}
+          </ReactLenis>
         )}
 
         {/* Pagination Toolbar with Clean M3 Flat Controls */}

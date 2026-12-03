@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { submitPublicBandish } from "@/app/actions";
 import { transliterateDevanagari } from "@/utils/devanagariTransliterator";
 import AuthFormCard from "./AuthFormCard";
+import { useToast } from "./ToastProvider";
 
 interface PublicBandishSubmitModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export default function PublicBandishSubmitModal({
     () => true,
     () => false
   );
+  const { showToast } = useToast();
 
   const [title, setTitle] = useState("");
   const [raag, setRaag] = useState("");
@@ -46,8 +48,6 @@ export default function PublicBandishSubmitModal({
   const [website, setWebsite] = useState(""); // honeypot
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -55,17 +55,19 @@ export default function PublicBandishSubmitModal({
 
   const isDirty = Boolean(title.trim() || raag.trim() || devanagari.trim() || english.trim());
 
-  const handleClose = useCallback(() => {
-    if (isDirty && !submitted && !submitting) {
-      if (!window.confirm("Discard your draft bandish submission?")) return;
-    }
+  const forceClose = useCallback(() => {
     setIsVisible(false);
     setTimeout(() => {
-      setError(null);
-      setSubmitted(false);
       onClose();
     }, 200);
-  }, [isDirty, submitted, submitting, onClose]);
+  }, [onClose]);
+
+  const handleClose = useCallback(() => {
+    if (isDirty && !submitting) {
+      if (!window.confirm("Discard your draft bandish submission?")) return;
+    }
+    forceClose();
+  }, [isDirty, submitting, forceClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -109,7 +111,6 @@ export default function PublicBandishSubmitModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setSubmitting(true);
 
     const res = await submitPublicBandish({
@@ -130,11 +131,17 @@ export default function PublicBandishSubmitModal({
 
     setSubmitting(false);
     if (!res.success) {
-      setError(res.error || "Could not submit bandish.");
+      const msg = res.error || "Could not submit bandish.";
+      showToast({ type: "error", message: msg });
       return;
     }
 
-    setSubmitted(true);
+    showToast({
+      type: "success",
+      icon: "publish",
+      title: "Bandish Submitted",
+      message: `"${title.trim()}" was queued for admin review.`,
+    });
     setTitle("");
     setRaag("");
     setRaagAng("");
@@ -146,6 +153,7 @@ export default function PublicBandishSubmitModal({
     setEnglish("");
     setEnglishEditedManually(false);
     setNotes("");
+    forceClose();
   };
 
   if (!isClient || !isOpen) return null;
@@ -211,32 +219,7 @@ export default function PublicBandishSubmitModal({
             />
           </div>
         ) : (
-          <>
-            {submitted && (
-              <div
-                role="status"
-                className="mb-5 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-semibold flex items-start gap-2.5"
-              >
-                <span className="material-symbols-rounded text-lg shrink-0 mt-0.5" aria-hidden="true">
-                  check_circle
-                </span>
-                <span>Thank you! Your bandish has been queued for editorial review.</span>
-              </div>
-            )}
-
-            {error && (
-              <div
-                role="alert"
-                className="mb-5 p-3.5 rounded-2xl bg-m3-error/10 dark:bg-m3-error-dark/15 border border-m3-error/30 dark:border-m3-error-dark/35 text-m3-error dark:text-m3-error-dark text-sm font-semibold flex items-start gap-2"
-              >
-                <span className="material-symbols-rounded text-lg shrink-0 mt-0.5" aria-hidden="true">
-                  error
-                </span>
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"
             name="website"
@@ -486,7 +469,6 @@ export default function PublicBandishSubmitModal({
             </button>
           </div>
         </form>
-        </>
         )}
       </div>
     </div>,

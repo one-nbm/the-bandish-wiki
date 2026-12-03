@@ -5,6 +5,7 @@ import Link from "next/link";
 import { bulkAddBandishesSecurely } from "@/app/actions";
 import BulkGuide from "./BulkGuide";
 import { normalizeTaal } from "@/utils/traditionFormatters";
+import { useToast } from "@/components/ToastProvider";
 
 interface NormalizedBandish {
   id: string;
@@ -89,11 +90,11 @@ const SAMPLE_PAYLOAD: NormalizedBandish[] = [
 ];
 
 export default function BulkUploadClient() {
+  const { showToast, dismissToast } = useToast();
   const [passcode, setPasscode] = useState("");
   const [showPasscode, setShowPasscode] = useState(false);
   const [passcodeError, setPasscodeError] = useState(false);
   const [jsonData, setJsonData] = useState("");
-  const [status, setStatus] = useState<{ message: string; type: "error" | "success" } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeStep, setActiveStep] = useState<"input" | "preview" | "success">("input");
   const [validatedItems, setValidatedItems] = useState<ValidationItem[]>([]);
@@ -186,9 +187,8 @@ export default function BulkUploadClient() {
 
   // Step 1: Transition to Review / Preview
   const handleProceedToPreview = () => {
-    setStatus(null);
     if (!jsonData.trim()) {
-      setStatus({ message: "Please paste or drop JSON data first.", type: "error" });
+      showToast({ message: "Please paste or drop JSON data first.", type: "error" });
       return;
     }
 
@@ -198,7 +198,7 @@ export default function BulkUploadClient() {
       setActiveStep("preview");
       setActiveMobileTab("preview");
     } catch (e: any) {
-      setStatus({ message: e.message, type: "error" });
+      showToast({ message: e.message, type: "error" });
     }
   };
 
@@ -206,13 +206,12 @@ export default function BulkUploadClient() {
   const handleBulkUpload = async () => {
     if (!passcode.trim()) {
       setPasscodeError(true);
-      setStatus({ message: "Admin Passcode is required to commit changes.", type: "error" });
+      showToast({ message: "Admin Passcode is required to commit changes.", type: "error" });
       return;
     }
 
     setPasscodeError(false);
     setIsSubmitting(true);
-    setStatus(null);
 
     const BATCH_SIZE = 100;
     const payloadToUpload = validatedItems.map((v) => v.bandish);
@@ -225,9 +224,13 @@ export default function BulkUploadClient() {
         const start = b * BATCH_SIZE;
         const chunk = payloadToUpload.slice(start, start + BATCH_SIZE);
 
-        setStatus({
-          message: `Uploading batch ${b + 1} of ${totalBatches} (${successfulCount} / ${totalItems} committed)...`,
-          type: "success",
+        showToast({
+          id: "bulk-upload-progress",
+          type: "info",
+          icon: "cloud_upload",
+          title: "Uploading Bandishes",
+          message: `Batch ${b + 1} of ${totalBatches} (${successfulCount} / ${totalItems} committed)...`,
+          duration: 0,
         });
 
         const response = await bulkAddBandishesSecurely(chunk, passcode);
@@ -236,7 +239,8 @@ export default function BulkUploadClient() {
           if (response.error?.toLowerCase().includes("passcode")) {
             setPasscodeError(true);
           }
-          setStatus({
+          dismissToast("bulk-upload-progress");
+          showToast({
             message: `Upload failed at batch ${b + 1} (item ${start + 1}): ${response.error}`,
             type: "error",
           });
@@ -250,9 +254,15 @@ export default function BulkUploadClient() {
       setUploadedCount(totalItems);
       setCommittedPayloadCopy(JSON.stringify(payloadToUpload, null, 2));
       setActiveStep("success");
-      setStatus({ message: `Success! Added all ${totalItems} bandishes.`, type: "success" });
+      dismissToast("bulk-upload-progress");
+      showToast({
+        title: "Bulk Upload Complete",
+        message: `Added all ${totalItems} bandishes to the catalogue.`,
+        type: "success",
+      });
     } catch (err: any) {
-      setStatus({ message: `Unexpected error at item ${successfulCount + 1}: ${err.message}`, type: "error" });
+      dismissToast("bulk-upload-progress");
+      showToast({ message: `Unexpected error at item ${successfulCount + 1}: ${err.message}`, type: "error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -303,7 +313,7 @@ export default function BulkUploadClient() {
 
   const readFile = (file: File) => {
     if (!file.name.endsWith(".json") && !file.name.endsWith(".txt")) {
-      setStatus({ message: "Please upload a .json or .txt file.", type: "error" });
+      showToast({ message: "Please upload a .json or .txt file.", type: "error" });
       return;
     }
 
@@ -312,11 +322,10 @@ export default function BulkUploadClient() {
       const content = event.target?.result;
       if (typeof content === "string") {
         setJsonData(content);
-        setStatus(null);
       }
     };
     reader.onerror = () => {
-      setStatus({ message: "Failed to read the file.", type: "error" });
+      showToast({ message: "Failed to read the file.", type: "error" });
     };
     reader.readAsText(file);
   };
@@ -327,21 +336,18 @@ export default function BulkUploadClient() {
     try {
       const parsed = JSON.parse(jsonData);
       setJsonData(JSON.stringify(parsed, null, 2));
-      setStatus(null);
     } catch (e: any) {
-      setStatus({ message: `Cannot format invalid JSON: ${e.message}`, type: "error" });
+      showToast({ message: `Cannot format invalid JSON: ${e.message}`, type: "error" });
     }
   };
 
   const handleLoadSample = () => {
     setJsonData(JSON.stringify(SAMPLE_PAYLOAD, null, 2));
-    setStatus(null);
   };
 
   const handleReset = () => {
     setActiveStep("input");
     setValidatedItems([]);
-    setStatus(null);
   };
 
   const validCount = useMemo(() => validatedItems.filter((i) => i.isValid).length, [validatedItems]);
@@ -707,7 +713,7 @@ export default function BulkUploadClient() {
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(committedPayloadCopy);
-                            setStatus({ message: "Payload JSON copied to clipboard for your records.", type: "success" });
+                            showToast({ id: "bulk-copy", type: "success", icon: "content_copy", message: "Payload JSON copied to clipboard." });
                           } catch {
                             // ignore
                           }
@@ -722,21 +728,6 @@ export default function BulkUploadClient() {
                 </div>
               )}
 
-              {/* Status Banner */}
-              {status && (
-                <div
-                  className={`mt-6 px-5 py-4 rounded-2xl font-medium text-sm flex items-center gap-3 border transition-all ${
-                    status.type === "error"
-                      ? "bg-red-100 dark:bg-red-950 text-red-900 dark:text-red-300 border-red-300 dark:border-red-800"
-                      : "bg-green-100 dark:bg-green-950 text-green-900 dark:text-green-300 border-green-300 dark:border-green-800"
-                  }`}
-                >
-                  <span className="material-symbols-rounded shrink-0">
-                    {status.type === "error" ? "error" : "check_circle"}
-                  </span>
-                  <span className="leading-snug">{status.message}</span>
-                </div>
-              )}
             </div>
           </div>
 

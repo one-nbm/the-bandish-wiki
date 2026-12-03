@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useState, useRef, useEffect, useMemo, useSyncExternalStore, useCallback } from "react";
+import { createPortal } from "react-dom";
 import SignOutButton from "./SignOutButton";
 import RoleApplicationModal from "./RoleApplicationModal";
 import Link from "next/link";
@@ -58,6 +59,7 @@ export default function UserAccountMenu({
   );
 
   const [isOpen, setIsOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [applyOriginRect, setApplyOriginRect] = useState<DOMRect | null>(null);
   const [seenNotificationKeys, setSeenNotificationKeys] = useState<string[]>(() =>
@@ -65,7 +67,23 @@ export default function UserAccountMenu({
   );
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+
+  const updateMenuPosition = useCallback(() => {
+    const triggerEl = menuRef.current;
+    if (!triggerEl) return;
+    const rect = triggerEl.getBoundingClientRect();
+    // Auto-close if the non-sticky navbar button has scrolled out of view
+    if (rect.bottom < 0) {
+      setIsOpen(false);
+      return;
+    }
+    setMenuPos({
+      top: rect.bottom + 8,
+      right: Math.max(16, window.innerWidth - rect.right),
+    });
+  }, []);
 
   const effectiveRole: UserRole = role || (isAdmin ? "admin" : "viewer");
   const canAccessDashboard = effectiveRole === "admin" || effectiveRole === "contributor";
@@ -88,12 +106,17 @@ export default function UserAccountMenu({
     };
   }, [router]);
 
-  // Click outside or Escape to close dropdown
+  // Click outside, Escape, and dynamic viewport anchoring for portaled dropdown
   useEffect(() => {
     if (!isOpen) return;
 
+    updateMenuPosition();
+
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inTrigger = menuRef.current?.contains(target) ?? false;
+      const inDropdown = dropdownRef.current?.contains(target) ?? false;
+      if (!inTrigger && !inDropdown) {
         setIsOpen(false);
       }
     };
@@ -104,13 +127,17 @@ export default function UserAccountMenu({
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", updateMenuPosition, { passive: true });
+    window.addEventListener("scroll", updateMenuPosition, { passive: true });
 
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("touchstart", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", updateMenuPosition);
+      window.removeEventListener("scroll", updateMenuPosition);
     };
-  }, [isOpen]);
+  }, [isOpen, updateMenuPosition]);
 
   const unseenNotifications = useMemo(() => {
     if (!isMounted) return [];
@@ -158,7 +185,12 @@ export default function UserAccountMenu({
       <div className="relative inline-flex items-center" ref={menuRef}>
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={() => {
+            if (!isOpen) {
+              updateMenuPosition();
+            }
+            setIsOpen((prev) => !prev);
+          }}
           aria-expanded={isOpen}
           aria-haspopup="menu"
           aria-label={`User account menu${totalNotificationCount > 0 ? `, ${totalNotificationCount} notifications` : ""}`}
@@ -190,8 +222,13 @@ export default function UserAccountMenu({
           )}
         </button>
 
-        {isOpen && (
-          <div className="absolute top-full right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white dark:bg-m3-surface-high-dark p-3.5 rounded-2xl border border-m3-surface-high dark:border-gray-700 z-50 animate-modal-enter space-y-2.5">
+        {isOpen && isMounted && menuPos && createPortal(
+          <div
+            ref={dropdownRef}
+            role="menu"
+            style={{ top: menuPos.top, right: menuPos.right }}
+            className="fixed z-50 w-72 max-w-[calc(100vw-2rem)] bg-white dark:bg-m3-surface-high-dark p-3.5 rounded-2xl border border-m3-surface-high dark:border-gray-700 animate-modal-enter space-y-2.5"
+          >
             {/* User Header */}
             <div className="px-2.5 py-1.5 border-b border-gray-100 dark:border-gray-800">
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -329,7 +366,8 @@ export default function UserAccountMenu({
 
               <SignOutButton />
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
 

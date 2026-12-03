@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { signOutAction } from "@/app/actions";
+import { useToast } from "./ToastProvider";
 
 export default function SignOutButton() {
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const { showToast } = useToast();
   const supabase = createClient();
 
   const handleSignOut = async () => {
@@ -17,8 +19,22 @@ export default function SignOutButton() {
       await supabase.auth.signOut();
       // 2. Invoke server action to clear server-side session cookies and invalidate RSC layout cache
       await signOutAction();
+      try {
+        sessionStorage.setItem(
+          "wiki_flash_toast",
+          JSON.stringify({
+            id: "auth-signout",
+            type: "info",
+            icon: "logout",
+            message: "Signed out.",
+          })
+        );
+      } catch {
+        // ignore storage errors
+      }
     } catch (err) {
       console.error("Sign out error:", err);
+      showToast({ type: "error", message: "Could not complete sign out." });
     } finally {
       // 3. Immediately reset/redirect browser context. This flushes all React client state
       // and ensures the Server Component in layout.tsx (AuthButton) re-renders as unauthenticated.

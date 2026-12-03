@@ -7,6 +7,7 @@ import AuthButton from "@/components/AuthButton";
 import Navbar from "@/components/Navbar";
 import SmoothScrolling from "@/components/SmoothScrolling";
 import { BookTransitionProvider } from "@/components/BookTransitionContext";
+import { ToastProvider } from "@/components/ToastProvider";
 import "./globals.css";
 
 const googleSans = Google_Sans_Flex({
@@ -75,16 +76,18 @@ export default function RootLayout({
       >
         {/* ADDED: The ThemeProvider to fix the Dark Mode state across pages! */}
         <ThemeProvider>
-          <SmoothScrolling>
-            <Navbar>
-              <AuthButton />
-            </Navbar>
+          <ToastProvider>
+            <SmoothScrolling>
+              <Navbar>
+                <AuthButton />
+              </Navbar>
 
-            <BookTransitionProvider>
-              {children}
-            </BookTransitionProvider>
-            <SpeedInsights />
-          </SmoothScrolling>
+              <BookTransitionProvider>
+                {children}
+              </BookTransitionProvider>
+              <SpeedInsights />
+            </SmoothScrolling>
+          </ToastProvider>
         </ThemeProvider>
         <GoogleAnalytics gaId="G-XELFB1P2TX" />
       </body>

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { approveContribution, denyContribution } from "@/app/actions";
+import { useToast } from "@/components/ToastProvider";
 
 interface AdminApprovalListProps {
   initialPending: any[];
@@ -11,32 +12,31 @@ interface AdminApprovalListProps {
 
 export default function AdminApprovalList({ initialPending, onActionComplete }: AdminApprovalListProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [pendingList, setPendingList] = useState<any[]>(initialPending);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectInput, setShowRejectInput] = useState(false);
-  const [feedbackMessage, setFeedbackMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
   const handleApprove = async (id: string) => {
     setIsProcessing(true);
-    setFeedbackMessage(null);
     try {
       const res = await approveContribution(id);
       if (res.success) {
         setPendingList((prev) => prev.filter((item) => item.id !== id));
         setSelectedItem(null);
-        setFeedbackMessage({ text: "Contribution approved and published live!", type: "success" });
+        showToast({ message: "Contribution approved and published live!", type: "success" });
         router.refresh();
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("wiki-notifications-updated"));
         }
         if (onActionComplete) onActionComplete();
       } else {
-        setFeedbackMessage({ text: res.error || "Failed to approve contribution.", type: "error" });
+        showToast({ message: res.error || "Failed to approve contribution.", type: "error" });
       }
     } catch (err: any) {
-      setFeedbackMessage({ text: err.message || "An unexpected error occurred.", type: "error" });
+      showToast({ message: err.message || "An unexpected error occurred.", type: "error" });
     } finally {
       setIsProcessing(false);
     }
@@ -44,7 +44,6 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
 
   const handleDeny = async (id: string) => {
     setIsProcessing(true);
-    setFeedbackMessage(null);
     try {
       const res = await denyContribution(id, rejectReason);
       if (res.success) {
@@ -52,17 +51,17 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
         setSelectedItem(null);
         setShowRejectInput(false);
         setRejectReason("");
-        setFeedbackMessage({ text: "Contribution has been rejected.", type: "success" });
+        showToast({ message: "Contribution has been rejected.", type: "info" });
         router.refresh();
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("wiki-notifications-updated"));
         }
         if (onActionComplete) onActionComplete();
       } else {
-        setFeedbackMessage({ text: res.error || "Failed to reject contribution.", type: "error" });
+        showToast({ message: res.error || "Failed to reject contribution.", type: "error" });
       }
     } catch (err: any) {
-      setFeedbackMessage({ text: err.message || "An unexpected error occurred.", type: "error" });
+      showToast({ message: err.message || "An unexpected error occurred.", type: "error" });
     } finally {
       setIsProcessing(false);
     }
@@ -106,19 +105,6 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
           </p>
         </div>
       </div>
-
-      {feedbackMessage && (
-        <div className={`mb-6 p-4 rounded-2xl border text-sm font-semibold flex items-center gap-2 ${
-          feedbackMessage.type === "success" 
-            ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
-            : "bg-m3-error/10 border-m3-error/20 text-m3-error dark:text-m3-error-dark"
-        }`}>
-          <span className="material-symbols-rounded text-lg">
-            {feedbackMessage.type === "success" ? "check_circle" : "error"}
-          </span>
-          <span>{feedbackMessage.text}</span>
-        </div>
-      )}
 
       {/* List or Empty State */}
       {pendingList.length === 0 ? (

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
+import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { motion } from "framer-motion";
 
 interface FeaturedRaag {
@@ -134,21 +135,30 @@ export default function WelcomeScreen({
     return () => clearInterval(id);
   }, []);
 
-  // Single lightweight query fetches all indexed raags (name/slug/thaat/samay) once to serve
-  // BOTH the Samay-matched Featured Raag AND canonical slugs for Top-12 Popular Raags (zero N+1).
+  // Fetch all indexed raags + public bandish raag counts in parallel so the Samay-matched
+  // Featured Raag ONLY picks from raags that have >= 1 published bandish (zero N+1).
   const fetchFeaturedRaag = useCallback(async (samay: string): Promise<{
     featured: FeaturedRaag | null;
     slugMap: Record<string, { name: string; slug: string }>;
   }> => {
     const supabase = createClient();
-    const { data, error } = await supabase
-      .from("raags")
-      .select("name, slug, thaat, samay")
-      .order("name");
+    const [raagsRes, publicBandishes] = await Promise.all([
+      supabase
+        .from("raags")
+        .select("name, slug, thaat, samay")
+        .order("name"),
+      fetchAllBandishes<{ raag?: string | null }>((from, to, countExact) =>
+        supabase
+          .from("bandishes")
+          .select("raag", countExact ? { count: "exact" } : undefined)
+          .neq("is_published", false)
+          .range(from, to)
+      ),
+    ]);
 
-    if (error) throw error;
+    if (raagsRes.error) throw raagsRes.error;
 
-    const allRaags: FeaturedRaag[] = (data as FeaturedRaag[]) || [];
+    const allRaags: FeaturedRaag[] = (raagsRes.data as FeaturedRaag[]) || [];
     const slugMap: Record<string, { name: string; slug: string }> = {};
     for (const r of allRaags) {
       if (r.name && r.slug) {
@@ -156,22 +166,39 @@ export default function WelcomeScreen({
       }
     }
 
+    const publicCountsByRaag = new Map<string, number>();
+    for (const b of publicBandishes) {
+      const key = (b.raag || "").trim().toLowerCase();
+      if (!key) continue;
+      publicCountsByRaag.set(key, (publicCountsByRaag.get(key) || 0) + 1);
+    }
+
+    const raagsWithPublicBandishes = allRaags.filter(
+      (r) => (publicCountsByRaag.get(r.name.trim().toLowerCase()) || 0) > 0
+    );
+    if (raagsWithPublicBandishes.length === 0) {
+      return { featured: null, slugMap };
+    }
+
     const samayLower = samay.toLowerCase();
-    let pool = allRaags.filter((r) => (r.samay || "").toLowerCase().includes(samayLower));
+    let pool = raagsWithPublicBandishes.filter((r) =>
+      (r.samay || "").toLowerCase().includes(samayLower)
+    );
     if (pool.length === 0) {
-      pool = allRaags.slice(0, 10);
+      pool = [...raagsWithPublicBandishes]
+        .sort(
+          (a, b) =>
+            (publicCountsByRaag.get(b.name.trim().toLowerCase()) || 0) -
+            (publicCountsByRaag.get(a.name.trim().toLowerCase()) || 0)
+        )
+        .slice(0, 10);
     }
 
     const picked = pickDeterministicRaag(pool, samay);
     if (!picked) return { featured: null, slugMap };
 
-    const { count } = await supabase
-      .from("bandishes")
-      .select("id", { count: "exact", head: true })
-      .eq("raag", picked.name)
-      .neq("is_published", false);
-
-    return { featured: { ...picked, bandishCount: count ?? 0 }, slugMap };
+    const count = publicCountsByRaag.get(picked.name.trim().toLowerCase()) || 0;
+    return { featured: { ...picked, bandishCount: count }, slugMap };
   }, []);
 
   const handleRetryFetch = useCallback(() => {

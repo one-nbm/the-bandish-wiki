@@ -742,18 +742,51 @@ export async function getRenditionsToIndex() {
 
 export async function addRenditionToIndex(title: string, url: string) {
   const { authorized, error, supabaseAdmin } = await authorizeContributorOrAdmin();
-  if (!authorized || !supabaseAdmin) return { success: false, error: error ?? "Unauthorized" };
+  if (!authorized || !supabaseAdmin) return { success: false, error: error ?? "Unauthorized", data: null };
 
-  const { error: dbError } = await supabaseAdmin
+  const { data, error: dbError } = await supabaseAdmin
     .from('renditions_to_index')
-    .insert([{ title, url }]);
+    .insert([{ title, url }])
+    .select('*')
+    .single();
 
   if (dbError) {
     console.error("Insert error:", dbError);
-    return { success: false, error: "Failed to add rendition." };
+    return { success: false, error: "Failed to add rendition.", data: null };
   }
 
-  return { success: true };
+  return { success: true, data };
+}
+
+export async function restoreRenditionToIndex(item: {
+  id?: string;
+  title: string;
+  url: string;
+  created_at?: string;
+}) {
+  const { authorized, error, supabaseAdmin } = await authorizeContributorOrAdmin();
+  if (!authorized || !supabaseAdmin) return { success: false, error: error ?? "Unauthorized", data: null };
+
+  const payload: Record<string, string> = {
+    title: item.title,
+    url: item.url,
+  };
+  if (item.created_at) {
+    payload.created_at = item.created_at;
+  }
+
+  const { data, error: dbError } = await supabaseAdmin
+    .from('renditions_to_index')
+    .insert([payload])
+    .select('*')
+    .single();
+
+  if (dbError) {
+    console.error("Restore rendition error:", dbError);
+    return { success: false, error: "Failed to restore recording.", data: null };
+  }
+
+  return { success: true, data };
 }
 
 export async function deleteRenditionFromIndex(id: string) {
@@ -2390,4 +2423,71 @@ export async function deleteBandishLyricVersion(
 
   revalidatePath(`/bandish/${bandishId}`);
   return { success: true };
+}
+
+
+export interface AdminNotificationSnapshot {
+  pendingStagedCount: number;
+  latestStagedId: string | null;
+  latestStagedTitle: string | null;
+  latestStagedBook: string | null;
+  pendingContributionsCount: number;
+  latestContributionId: string | null;
+  latestContributionTitle: string | null;
+  latestContributionType: string | null;
+  pendingRoleAppsCount: number;
+  latestRoleAppId: string | null;
+  latestRoleAppName: string | null;
+}
+
+export async function getAdminNotificationSnapshot(): Promise<AdminNotificationSnapshot | null> {
+  const { authorized, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return null;
+  }
+
+  const [stagedRes, contribRes, roleAppRes] = await Promise.all([
+    supabaseAdmin
+      .from("staging_bandishes")
+      .select("id, title, book, created_at", { count: "exact" })
+      .in("status", ["pending", "needs_review"])
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabaseAdmin
+      .from("contributions")
+      .select("id, title, type, created_at", { count: "exact" })
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabaseAdmin
+      .from("role_applications")
+      .select("id, applicant_name, created_at", { count: "exact" })
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1),
+  ]);
+
+  const latestStaged = stagedRes.data?.[0] as
+    | { id: string; title?: string | null; book?: string | null }
+    | undefined;
+  const latestContrib = contribRes.data?.[0] as
+    | { id: string; title?: string | null; type?: string | null }
+    | undefined;
+  const latestRole = roleAppRes.data?.[0] as
+    | { id: string; applicant_name?: string | null }
+    | undefined;
+
+  return {
+    pendingStagedCount: stagedRes.count || 0,
+    latestStagedId: latestStaged?.id ?? null,
+    latestStagedTitle: latestStaged?.title ?? null,
+    latestStagedBook: latestStaged?.book ?? null,
+    pendingContributionsCount: contribRes.count || 0,
+    latestContributionId: latestContrib?.id ?? null,
+    latestContributionTitle: latestContrib?.title ?? null,
+    latestContributionType: latestContrib?.type ?? null,
+    pendingRoleAppsCount: roleAppRes.count || 0,
+    latestRoleAppId: latestRole?.id ?? null,
+    latestRoleAppName: latestRole?.applicant_name ?? null,
+  };
 }

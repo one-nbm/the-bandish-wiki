@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { updateRaagSecurely, deleteRaagSecurely, submitRaagEdit, getAllRaagMetadata, UserRole } from "@/app/actions";
 import { useTheme } from "@/app/ThemeProvider";
+import { useToast } from "@/components/ToastProvider";
 import FormCombobox from "@/components/FormCombobox";
 
 export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any; userRole?: UserRole }) {
@@ -50,7 +51,7 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
   };
   
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: "error" | "success" } | null>(null);
+  const { showToast } = useToast();
   const [confirmDialog, setConfirmDialog] = useState(false);
 
   const [metadata, setMetadata] = useState<{
@@ -78,7 +79,6 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
     setTimeout(() => {
       setIsOpen(false);
       setIsClosing(false);
-      setToast(null);
       setConfirmDialog(false);
       // Reset form if closed without saving
       setFormName(raag.name || "");
@@ -97,9 +97,7 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (toast) {
-          setToast(null);
-        } else if (confirmDialog) {
+        if (confirmDialog) {
           setConfirmDialog(false);
         } else if (isOpen) {
           closeModal();
@@ -122,16 +120,15 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
       document.body.style.overflow = "unset";
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, toast, confirmDialog, closeModal]);
+  }, [isOpen, confirmDialog, closeModal]);
 
   const handleFormSubmit = async (e: React.FormEvent, action: 'save' | 'delete' = 'save') => {
     e.preventDefault();
     setIsSubmitting(true);
-    setToast(null);
 
     if (action === 'delete') {
       if (userRole !== "admin") {
-        setToast({ message: "Only administrators can delete raags.", type: "error" });
+        showToast({ message: "Only administrators can delete raags.", type: "error" });
         setIsSubmitting(false);
         return;
       }
@@ -142,11 +139,12 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
           throw new Error(result.error);
         }
         
+        showToast({ message: `Raag "${raag.name}" deleted.`, type: "info" });
         // Redirect to home since this raag is gone
         router.push("/");
       } catch (error: any) {
         console.error("❌ SUPABASE ERROR:", error);
-        setToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
+        showToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
         setIsSubmitting(false);
         setConfirmDialog(false);
       }
@@ -169,11 +167,13 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
       if (userRole === "contributor") {
         const result = await submitRaagEdit(raag.slug, payload, raag);
         if (!result.success) throw new Error(result.error);
-        setToast({ message: "Suggested revisions submitted for administrator approval!", type: "success" });
+        showToast({
+          title: "Revision Submitted",
+          message: "Suggested revisions submitted for administrator approval!",
+          type: "success",
+        });
         setIsSubmitting(false);
-        setTimeout(() => {
-          closeModal();
-        }, 1500);
+        closeModal();
         return;
       }
 
@@ -182,6 +182,8 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
       if (!result.success) {
         throw new Error(result.error);
       }
+
+      showToast({ message: `Updated Raag "${formName.trim() || raag.name}".`, type: "success" });
 
       // Close modal first
       setIsClosing(true);
@@ -195,7 +197,7 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
 
     } catch (error: any) {
       console.error("❌ SUPABASE ERROR:", error);
-      setToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
+      showToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
       setIsSubmitting(false);
     }
   };
@@ -436,17 +438,6 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
                     </div>
                   )}
                 </div>
-
-                {toast && (
-                  <div className={`p-4 rounded-2xl border text-sm font-semibold flex items-center gap-2 ${
-                    toast.type === 'error'
-                      ? 'bg-red-100 dark:bg-red-950 border-red-300 dark:border-red-800 text-red-900 dark:text-red-300'
-                      : 'bg-green-100 dark:bg-green-950 border-green-300 dark:border-green-800 text-green-900 dark:text-green-300'
-                  }`}>
-                    <span className="material-symbols-rounded">{toast.type === 'error' ? 'error' : 'check_circle'}</span>
-                    <span>{toast.message}</span>
-                  </div>
-                )}
 
                 <hr className="border-gray-200 dark:border-m3-surface-high-dark my-4" />
 

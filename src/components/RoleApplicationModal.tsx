@@ -7,6 +7,7 @@ import {
   getMyRoleApplications,
   type RoleApplicationRecord,
 } from "@/app/actions";
+import { useToast } from "./ToastProvider";
 
 interface RoleApplicationModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export default function RoleApplicationModal({
     () => true,
     () => false
   );
+  const { showToast } = useToast();
 
   const [applicantName, setApplicantName] = useState(userEmail.split("@")[0] || "");
   const [musicalBackground, setMusicalBackground] = useState("");
@@ -38,8 +40,6 @@ export default function RoleApplicationModal({
   const [existingApps, setExistingApps] = useState<RoleApplicationRecord[]>([]);
   const [loadingApps, setLoadingApps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
 
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -84,15 +84,12 @@ export default function RoleApplicationModal({
   const handleRequestClose = useCallback(() => {
     setIsVisible(false);
     setTimeout(() => {
-      setError(null);
-      setSubmittedSuccess(false);
       onClose();
     }, 220);
   }, [onClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
     setSubmitting(true);
 
     const res = await submitRoleApplication({
@@ -106,17 +103,24 @@ export default function RoleApplicationModal({
 
     setSubmitting(false);
     if (!res.success) {
-      setError(res.error || "Failed to submit application.");
+      const msg = res.error || "Failed to submit application.";
+      showToast({ type: "error", message: msg });
       return;
     }
 
-    setSubmittedSuccess(true);
+    showToast({
+      type: "success",
+      icon: "badge",
+      title: "Application Submitted",
+      message: "Your Editor application has been sent to the administrators.",
+    });
     if (res.data) {
       setExistingApps((prev) => [res.data!, ...prev]);
     }
     setMusicalBackground("");
     setMotivation("");
     setReferenceLinks("");
+    handleRequestClose();
   };
 
   if (!isClient || !isOpen) return null;
@@ -197,30 +201,6 @@ export default function RoleApplicationModal({
             <p className="text-xs text-amber-800 dark:text-amber-200/90">
               Submitted on {new Date(pendingApp.created_at).toLocaleDateString()} for <strong>{pendingApp.applicant_email}</strong>. An administrator will review it in the Editor Dashboard shortly.
             </p>
-          </div>
-        )}
-
-        {submittedSuccess && !pendingApp && (
-          <div
-            role="status"
-            className="mb-5 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-sm font-semibold flex items-start gap-2.5"
-          >
-            <span className="material-symbols-rounded text-lg shrink-0 mt-0.5" aria-hidden="true">
-              check_circle
-            </span>
-            <span>Application received! Once approved, your account role will upgrade automatically.</span>
-          </div>
-        )}
-
-        {error && (
-          <div
-            role="alert"
-            className="mb-5 p-3.5 rounded-2xl bg-m3-error/10 dark:bg-m3-error-dark/15 border border-m3-error/30 dark:border-m3-error-dark/35 text-m3-error dark:text-m3-error-dark text-sm font-semibold flex items-start gap-2"
-          >
-            <span className="material-symbols-rounded text-lg shrink-0 mt-0.5" aria-hidden="true">
-              error
-            </span>
-            <span>{error}</span>
           </div>
         )}
 

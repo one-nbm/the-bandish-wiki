@@ -22,6 +22,7 @@ import {
 import BandishCombobox from "./BandishCombobox";
 import FormCombobox from "@/components/FormCombobox";
 import { useTheme } from "@/app/ThemeProvider";
+import { useToast } from "@/components/ToastProvider";
 import { stripArtistTitles } from "@/utils/traditionFormatters";
 import { isValidYouTubeUrl, getYouTubeThumbnailUrl } from "@/utils/youtube";
 
@@ -104,10 +105,7 @@ export default function RenditionFormModal({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [urlError, setUrlError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "error" | "success";
-  } | null>(null);
+  const { showToast } = useToast();
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -166,7 +164,6 @@ export default function RenditionFormModal({
     });
 
     setUrlError(null);
-    setToast(null);
     setShowDeleteConfirm(false);
     setShowDiscardConfirm(false);
     setMorphSettled(false);
@@ -202,7 +199,6 @@ export default function RenditionFormModal({
     setTimeout(() => {
       setIsOpen(false);
       setIsClosing(false);
-      setToast(null);
       setUrlError(null);
       triggerRef.current?.focus();
     }, 240);
@@ -210,12 +206,12 @@ export default function RenditionFormModal({
 
   const requestClose = useCallback(() => {
     if (isSubmitting) return;
-    if (isDirty && toast?.type !== "success") {
+    if (isDirty) {
       setShowDiscardConfirm(true);
       return;
     }
     forceClose();
-  }, [isDirty, isSubmitting, toast?.type, forceClose]);
+  }, [isDirty, isSubmitting, forceClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -231,9 +227,7 @@ export default function RenditionFormModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        if (toast) {
-          setToast(null);
-        } else if (showDeleteConfirm) {
+        if (showDeleteConfirm) {
           setShowDeleteConfirm(false);
         } else if (showDiscardConfirm) {
           setShowDiscardConfirm(false);
@@ -266,11 +260,10 @@ export default function RenditionFormModal({
       document.body.style.overflow = prevOverflow;
       document.body.style.paddingRight = prevPaddingRight;
     };
-  }, [isOpen, toast, showDeleteConfirm, showDiscardConfirm, requestClose]);
+  }, [isOpen, showDeleteConfirm, showDiscardConfirm, requestClose]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setToast(null);
 
     if (!isValidYouTubeUrl(formUrl)) {
       setUrlError("Please enter a valid YouTube link (youtube.com/watch?v=... or youtu.be/...).");
@@ -295,11 +288,12 @@ export default function RenditionFormModal({
         if (!result.success) {
           throw new Error(result.error || "Could not submit rendition for review.");
         }
-        setToast({
+        showToast({
+          title: "Rendition Submitted",
           message: "Rendition submitted for administrator approval!",
           type: "success",
         });
-        setTimeout(() => forceClose(), 1400);
+        forceClose();
         return;
       }
 
@@ -311,18 +305,18 @@ export default function RenditionFormModal({
         throw new Error(result.error || "Could not save rendition. Please try again.");
       }
 
-      setToast({
+      showToast({
         message: isEdit ? "Rendition updated!" : "Rendition added!",
         type: "success",
       });
       router.refresh();
-      setTimeout(() => forceClose(), 850);
+      forceClose();
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
           : "Something went wrong while saving. Please try again.";
-      setToast({ message: msg, type: "error" });
+      showToast({ message: msg, type: "error" });
     } finally {
       setIsSubmitting(false);
       setSubmitAction(null);
@@ -333,7 +327,6 @@ export default function RenditionFormModal({
     if (!initialRendition?.url) return;
     setIsSubmitting(true);
     setSubmitAction("delete");
-    setToast(null);
 
     try {
       const result = await deleteRenditionSecurely(initialRendition.url, bandish.id);
@@ -342,15 +335,15 @@ export default function RenditionFormModal({
       }
 
       setShowDeleteConfirm(false);
-      setToast({ message: "Rendition removed.", type: "success" });
+      showToast({ message: "Rendition removed.", type: "success" });
       router.refresh();
-      setTimeout(() => forceClose(), 800);
+      forceClose();
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
           : "Something went wrong while deleting. Please try again.";
-      setToast({ message: msg, type: "error" });
+      showToast({ message: msg, type: "error" });
     } finally {
       setIsSubmitting(false);
       setSubmitAction(null);
@@ -791,33 +784,6 @@ export default function RenditionFormModal({
                 </div>
               )}
 
-              {/* Accessible High-Contrast Toast Notification (z-80) */}
-              {toast && (
-                <div
-                  role={toast.type === "error" ? "alert" : "status"}
-                  aria-live="assertive"
-                  className={`fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 px-5 py-3.5 rounded-full font-bold text-sm border animate-toast-slide-up z-[80] max-w-[92vw] ${
-                    toast.type === "error"
-                      ? "bg-m3-error dark:bg-m3-error-dark text-white dark:text-m3-surface-dark border-m3-error dark:border-m3-error-dark"
-                      : "bg-emerald-700 dark:bg-emerald-400 text-white dark:text-gray-950 border-emerald-700 dark:border-emerald-400"
-                  }`}
-                >
-                  <span className="material-symbols-rounded text-[1.25rem] shrink-0" aria-hidden="true">
-                    {toast.type === "error" ? "error" : "check_circle"}
-                  </span>
-                  <span>{toast.message}</span>
-                  <button
-                    type="button"
-                    onClick={() => setToast(null)}
-                    aria-label="Dismiss notification"
-                    className="ml-1 inline-flex items-center justify-center min-w-[32px] min-h-[32px] hover:bg-black/10 rounded-full transition-colors"
-                  >
-                    <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">
-                      close
-                    </span>
-                  </button>
-                </div>
-              )}
             </div>
           </div>,
           document.body

@@ -8,6 +8,7 @@ import { useTheme } from "@/app/ThemeProvider";
 import { ReactLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
 import FormCombobox from "@/components/FormCombobox";
+import { useToast } from "@/components/ToastProvider";
 
 function generateSlug(name: string) {
   return name
@@ -57,7 +58,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
   };
   
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: "error" | "success" } | null>(null);
+  const { showToast } = useToast();
 
   const [metadata, setMetadata] = useState<{
     thaats: string[];
@@ -84,7 +85,6 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
     setTimeout(() => {
       setIsOpen(false);
       setIsClosing(false);
-      setToast(null);
       // Reset form
       setFormName("");
       setFormThaat("");
@@ -101,12 +101,8 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
   // Lock Background Scrolling + Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (toast) {
-          setToast(null);
-        } else if (isOpen) {
-          closeModal();
-        }
+      if (e.key === "Escape" && isOpen) {
+        closeModal();
       }
     };
 
@@ -125,18 +121,17 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
       document.body.style.paddingRight = "";
       document.body.style.overflow = "";
     };
-  }, [isOpen, toast, closeModal]);
+  }, [isOpen, closeModal]);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formName.trim()) {
-      setToast({ message: "Raag Name is required.", type: "error" });
+      showToast({ message: "Raag Name is required.", type: "error" });
       return;
     }
 
     setIsSubmitting(true);
-    setToast(null);
     const slug = generateSlug(formName);
 
     try {
@@ -157,17 +152,24 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
       if (userRole === "contributor") {
         const result = await submitRaagContribution(payload);
         if (!result.success) throw new Error(result.error);
-        setToast({ message: "Raag submitted for Admin approval! You can track its review status in your dashboard.", type: "success" });
+        showToast({
+          title: "Raag Submitted",
+          message: "Raag submitted for Admin approval! Track its status in your dashboard.",
+          type: "success",
+        });
         setIsSubmitting(false);
-        setTimeout(() => {
-          closeModal();
-          router.refresh();
-        }, 1500);
+        closeModal();
+        router.refresh();
         return;
       }
 
       const result = await addRaagSecurely(payload);
       if (!result.success) throw new Error(result.error);
+
+      showToast({
+        message: `Raag "${formName.trim()}" published successfully!`,
+        type: "success",
+      });
 
       // Close modal first
       setIsClosing(true);
@@ -181,7 +183,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
       
     } catch (error: any) {
       console.error("❌ SUPABASE ERROR:", error);
-      setToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
+      showToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
       setIsSubmitting(false);
     }
   };
@@ -191,7 +193,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
       {/* Trigger Button */}
       <button 
         onClick={() => setIsOpen(true)} 
-        className="w-full sm:w-auto px-6 py-4 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-[1.5rem] font-bold transition-all duration-300 active:scale-95 flex items-center justify-center gap-3 border border-m3-primary/20 dark:border-m3-primary-dark/20"
+        className="w-full px-5 py-3 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs sm:text-sm transition-all duration-300 active:scale-95 flex items-center justify-center gap-2 border border-m3-primary/20 dark:border-m3-primary-dark/20 cursor-pointer"
       >
         <span className="material-symbols-rounded text-2xl">add_circle</span>
         Add New Raag
@@ -428,21 +430,6 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
                       </div>
                     )}
                   </div>
-
-                  {/* Toast Message */}
-                  {toast && (
-                    <div className={`mt-6 px-6 py-4 rounded-xl font-bold flex items-center gap-3 border ${
-                      toast.type === 'error'
-                        ? 'bg-red-100 dark:bg-red-950 text-red-900 dark:text-red-300 border-red-300 dark:border-red-800'
-                        : 'bg-green-100 dark:bg-green-950 text-green-900 dark:text-green-300 border-green-300 dark:border-green-800'
-                    } animate-modal-enter`}>
-                      <span className="material-symbols-rounded">{toast.type === 'error' ? 'error' : 'check_circle'}</span>
-                      <span className="flex-1">{toast.message}</span>
-                      <button type="button" onClick={() => setToast(null)} className="p-0.5 hover:bg-black/10 dark:hover:bg-white/10 rounded-full transition-colors flex">
-                        <span className="material-symbols-rounded text-[1.1rem]">close</span>
-                      </button>
-                    </div>
-                  )}
 
                   {/* Submit Button */}
                   <div className="pt-6">

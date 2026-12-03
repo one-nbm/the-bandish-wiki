@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import CopyButton from "@/components/CopyButton";
+import { useToast } from "@/components/ToastProvider";
 import { BandishScanViewer } from "@/components/BandishScanViewer";
 import { ProvenanceBadge, type BandishSourceType } from "@/components/ProvenanceBadge";
 import BandishFormModal, { type BandishFormRecord } from "@/components/BandishFormModal";
@@ -53,7 +54,7 @@ export default function BandishLyricsViewer({
   const [scriptMode, setScriptMode] = useState<ScriptMode>("both");
   const [fontStep, setFontStep] = useState<number>(1);
   const [editModalVersionId, setEditModalVersionId] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const { showToast } = useToast();
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const canManageVersions = userRole === "admin" || userRole === "contributor";
@@ -107,11 +108,15 @@ export default function BandishLyricsViewer({
     updated?: BandishFormRecord | null
   ) => {
     if (action === "delete") {
+      showToast({ type: "success", message: "Bandish deleted." });
       router.push("/");
       return;
     }
     if (userRole === "contributor") {
-      setStatusNotice("Your edits were submitted to the editorial review queue.");
+      showToast({
+        type: "success",
+        message: "Your edits were submitted to the editorial review queue.",
+      });
       return;
     }
     if (updated) {
@@ -130,7 +135,7 @@ export default function BandishLyricsViewer({
       ) {
         setActiveVersionId(nextVersions[nextVersions.length - 1].id);
       }
-      setStatusNotice("Saved bandish changes.");
+      showToast({ type: "success", message: "Saved bandish changes." });
       router.refresh();
     }
   };
@@ -141,7 +146,10 @@ export default function BandishLyricsViewer({
     const res = await deleteBandishLyricVersion(bandishState.id, ver.id);
     setDeletingId(null);
     if (!res.success) {
-      setStatusNotice(res.error || "Could not remove lyric version.");
+      showToast({
+        type: "error",
+        message: res.error || "Could not remove lyric version.",
+      });
       return;
     }
     setBandishState((prev) => ({
@@ -149,7 +157,7 @@ export default function BandishLyricsViewer({
       lyric_versions: (prev.lyric_versions || []).filter((v) => v.id !== ver.id),
     }));
     setActiveVersionId("primary");
-    setStatusNotice(`Removed lyric version "${ver.label}".`);
+    showToast({ type: "info", message: `Removed lyric version "${ver.label}".` });
     router.refresh();
   };
 
@@ -213,22 +221,6 @@ export default function BandishLyricsViewer({
                 );
               })}
             </div>
-          </div>
-        )}
-
-        {statusNotice && (
-          <div
-            role="status"
-            className="mb-5 px-4 py-3 rounded-2xl bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-3 text-xs font-semibold text-gray-800 dark:text-gray-200"
-          >
-            <span>{statusNotice}</span>
-            <button
-              type="button"
-              onClick={() => setStatusNotice(null)}
-              className="text-m3-primary dark:text-m3-primary-dark font-bold hover:underline cursor-pointer"
-            >
-              Dismiss
-            </button>
           </div>
         )}
 

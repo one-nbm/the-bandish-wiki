@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTheme } from "@/app/ThemeProvider";
+import { useToast } from "@/components/ToastProvider";
 import FormCombobox from "@/components/FormCombobox";
 import {
   UserRole,
@@ -139,10 +140,7 @@ export default function BandishFormModal({
   const [activeVersionTab, setActiveVersionTab] = useState<string>("primary");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "error" | "success";
-  } | null>(null);
+  const { showToast } = useToast();
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
   const defaultComposers = useMemo(
@@ -245,7 +243,6 @@ export default function BandishFormModal({
     if (!isOpen) return;
     const raf = requestAnimationFrame(() => {
       setIsClosing(false);
-      setToast(null);
       setShowConfirmDelete(false);
 
       if (isEdit && bandish) {
@@ -328,9 +325,7 @@ export default function BandishFormModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (toast) {
-          setToast(null);
-        } else if (showConfirmDelete) {
+        if (showConfirmDelete) {
           setShowConfirmDelete(false);
         } else {
           handleClose();
@@ -349,7 +344,7 @@ export default function BandishFormModal({
       document.body.style.paddingRight = "";
       document.body.style.overflow = "";
     };
-  }, [isOpen, toast, showConfirmDelete, handleClose]);
+  }, [isOpen, showConfirmDelete, handleClose]);
 
   const activeAltVersion =
     activeVersionTab === "primary"
@@ -369,7 +364,6 @@ export default function BandishFormModal({
     const blank = createBlankVersion(contributorName);
     setFormVersions((prev) => [...prev, blank]);
     setActiveVersionTab(blank.id);
-    setToast(null);
   };
 
   const handleRemoveActiveVersion = () => {
@@ -391,7 +385,7 @@ export default function BandishFormModal({
       !formEnglish.trim()
     ) {
       setActiveVersionTab("primary");
-      setToast({
+      showToast({
         message: "Please fill in all required fields on the Primary Version.",
         type: "error",
       });
@@ -410,7 +404,7 @@ export default function BandishFormModal({
       }
       if (lbl.length < 2) {
         setActiveVersionTab(v.id);
-        setToast({
+        showToast({
           message:
             "Please enter a version label (e.g. 'Agra Gharana' or 'Kramik Pustak Malika').",
           type: "error",
@@ -419,7 +413,7 @@ export default function BandishFormModal({
       }
       if (!dev && !eng) {
         setActiveVersionTab(v.id);
-        setToast({
+        showToast({
           message: `Version "${lbl}" needs Devanagari or English transliterated lyrics.`,
           type: "error",
         });
@@ -451,7 +445,6 @@ export default function BandishFormModal({
     }
 
     setIsSubmitting(true);
-    setToast(null);
 
     const payload: Record<string, unknown> = {
       title: formTitle.trim(),
@@ -517,7 +510,7 @@ export default function BandishFormModal({
       const msg =
         err instanceof Error ? err.message : "Failed to submit composition";
       console.error("BandishFormModal submission error:", err);
-      setToast({ message: msg, type: "error" });
+      showToast({ message: msg, type: "error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -526,7 +519,6 @@ export default function BandishFormModal({
   const handleDelete = async () => {
     if (!bandish?.id || userRole !== "admin") return;
     setIsSubmitting(true);
-    setToast(null);
     try {
       const result = await deleteBandishSecurely(bandish.id);
       if (!result.success) throw new Error(result.error);
@@ -536,7 +528,7 @@ export default function BandishFormModal({
       const msg =
         err instanceof Error ? err.message : "Failed to delete bandish";
       console.error("BandishFormModal delete error:", err);
-      setToast({ message: msg, type: "error" });
+      showToast({ message: msg, type: "error" });
     } finally {
       setIsSubmitting(false);
       setShowConfirmDelete(false);
@@ -1332,13 +1324,6 @@ export default function BandishFormModal({
             </div>
           )}
 
-          {/* Error/Status Toast */}
-          {toast && (
-            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] px-5 py-3 rounded-full bg-m3-error text-white text-sm font-bold border border-white/20 flex items-center gap-2 max-w-[90vw]">
-              <span className="material-symbols-rounded text-lg">error</span>
-              <span>{toast.message}</span>
-            </div>
-          )}
         </div>
       </div>
     </div>,

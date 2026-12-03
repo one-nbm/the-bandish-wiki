@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useToast } from "./ToastProvider";
 
 interface CopyButtonProps {
   textToCopy: string;
@@ -12,6 +13,7 @@ export default function CopyButton({
   label = "Copy to clipboard",
 }: CopyButtonProps) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  const { showToast } = useToast();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -28,8 +30,20 @@ export default function CopyButton({
       }
       await navigator.clipboard.writeText(textToCopy);
       setStatus("copied");
+      showToast({
+        id: "clipboard-copy",
+        type: "success",
+        icon: "content_copy",
+        message: "Copied to clipboard.",
+        duration: 2400,
+      });
     } catch {
       setStatus("error");
+      showToast({
+        id: "clipboard-copy",
+        type: "error",
+        message: "Could not copy automatically. Please select and copy manually.",
+      });
     }
     timerRef.current = setTimeout(() => setStatus("idle"), 2400);
   };

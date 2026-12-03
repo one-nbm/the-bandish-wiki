@@ -24,20 +24,14 @@ export default async function EditorPage() {
 
   // Fetch user records, full database records, and queue records in parallel
   const [
-    userBandishesRes, 
-    userRaagsRes, 
-    allBandishesRes, 
+    userRaagsRes,
+    allBandishesRes,
     allRaagsRes,
     pendingContributionsRes,
     myContributionsRes,
     stagingCountsRes,
     pendingRoleAppsRes
   ] = await Promise.all([
-    supabase
-      .from("bandishes")
-      .select("id, title, raag, taal, composer, lay, tradition, is_published", { count: "exact" })
-      .eq("contributor", contributorName)
-      .order("title", { ascending: true }),
     supabase
       .from("raags")
       .select("id, name, slug, thaat, samay, vadi, samvadi", { count: "exact" })
@@ -46,8 +40,12 @@ export default async function EditorPage() {
     fetchAllBandishes((from, to, countExact) =>
       supabase
         .from("bandishes")
-        .select("id, title, raag, taal, composer, lay, tradition, is_published", countExact ? { count: "exact" } : undefined)
+        .select(
+          "id, title, raag, taal, composer, lay, tradition, is_published, contributor",
+          countExact ? { count: "exact" } : undefined
+        )
         .order("title", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     ),
     supabase
@@ -64,12 +62,14 @@ export default async function EditorPage() {
       : Promise.resolve({ success: true, data: [] })
   ]);
 
-  const userBandishes = userBandishesRes.data || [];
-  const bandishCount = userBandishesRes.count || 0;
+  const allBandishes = allBandishesRes || [];
+  const userBandishes = allBandishes.filter(
+    (b: { contributor?: string | null }) => b.contributor === contributorName
+  );
+  const bandishCount = userBandishes.length;
   const userRaags = userRaagsRes.data || [];
   const raagCount = userRaagsRes.count || 0;
 
-  const allBandishes = allBandishesRes || [];
   const allRaags = allRaagsRes.data || [];
 
   const pendingContributions = pendingContributionsRes.data || [];

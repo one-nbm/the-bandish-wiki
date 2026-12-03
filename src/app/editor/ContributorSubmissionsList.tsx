@@ -94,7 +94,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
           {submissions.map((item) => (
             <div
               key={item.id}
-              className="p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-m3-surface-high-dark bg-m3-surface-container/20 dark:bg-m3-surface-container-dark/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="p-3.5 sm:p-4 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -124,7 +124,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
                 <button
                   type="button"
                   onClick={() => setSelectedSubmission(item)}
-                  className="p-2 text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-xl hover:bg-gray-100 dark:hover:bg-m3-surface-high-dark transition-colors"
+                  className="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-full border border-transparent hover:border-m3-surface-high dark:hover:border-m3-surface-high-dark hover:bg-white dark:hover:bg-m3-surface-container-dark transition-all cursor-pointer"
                   title="View Submitted Payload"
                 >
                   <span className="material-symbols-rounded text-lg">info</span>
@@ -198,7 +198,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
               <button
                 type="button"
                 onClick={() => setSelectedSubmission(null)}
-                className="px-5 py-2 rounded-xl bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold active:scale-95 transition-transform"
+                className="px-5 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold active:scale-95 transition-transform cursor-pointer"
               >
                 Close
               </button>
