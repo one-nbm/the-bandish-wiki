@@ -3,19 +3,19 @@
 > Run `npm run roadmap:sync` anytime to refresh live database counts, countdowns, and auto-verified checkboxes. Manual tasks (`[ ]` without an `<!-- auto:... -->` tag) are preserved across syncs.
 
 <!-- BEGIN:LIVE_STATUS -->
-## Live Status _(auto-synced 2026-12-03 06:26 UTC)_
+## Live Status _(auto-synced 2026-12-04 09:55 UTC)_
 
-- **Overall Progress:** `░░░░░░░░░░░░░░░░░░░░ 0% (0/54)`
-- **Latest Git Tag:** `beta-5.3` · **Hardcoded `vercel.app` refs left:** `47`
-- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **60 days remaining**
+- **Overall Progress:** `█░░░░░░░░░░░░░░░░░░░ 6% (3/54)`
+- **Latest Git Tag:** `beta-5.3.1` · **Hardcoded `vercel.app` refs left:** `47`
+- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **59 days remaining**
 - **Live Domain:** `bandish.wiki` ⏳ Not live yet · `vercel.app → bandish.wiki` 301 ⏳ Pending
 
 | Archive Metric | Live Count |
 |---|---:|
-| Public Bandishes | **169** (95 with recordings · **56%**) |
-| Total Bandishes in DB | **2,686** (2,517 private archival) |
+| Public Bandishes | **170** (95 with recordings · **56%**) |
+| Total Bandishes in DB | **2,687** (2,517 private archival) |
 | Raag Pages | **147** (44 with public bandishes · 103 empty) |
-| Open OCR Staging Queue | **0** |
+| Open OCR Staging Queue | **2,449** |
 | Books Indexed (Total DB Rows) | Kalpadruma: **1,984** · Kramik: **404** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
 <!-- END:LIVE_STATUS -->
 
@@ -83,8 +83,8 @@
 - [ ] Add `https://bandish.wiki` to GA4 web stream (`G-XELFB1P2TX`) and smoke-test sign-in, search, scans, & preferences
 
 ### Track A (Part 2) — Welcome Screen Redesign (`WelcomeScreen.tsx`)
-- [ ] Run `/impeccable critique src/components/WelcomeScreen.tsx` baseline
-- [ ] Remove inaccurate `"notated, translated"` tagline and AI purple blur gradient from `WelcomeScreen.tsx` <!-- auto:welcome_tagline_fixed -->
+- [x] Run `/impeccable critique src/components/WelcomeScreen.tsx` baseline
+- [x] Remove inaccurate `"notated, translated"` tagline and AI purple blur gradient from `WelcomeScreen.tsx` <!-- auto:welcome_tagline_fixed -->
 - [x] Showcase real sample bandish excerpt (Devanagari + transliteration), audio count, source book links, & Contribute CTA
 
 ### Track B — \$300 API Credit Sprint (Batch 2)

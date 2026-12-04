@@ -31,7 +31,7 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
 
   return (
     <header className="relative w-full z-40 bg-transparent transition-colors duration-500">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 flex items-center justify-between gap-3 relative">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 grid grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 relative">
         <Link
           href="/"
           aria-label="The Bandish Wiki Home"
@@ -43,7 +43,7 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }
           }}
-          className="inline-flex items-center gap-3 hover:opacity-85 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 active:scale-95 shrink-0 relative z-10 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+          className="justify-self-start inline-flex items-center gap-3 hover:opacity-85 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 active:scale-95 shrink-0 relative z-10 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
         >
           <Image
             src="/icon.svg"
@@ -55,12 +55,13 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
           />
         </Link>
 
-        {/* Centered App Title for Layout Animation */}
-        <div className="absolute inset-0 items-center justify-center pointer-events-none hidden lg:flex">
+        {/* Non-overlapping Grid Slot for Shared-Layout App Title */}
+        <div className="justify-self-center min-w-0 max-w-full hidden md:flex items-center justify-center px-1">
           {showTitle && (
             <motion.span
               layoutId="app-title"
-              className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight pointer-events-auto m-0"
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="text-lg lg:text-xl xl:text-[1.35rem] font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap truncate m-0"
               style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
             >
               The Bandish Wiki
@@ -68,7 +69,7 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 relative z-10">
+        <div className="justify-self-end flex items-center gap-2 shrink-0 relative z-10">
           <GlobalSettingsButton />
           {!isLoginPage && children}
         </div>

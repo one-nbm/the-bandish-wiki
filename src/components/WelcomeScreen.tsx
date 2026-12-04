@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
 import { usePreferences } from "./PreferencesProvider";
 
@@ -369,12 +370,14 @@ export default function WelcomeScreen({
     <div className="pt-4 sm:pt-8 md:pt-10 pb-12 sm:pb-16 relative">
       <div className="w-full max-w-5xl mx-auto flex flex-col items-center text-center">
         {/* Hero Title & Grounded Editorial Explanation */}
-        <h1
+        <motion.h1
+          layoutId="app-title"
+          transition={{ type: "spring", stiffness: 320, damping: 32 }}
           className="text-[2.25rem] sm:text-5xl md:text-6xl font-black text-gray-900 dark:text-white mb-3.5 tracking-tight text-balance"
           style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
         >
           The Bandish Wiki
-        </h1>
+        </motion.h1>
 
         <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-6 sm:mb-8 max-w-2xl mx-auto font-normal leading-relaxed text-pretty">
           An open archive of Hindustani classical{" "}

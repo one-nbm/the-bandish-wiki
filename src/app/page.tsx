@@ -58,7 +58,7 @@ export default function Home() {
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [hasStartedBrowsing, setHasStartedBrowsing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const urlHydratedRef = useRef(false);
+  const [isUrlHydrated, setIsUrlHydrated] = useState(false);
   if (
     hasStartedBrowsing &&
     !hasSearched &&
@@ -139,8 +139,10 @@ export default function Home() {
       setHasStartedBrowsing(browseParam);
       if (browseParam) {
         window.dispatchEvent(new Event("start-browsing"));
+      } else {
+        window.dispatchEvent(new Event("reset-browsing"));
       }
-      urlHydratedRef.current = true;
+      setIsUrlHydrated(true);
     };
 
     readFromUrl();
@@ -150,7 +152,7 @@ export default function Home() {
 
   // Sync browse state back into the URL so Back/Forward and reloads never wipe progress
   useEffect(() => {
-    if (!urlHydratedRef.current) return;
+    if (!isUrlHydrated) return;
     const params = new URLSearchParams();
     if (hasStartedBrowsing) params.set("view", "browse");
     const trimmed = deferredQuery.trim();
@@ -164,7 +166,7 @@ export default function Home() {
     if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
       window.history.replaceState(null, "", nextUrl);
     }
-  }, [hasStartedBrowsing, deferredQuery, showFavoritesOnly, activeFilters]);
+  }, [isUrlHydrated, hasStartedBrowsing, deferredQuery, showFavoritesOnly, activeFilters]);
 
   // --- 5. EFFECTS ---
   const loadArchiveData = useCallback(async () => {
@@ -1006,6 +1008,8 @@ export default function Home() {
                             setHasStartedBrowsing(false);
                             setQuery("");
                             setActiveFilters([]);
+                            setShowFavoritesOnly(false);
+                            window.dispatchEvent(new Event("reset-browsing"));
                           }}
                           className="group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0"
                           title="Return to Welcome Overview"
