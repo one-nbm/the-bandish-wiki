@@ -1098,7 +1098,7 @@ export default function Home() {
                                   ? "Showing saved favorites — click to show all bandishes"
                                   : `Filter to ${favorites.length} saved favorite${favorites.length !== 1 ? "s" : ""}`
                             }
-                            className={`inline-flex items-center gap-1.5 min-h-[30px] px-3 py-1 rounded-full text-xs font-bold border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                               showFavoritesOnly
                                 ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent cursor-pointer"
                                 : favorites.length === 0
@@ -1108,7 +1108,7 @@ export default function Home() {
                           >
                             <span
                               aria-hidden="true"
-                              className="material-symbols-rounded text-sm leading-none"
+                              className="material-symbols-rounded text-[15px] leading-none"
                               style={{ fontVariationSettings: showFavoritesOnly ? '"FILL" 1' : '"FILL" 0' }}
                             >
                               favorite
@@ -1124,23 +1124,23 @@ export default function Home() {
                               role="switch"
                               aria-checked={showUnpublished}
                               onClick={() => setShowUnpublished(!showUnpublished)}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all duration-200 cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                                 showUnpublished
-                                  ? "bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
-                                  : "bg-transparent text-gray-400 dark:text-gray-500 border border-dashed border-gray-400/40 dark:border-gray-600/40 hover:text-gray-600 dark:hover:text-gray-300"
+                                  ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
+                                  : "bg-transparent text-gray-400 dark:text-gray-500 border-dashed border-gray-400/40 dark:border-gray-600/40 hover:text-gray-600 dark:hover:text-gray-300"
                               }`}
                               title={showUnpublished ? "Admin: Click to hide unpublished compositions" : "Admin: Click to show unpublished compositions"}
                             >
                               <div
-                                className={`w-5 h-3 rounded-full transition-colors relative flex items-center p-0.5 ${
+                                className={`w-6 h-3.5 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
                                   showUnpublished
                                     ? "bg-m3-primary dark:bg-m3-primary-dark"
                                     : "bg-gray-300 dark:bg-gray-600"
                                 }`}
                               >
                                 <div
-                                  className={`w-2 h-2 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
-                                    showUnpublished ? "translate-x-2" : "translate-x-0"
+                                  className={`w-2.5 h-2.5 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
+                                    showUnpublished ? "translate-x-2.5" : "translate-x-0"
                                   }`}
                                 />
                               </div>
@@ -1170,9 +1170,9 @@ export default function Home() {
                         <div className="overflow-hidden">
                           <div className="flex flex-wrap justify-start gap-2 md:gap-3 pt-1 px-2">
                             {activeFilters.map((filter) => (
-                              <div key={`${filter.key}-${filter.value}`} className="inline-flex items-center gap-2 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 px-3 md:px-4 py-1 rounded-full text-xs md:text-sm font-bold transition-transform duration-300 hover:scale-105">
+                              <div key={`${filter.key}-${filter.value}`} className="inline-flex items-center gap-1.5 h-8 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 pl-3 pr-2 rounded-full text-xs font-bold leading-none transition-transform duration-300 hover:scale-105">
                                 <span className="capitalize opacity-80 font-medium">{filter.key}:</span><span>{filter.value}</span>
-                                <button onClick={() => toggleFilter(filter.key, filter.value)} className="flex items-center justify-center hover:rotate-90 hover:bg-white/20 dark:hover:bg-black/10 rounded-full p-0.5 ml-1 transition-all duration-300"><span className="material-symbols-rounded text-[1.1rem]">close</span></button>
+                                <button onClick={() => toggleFilter(filter.key, filter.value)} className="flex items-center justify-center hover:rotate-90 hover:bg-white/20 dark:hover:bg-black/10 rounded-full p-0.5 transition-all duration-300 cursor-pointer"><span className="material-symbols-rounded text-[15px] leading-none">close</span></button>
                               </div>
                             ))}
                             {activeFilters.length > 1 && (
