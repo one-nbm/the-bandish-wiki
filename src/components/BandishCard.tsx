@@ -47,15 +47,7 @@ export const BandishCard = memo(({
     }
   }, [bandish, bandishUrl, linkDirectly, onSelect, router]);
 
-  return (
-    <motion.div
-      initial={disableEntranceAnimation ? { opacity: 0 } : false}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.1 } }}
-      transition={{ duration: 0.15, ease: "easeOut" }}
-      className={`break-inside-avoid mb-4 ${disableEntranceAnimation ? '' : 'animate-card'}`}
-      style={{ animationDelay: `${Math.min(index * 40, 400)}ms` }}
-    >
+  const cardInner = (
       <div
         ref={cardRef}
         onClick={handleClick}
@@ -189,6 +181,22 @@ export const BandishCard = memo(({
           <span className="material-symbols-rounded text-[1.2rem] ml-1 transition-transform duration-200 group-hover/link:translate-x-1">arrow_forward</span>
         </Link>
       </div>
+  );
+
+  if (disableEntranceAnimation) {
+    return <div className="break-inside-avoid mb-4">{cardInner}</div>;
+  }
+
+  return (
+    <motion.div
+      initial={false}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.1 } }}
+      transition={{ duration: 0.15, ease: "easeOut" }}
+      className="break-inside-avoid mb-4 animate-card"
+      style={{ animationDelay: `${Math.min(index * 40, 400)}ms` }}
+    >
+      {cardInner}
     </motion.div>
   );
 }, (prevProps, nextProps) => {

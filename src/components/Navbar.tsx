@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
+import { GlobalSettingsButton } from "@/components/PreferencesProvider";
 
 export default function Navbar({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -67,11 +68,10 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {!isLoginPage && (
-          <div className="flex items-center gap-2 shrink-0 relative z-10">
-            {children}
-          </div>
-        )}
+        <div className="flex items-center gap-2 shrink-0 relative z-10">
+          <GlobalSettingsButton />
+          {!isLoginPage && children}
+        </div>
       </div>
     </header>
   );

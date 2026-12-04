@@ -51,6 +51,7 @@ export default function PublicBandishSubmitModal({
   const [isVisible, setIsVisible] = useState(false);
 
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const modalCardRef = useRef<HTMLDivElement>(null);
   const idPrefix = useId();
 
   const isDirty = Boolean(title.trim() || raag.trim() || devanagari.trim() || english.trim());
@@ -79,6 +80,22 @@ export default function PublicBandishSubmitModal({
       if (e.key === "Escape") {
         e.preventDefault();
         handleClose();
+        return;
+      }
+      if (e.key === "Tab" && modalCardRef.current) {
+        const focusables = modalCardRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -173,51 +190,54 @@ export default function PublicBandishSubmitModal({
       />
 
       <div
+        ref={modalCardRef}
         onClick={(e) => e.stopPropagation()}
         style={{
           transform: isVisible ? "scale(1)" : "scale(0.95)",
           opacity: isVisible ? 1 : 0,
           transition: "transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease",
         }}
-        className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 border border-m3-surface-high dark:border-m3-surface-high-dark"
+        className={`relative z-10 w-full ${
+          isSignedIn ? "max-w-2xl" : "max-w-[460px]"
+        } max-h-[90vh] overflow-y-auto m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 border border-m3-surface-high dark:border-m3-surface-high-dark`}
       >
         <button
           ref={closeBtnRef}
           type="button"
           onClick={handleClose}
-          aria-label="Close bandish submission form"
-          className="absolute top-5 right-5 w-11 h-11 flex items-center justify-center rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white hover:opacity-80 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+          aria-label={isSignedIn ? "Close bandish submission form" : "Close sign in dialog"}
+          className="absolute top-5 right-5 w-11 h-11 flex items-center justify-center rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
         >
           <span className="material-symbols-rounded text-xl" aria-hidden="true">
             close
           </span>
         </button>
 
-        <div className="pr-12 mb-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-m3-primary dark:text-m3-primary-dark mb-1">
-            Community Submission
-          </p>
-          <h2
-            id={`${idPrefix}-title`}
-            className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight"
-            style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 50' }}
-          >
-            {isSignedIn ? "Submit a Bandish" : "Sign in to Submit a Bandish"}
-          </h2>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-300 font-medium">
-            {isSignedIn
-              ? "Your composition goes straight to the editorial review queue for verification and publication."
-              : "Please sign in with Google or email so we can credit your contribution and notify you once it is reviewed."}
-          </p>
-        </div>
+        {isSignedIn && (
+          <div className="pr-12 mb-5">
+            <p className="text-xs font-bold uppercase tracking-wider text-m3-primary dark:text-m3-primary-dark mb-1">
+              Community Submission
+            </p>
+            <h2
+              id={`${idPrefix}-title`}
+              className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight"
+              style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 50' }}
+            >
+              Submit a Bandish
+            </h2>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300 font-medium">
+              Your composition goes straight to the editorial review queue for verification and publication.
+            </p>
+          </div>
+        )}
 
         {!isSignedIn ? (
-          <div className="pt-1">
-            <AuthFormCard
-              redirectPath="/"
-              variant="modal"
-            />
-          </div>
+          <AuthFormCard
+            redirectPath="/"
+            variant="modal"
+            headingId={`${idPrefix}-title`}
+            signInTitle="Sign in to Submit a Bandish"
+          />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
           <input

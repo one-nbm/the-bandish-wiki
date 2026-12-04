@@ -29,10 +29,43 @@
 
 @theme inline {
   --font-sans: "Google Sans Flex", var(--font-google-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-devanagari: var(--font-noto-devanagari), "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
 }
 
 body {
   font-variation-settings: "ROND" 50;
+  caret-color: var(--color-m3-primary);
+}
+
+.dark body {
+  caret-color: var(--color-m3-primary-dark);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-m3-primary) 20%, transparent);
+  color: inherit;
+}
+
+.dark ::selection {
+  background-color: color-mix(in srgb, var(--color-m3-primary-dark) 28%, transparent);
+  color: #ffffff;
+}
+
+[lang="hi"] {
+  font-family: var(--font-noto-devanagari), "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+}
+
+/* Allow Tailwind v4 @layer utilities font-size classes to override Google Fonts' unlayered 24px default */
+.material-symbols-rounded[class*="text-xs"],
+.material-symbols-rounded[class*="text-sm"],
+.material-symbols-rounded[class*="text-base"],
+.material-symbols-rounded[class*="text-lg"],
+.material-symbols-rounded[class*="text-xl"],
+.material-symbols-rounded[class*="text-2xl"],
+.material-symbols-rounded[class*="text-3xl"],
+.material-symbols-rounded[class*="text-4xl"],
+.material-symbols-rounded[class*="text-["] {
+  font-size: revert-layer;
 }
 
 /* Ensure inputs, textareas, and selects default to high-contrast readable text */

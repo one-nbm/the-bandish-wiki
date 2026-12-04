@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createClient } from "@/utils/supabase/server";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 import { getUserRole } from "@/app/actions";
 import { getBookBySlug, getAllKnownBookSlugs, slugifyBookTitle, getBookGlowColor } from "@/data/books";
 import { Book3D } from "@/components/Book3D";
@@ -76,47 +77,107 @@ export default async function BookDetailPage({ params }: PageProps) {
   const [supabase, role] = await Promise.all([createClient(), getUserRole()]);
   const isAdmin = role === "admin";
 
-  // Query all bandishes matching this book in Supabase to determine the true statistics
+  // Query bandishes matching this book in Supabase:
+  // - Visible catalogue rows are strictly scoped to published rows for non-admins so private data never leaks to the client.
+  // - Full-book aggregate stats use a lightweight 4-column server-only query (reusing the admin query when isAdmin is true).
   const cleanBookPrefix = book.title.split(",")[0].trim();
-  const allBandishes = await fetchAllBandishes((from, to, countExact) => {
-    let q = supabase
-      .from("bandishes")
-      .select("id, title, raag, raag_ang, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, scan_image_url, source_page", countExact ? { count: 'exact' } : undefined)
-      .ilike("book", `${cleanBookPrefix}%`);
-    if (!isAdmin) {
-      q = q.neq("is_published", false);
-    }
-    return q.range(from, to);
-  });
 
-  // If there are no bandishes and it's not a known curated book, trigger 404
+  interface BookStatRow {
+    raag: string | null;
+    taal: string | null;
+    composer: string | null;
+    is_published: boolean | null;
+  }
+
+  const statsSupabase =
+    !isAdmin && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createSupabaseAdminClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        )
+      : supabase;
+
+  const fetchVisibleCatalogue = () =>
+    fetchAllBandishes((from, to, countExact) => {
+      let q = supabase
+        .from("bandishes")
+        .select(
+          "id, title, raag, raag_ang, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, scan_image_url, source_page",
+          countExact ? { count: "exact" } : undefined
+        )
+        .ilike("book", `${cleanBookPrefix}%`)
+        .order("id", { ascending: true });
+      if (!isAdmin) {
+        q = q.neq("is_published", false);
+      }
+      return q.range(from, to);
+    });
+
+  const fetchFullBookStatsRows = () =>
+    fetchAllBandishes<BookStatRow>((from, to, countExact) => {
+      return statsSupabase
+        .from("bandishes")
+        .select("raag, taal, composer, is_published", countExact ? { count: "exact" } : undefined)
+        .ilike("book", `${cleanBookPrefix}%`)
+        .order("id", { ascending: true })
+        .range(from, to);
+    });
+
+  const [allBandishes, fullBookStatsRows] = isAdmin
+    ? await fetchVisibleCatalogue().then((rows) => [rows, rows as BookStatRow[]] as const)
+    : await Promise.all([fetchVisibleCatalogue(), fetchFullBookStatsRows()]);
+
+  // If there are no visible bandishes and it's not a known curated book, trigger 404
   const isKnownCurated = Boolean(getAllKnownBookSlugs().includes(slugifyBookTitle(slug)));
   if (!isKnownCurated && allBandishes.length === 0) {
     notFound();
   }
 
-  // Count breakdown for admin vs public
-  const publishedBandishes = allBandishes.filter((b) => b.is_published !== false);
-  const privateBandishes = allBandishes.filter((b) => b.is_published === false);
-  const publishedCount = publishedBandishes.length;
-  const privateCount = privateBandishes.length;
-  const visibleBandishesForStats = isAdmin ? allBandishes : publishedBandishes;
-  const totalBandishes = visibleBandishesForStats.length;
+  const isValidComposer = (value: string | null | undefined): string | null => {
+    const trimmed = value?.trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+    if (lower === "unknown" || lower === "n/a" || lower === "none") return null;
+    return trimmed;
+  };
 
-  const clientBandishes = visibleBandishesForStats;
+  // Full-book statistics (actual counts of the book across all catalogued entries)
+  const publishedStatsRows = fullBookStatsRows.filter((b) => b.is_published !== false);
+  const privateStatsRows = fullBookStatsRows.filter((b) => b.is_published === false);
+  const totalBandishes = fullBookStatsRows.length;
+  const publishedCount = publishedStatsRows.length;
+  const privateCount = privateStatsRows.length;
 
-  // True statistics scoped to visible compositions for current role
-  const uniqueRaags = Array.from(new Set(visibleBandishesForStats.map((b) => b.raag).filter(Boolean)));
-  const uniqueTaals = Array.from(new Set(visibleBandishesForStats.map((b) => b.taal).filter(Boolean)));
+  const totalRaagsCount = new Set(
+    fullBookStatsRows.map((b) => b.raag?.trim()).filter(Boolean)
+  ).size;
+  const publicRaagsCount = new Set(
+    publishedStatsRows.map((b) => b.raag?.trim()).filter(Boolean)
+  ).size;
+
+  const totalTaalsCount = new Set(
+    fullBookStatsRows.map((b) => b.taal?.trim()).filter(Boolean)
+  ).size;
+  const publicTaalsCount = new Set(
+    publishedStatsRows.map((b) => b.taal?.trim()).filter(Boolean)
+  ).size;
+
+  const totalComposersCount = new Set(
+    fullBookStatsRows.map((b) => isValidComposer(b.composer)).filter(Boolean)
+  ).size;
+  const publicComposersCount = new Set(
+    publishedStatsRows.map((b) => isValidComposer(b.composer)).filter(Boolean)
+  ).size;
+
+  // Client catalogue & interactive composer filter pills remain strictly scoped to visible rows
+  const clientBandishes = isAdmin
+    ? allBandishes
+    : allBandishes.filter((b) => b.is_published !== false);
+
   const composerCounts: Record<string, number> = {};
-  visibleBandishesForStats.forEach((b) => {
-    const comp = b.composer?.trim();
-    if (
-      comp &&
-      comp.toLowerCase() !== "unknown" &&
-      comp.toLowerCase() !== "n/a" &&
-      comp.toLowerCase() !== "none"
-    ) {
+  clientBandishes.forEach((b) => {
+    const comp = isValidComposer(b.composer);
+    if (comp) {
       composerCounts[comp] = (composerCounts[comp] || 0) + 1;
     }
   });
@@ -213,20 +274,19 @@ export default async function BookDetailPage({ params }: PageProps) {
           </ol>
         </nav>
 
-        {/* ================= HERO SECTION (BALANCED 3D & CORE METADATA) ================= */}
+        {/* ================= HERO SECTION (BALANCED 3D BOOK + TITLE, DESCRIPTION & LIVE STATS) ================= */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Column: 3D Interactive Model */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center">
             <Book3D book={book} />
           </div>
 
-          {/* Right Column: Book Intel, Stats, Authors & Purchase Hub */}
+          {/* Right Column: Title, Credits, Description & Live Stats */}
           <div className="lg:col-span-7 flex flex-col gap-5">
-
             {/* Title & Devanagari Script */}
             <div>
               <h1
-                className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.15] text-balance"
+                className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.12] text-balance"
                 style={{ fontVariationSettings: '"wght" 900, "wdth" 125, "ROND" 40' }}
               >
                 {book.title}
@@ -238,167 +298,221 @@ export default async function BookDetailPage({ params }: PageProps) {
               )}
             </div>
 
-            {/* Author & Publisher Credits */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
-              <div className="flex items-center gap-1.5">
-                <span className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
+            {/* Author, Publisher & Publication Era Pills (never leaves dangling separator dots on wrap) */}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 border border-m3-primary/20 dark:border-m3-primary-dark/25 text-gray-900 dark:text-white font-bold">
+                <span className="material-symbols-rounded text-sm text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
                   person
                 </span>
-                <span className="font-bold text-gray-900 dark:text-white">
-                  {book.authors.join(", ")}
-                </span>
-              </div>
+                <span>{book.authors.join(", ")}</span>
+              </span>
               {book.publisher && (
-                <>
-                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-600">•</span>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    <span className="material-symbols-rounded text-sm" aria-hidden="true">domain</span>
-                    <span>{book.publisher}</span>
-                  </div>
-                </>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                  <span className="material-symbols-rounded text-sm text-gray-500 dark:text-gray-400" aria-hidden="true">
+                    domain
+                  </span>
+                  <span>{book.publisher}</span>
+                </span>
               )}
               {book.publicationYear && (
-                <>
-                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-600">•</span>
-                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                    Est. {book.publicationYear}
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                  <span className="material-symbols-rounded text-sm text-gray-500 dark:text-gray-400" aria-hidden="true">
+                    calendar_month
                   </span>
-                </>
+                  <span>Est. {book.publicationYear}</span>
+                </span>
               )}
             </div>
 
-            {/* Dynamic Live Statistics Pill Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
-              <div className="px-3 py-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
+            {/* Factual Description integrated cleanly in the hero column */}
+            <p className="text-sm sm:text-base text-gray-700 dark:text-gray-300 leading-relaxed font-normal text-pretty">
+              {book.description}
+            </p>
+
+            {/* Dynamic Live Statistics Bar */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden">
+              <div className="px-4 py-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
                   Bandishes
                 </span>
-                <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  {totalBandishes}
+                <span className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">
+                  {totalBandishes.toLocaleString()}
                 </span>
                 {isAdmin && privateCount > 0 ? (
-                  <span className="text-xs font-semibold text-amber-800 dark:text-amber-300 block mt-0.5 whitespace-nowrap">
-                    {publishedCount} public · {privateCount} private
+                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 block mt-0.5 leading-snug">
+                    {publishedCount.toLocaleString()} public · {privateCount.toLocaleString()} private
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-gray-600 dark:text-gray-400 block mt-0.5 whitespace-nowrap">
-                    {publishedCount} public
+                  <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 block mt-0.5 leading-snug">
+                    {publishedCount.toLocaleString()} public in database
                   </span>
                 )}
               </div>
 
-              <div className="px-3 py-1.5 border-l border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
+              <div className="px-4 py-3 border-l border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
                   Raags
                 </span>
-                <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  {uniqueRaags.length}
+                <span className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">
+                  {totalRaagsCount.toLocaleString()}
                 </span>
+                {publicRaagsCount > 0 && publicRaagsCount < totalRaagsCount && (
+                  <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 block mt-0.5 leading-snug">
+                    {publicRaagsCount.toLocaleString()} public
+                  </span>
+                )}
               </div>
 
-              <div className="px-3 py-1.5 border-l border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
+              <div className="px-4 py-3 border-t sm:border-t-0 sm:border-l border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
                   Taals
                 </span>
-                <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  {uniqueTaals.length}
+                <span className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">
+                  {totalTaalsCount.toLocaleString()}
                 </span>
+                {publicTaalsCount > 0 && publicTaalsCount < totalTaalsCount && (
+                  <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 block mt-0.5 leading-snug">
+                    {publicTaalsCount.toLocaleString()} public
+                  </span>
+                )}
               </div>
 
-              <div className="px-3 py-1.5 border-l border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
+              <div className="px-4 py-3 border-t border-l sm:border-t-0 border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
                   Composers
                 </span>
-                <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-                  {Object.keys(composerCounts).length}
+                <span className="text-xl font-extrabold text-gray-900 dark:text-white tabular-nums">
+                  {totalComposersCount.toLocaleString()}
                 </span>
+                {publicComposersCount > 0 && publicComposersCount < totalComposersCount && (
+                  <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 block mt-0.5 leading-snug">
+                    {publicComposersCount.toLocaleString()} public
+                  </span>
+                )}
               </div>
             </div>
-
-            {/* Purchase & Acquisition Hub (Rendered only when valid reference/purchase links exist) */}
-            {book.purchaseLinks && book.purchaseLinks.length > 0 && (
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-2 flex items-center gap-1.5">
-                  <span className="material-symbols-rounded text-sm" aria-hidden="true">shopping_bag</span>
-                  Purchase &amp; Reference Copies
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {book.purchaseLinks.map((link, idx) => {
-                    const isPdfOrArchive =
-                      link.url.includes("archive.org") ||
-                      link.vendor === "archive" ||
-                      link.label.toLowerCase().includes("pdf");
-                    return (
-                      <a
-                        key={`purchase-${idx}`}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`group inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full border text-xs sm:text-sm font-bold hover:-translate-y-0.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary ${
-                          isPdfOrArchive
-                            ? "bg-amber-500/10 dark:bg-amber-400/15 text-amber-900 dark:text-amber-200 border-amber-500/40 hover:border-amber-500"
-                            : "bg-white dark:bg-m3-surface-container-dark border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark"
-                        }`}
-                      >
-                        <span
-                          className={`material-symbols-rounded text-base ${
-                            isPdfOrArchive
-                              ? "text-amber-700 dark:text-amber-400"
-                              : "text-amber-600 dark:text-amber-400"
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {isPdfOrArchive ? "picture_as_pdf" : "open_in_new"}
-                        </span>
-                        <span>{link.label}</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </div>
         </section>
 
-        {/* ================= FULL-WIDTH EDITORIAL CONTEXT ================= */}
-        <section className="w-full mt-10 space-y-6">
-          {/* Factual Description (constrained measure ~68ch for editorial readability) */}
-          <p className="max-w-[58ch] text-base sm:text-lg text-gray-800 dark:text-gray-200 leading-relaxed font-normal text-pretty">
-            {book.description}
-          </p>
+        {/* ================= BALANCED EDITORIAL & ACQUISITION SECTION ================= */}
+        {(() => {
+          const hasQuote = Boolean(book.historicalSignificance);
+          const hasLinks = Boolean(book.purchaseLinks && book.purchaseLinks.length > 0);
+          const compactComposers = allComposers.length > 0 && allComposers.length <= 6;
+          const hasRightCard = hasLinks || compactComposers;
 
-          {/* Historical Quote Callout */}
-          {book.historicalSignificance && (
-            <div className="max-w-[74ch] p-5 sm:p-6 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-sm text-gray-700 dark:text-gray-300 leading-relaxed flex items-start gap-4">
-              <span className="material-symbols-rounded text-2xl text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true">
-                format_quote
-              </span>
-              <div className="flex flex-col gap-1.5 flex-1">
-                <p className="italic text-sm sm:text-base text-pretty">
-                  &ldquo;{book.historicalSignificance}&rdquo;
-                </p>
-                {book.citation && (
-                  <p className="text-xs font-bold tracking-wide text-gray-600 dark:text-gray-400 mt-0.5">
-                    — {book.citation}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
+          return (
+            <section className="w-full mt-10 space-y-6">
+              {(hasQuote || hasRightCard) && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                  {/* Historical Quote Callout */}
+                  {hasQuote && (
+                    <div
+                      className={`${
+                        hasRightCard ? "lg:col-span-7" : "lg:col-span-12"
+                      } p-6 rounded-3xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-sm text-gray-700 dark:text-gray-300 leading-relaxed flex items-start gap-4`}
+                    >
+                      <span
+                        className="material-symbols-rounded text-2xl text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      >
+                        format_quote
+                      </span>
+                      <div className="flex flex-col justify-center gap-2 flex-1 min-w-0">
+                        <p className="italic text-sm sm:text-base text-pretty leading-relaxed text-gray-800 dark:text-gray-200">
+                          &ldquo;{book.historicalSignificance}&rdquo;
+                        </p>
+                        {book.citation && (
+                          <p className="text-xs font-bold tracking-wide text-gray-600 dark:text-gray-400">
+                            — {book.citation}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
-          {/* Composers in this book */}
-          {allComposers.length > 0 && (
-            <div className="w-full">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 block mb-2.5">
-                Composers in this Collection ({allComposers.length})
-              </span>
-              <BookComposerPills
-                composers={allComposers}
-                composerCounts={composerCounts}
-              />
-            </div>
-          )}
-        </section>
+                  {/* Purchase Links & Compact Composers Companion Card */}
+                  {hasRightCard && (
+                    <div
+                      className={`${
+                        hasQuote ? "lg:col-span-5" : "lg:col-span-12"
+                      } p-6 rounded-3xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col justify-between gap-5`}
+                    >
+                      {hasLinks && book.purchaseLinks && (
+                        <div>
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-1.5">
+                            <span className="material-symbols-rounded text-sm text-amber-600 dark:text-amber-400" aria-hidden="true">
+                              shopping_bag
+                            </span>
+                            <span>Purchase &amp; Reference Copies</span>
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {book.purchaseLinks.map((link, idx) => {
+                              const isPdfOrArchive =
+                                link.url.includes("archive.org") ||
+                                link.vendor === "archive" ||
+                                link.label.toLowerCase().includes("pdf");
+                              return (
+                                <a
+                                  key={`purchase-${idx}`}
+                                  href={link.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className={`group inline-flex items-center gap-2 min-h-[38px] px-3.5 py-1.5 rounded-full border text-xs font-bold hover:-translate-y-0.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary ${
+                                    isPdfOrArchive
+                                      ? "bg-amber-500/10 dark:bg-amber-400/15 text-amber-900 dark:text-amber-200 border-amber-500/40 hover:border-amber-500"
+                                      : "bg-m3-surface dark:bg-m3-surface-dark border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark"
+                                  }`}
+                                >
+                                  <span
+                                    className={`material-symbols-rounded text-sm ${
+                                      isPdfOrArchive
+                                        ? "text-amber-700 dark:text-amber-400"
+                                        : "text-amber-600 dark:text-amber-400"
+                                    }`}
+                                    aria-hidden="true"
+                                  >
+                                    {isPdfOrArchive ? "picture_as_pdf" : "open_in_new"}
+                                  </span>
+                                  <span>{link.label}</span>
+                                </a>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {compactComposers && (
+                        <div className={hasLinks ? "pt-4 border-t border-m3-surface-high/60 dark:border-m3-surface-high-dark/60" : ""}>
+                          <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 block mb-2.5">
+                            Composers in this Collection ({allComposers.length})
+                          </span>
+                          <BookComposerPills
+                            composers={allComposers}
+                            composerCounts={composerCounts}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Full-width Composer Cloud for large multi-composer compendiums (>6 composers) */}
+              {allComposers.length > 6 && (
+                <div className="w-full p-5 sm:p-6 rounded-3xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 block mb-3">
+                    Composers in this Collection ({allComposers.length})
+                  </span>
+                  <BookComposerPills
+                    composers={allComposers}
+                    composerCounts={composerCounts}
+                  />
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* ================= BOTTOM CATALOGUE SECTION ================= */}
         <BookCatalogueView

@@ -10,6 +10,7 @@ import React, {
 import { createPortal } from "react-dom";
 import { useTheme } from "@/app/ThemeProvider";
 import { useToast } from "@/components/ToastProvider";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import FormCombobox from "@/components/FormCombobox";
 import {
   UserRole,
@@ -625,45 +626,23 @@ export default function BandishFormModal({
                 </button>
               </div>
 
-              <div
+              <SegmentedControl<string>
                 role="tablist"
-                aria-label="Bandish versions to edit"
-                className="flex flex-wrap items-center gap-2"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeVersionTab === "primary"}
-                  onClick={() => setActiveVersionTab("primary")}
-                  className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                    activeVersionTab === "primary"
-                      ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900 border-transparent"
-                      : "bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-                  }`}
-                >
-                  Primary Version
-                </button>
-
-                {formVersions.map((ver, idx) => {
-                  const selected = activeVersionTab === ver.id;
-                  return (
-                    <button
-                      key={ver.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setActiveVersionTab(ver.id)}
-                      className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                        selected
-                          ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900 border-transparent"
-                          : "bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-                      }`}
-                    >
-                      {ver.label?.trim() || `Version ${idx + 2}`}
-                    </button>
-                  );
-                })}
-              </div>
+                ariaLabel="Bandish versions to edit"
+                wrap
+                size="sm"
+                surface="white"
+                buttonClassName="min-h-[38px] px-4"
+                value={activeVersionTab}
+                onChange={setActiveVersionTab}
+                options={[
+                  { value: "primary", label: "Primary Version" },
+                  ...formVersions.map((ver, idx) => ({
+                    value: ver.id,
+                    label: ver.label?.trim() || `Version ${idx + 2}`,
+                  })),
+                ]}
+              />
             </div>
 
             {/* Form */}

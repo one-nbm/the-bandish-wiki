@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Google_Sans_Flex } from "next/font/google";
+import { Google_Sans_Flex, Noto_Sans_Devanagari } from "next/font/google";
 import { ThemeProvider } from "./ThemeProvider";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from '@next/third-parties/google';
@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import SmoothScrolling from "@/components/SmoothScrolling";
 import { BookTransitionProvider } from "@/components/BookTransitionContext";
 import { ToastProvider } from "@/components/ToastProvider";
+import { PreferencesProvider } from "@/components/PreferencesProvider";
 import "./globals.css";
 
 const googleSans = Google_Sans_Flex({
@@ -15,6 +16,13 @@ const googleSans = Google_Sans_Flex({
   subsets: ["latin"],
   axes: ["ROND", "wdth"],
   adjustFontFallback: false,
+});
+
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-noto-devanagari",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
 
@@ -63,30 +71,31 @@ export default function RootLayout({
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("wiki-theme");if(t==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("wiki-theme");var d=t==="dark"||((!t||t==="system")&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}else{document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";}}catch(e){}})();`,
           }}
         />
       </head>
 
-      {/* ADDED: inline style to force the ROND variable axis to max (100) */}
       <body
         suppressHydrationWarning
-        className={`${googleSans.variable} font-sans min-h-screen flex flex-col antialiased relative overflow-x-clip bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white transition-colors duration-500`}
-        style={{ fontVariationSettings: '"ROND" 25' }}
+        className={`${googleSans.variable} ${notoDevanagari.variable} font-sans min-h-screen flex flex-col antialiased relative overflow-x-clip bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white transition-colors duration-300`}
+        style={{ fontVariationSettings: '"ROND" 50' }}
       >
         {/* ADDED: The ThemeProvider to fix the Dark Mode state across pages! */}
         <ThemeProvider>
           <ToastProvider>
-            <SmoothScrolling>
-              <Navbar>
-                <AuthButton />
-              </Navbar>
+            <PreferencesProvider>
+              <SmoothScrolling>
+                <Navbar>
+                  <AuthButton />
+                </Navbar>
 
-              <BookTransitionProvider>
-                {children}
-              </BookTransitionProvider>
-              <SpeedInsights />
-            </SmoothScrolling>
+                <BookTransitionProvider>
+                  {children}
+                </BookTransitionProvider>
+                <SpeedInsights />
+              </SmoothScrolling>
+            </PreferencesProvider>
           </ToastProvider>
         </ThemeProvider>
         <GoogleAnalytics gaId="G-XELFB1P2TX" />

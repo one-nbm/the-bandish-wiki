@@ -325,6 +325,47 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
       },
     ],
   },
+
+  "sangeetagyon-ke-sansmaran": {
+    slug: "sangeetagyon-ke-sansmaran",
+    title: "Sangeetagyon Ke Sansmaran",
+    originalTitleDevanagari: "संगीतज्ञों के संस्मरण",
+    authors: ["Ustad Vilayat Hussain Khan 'Pran Piya'"],
+    publisher: "Sangeet Natak Akademi, New Delhi",
+    publicationYear: "1959",
+    edition: "1st Edition (November 1959)",
+    language: "Hindi & Braj Bhasha",
+    notationSystem: "Bhatkhande Swarlipi (Sangeet Karyalaya, Hathras)",
+    description:
+      "Authored by Agra Gharana maestro Ustad Vilayat Hussain Khan 'Pran Piya' and published by Sangeet Natak Akademi in 1959, this treasured memoir documents the lives, lineages, and anecdotes of Hindustan's great ustads alongside an appendix of rare archival bandishes notated in Bhatkhande swarlipi.",
+    historicalSignificance:
+      "A foundational primary source for Agra, Gwalior, Delhi, and Atrauli gharana history, preserving authentic compositions by masters such as Ustad Zahoor Khan 'Ramdas', Ustad Kale Khan 'Saras Piya', Ustad Azmat Hussain Khan 'Dilrang', and Pran Piya himself.",
+    citation: "Sangeet Natak Akademi (New Delhi, 1959) & Sangeet Karyalaya (Hathras)",
+    coverTheme: {
+      primaryBg: "linear-gradient(135deg, #0F3D3E 0%, #072223 100%)", // Deep peacock teal
+      spineBg: "#05191A",
+      pagesBg: "#FFF8EE",
+      goldTrim: "#E2BE67",
+      textColor: "#F4FBFA",
+      subtextColor: "#B7DCD8",
+      accentBadge: "#2DD4BF",
+      glowColor: "#14B8A6",
+    },
+    purchaseLinks: [
+      {
+        label: "Internet Archive (1959 PDF)",
+        url: "https://archive.org/details/in.ernet.dli.2015.480254",
+        vendor: "archive",
+        isAvailable: true,
+      },
+      {
+        label: "Amazon India",
+        url: "https://www.amazon.in/s?k=Sangeetagyon+Ke+Sansmaran+Vilayat+Hussain+Khan",
+        vendor: "amazon",
+        isAvailable: true,
+      },
+    ],
+  },
 };
 
 export function slugifyBookTitle(title: string): string {

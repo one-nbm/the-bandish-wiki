@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useSyncExternalStore } from "react"
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import CopyButton from "@/components/CopyButton";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import { ProvenanceBadge, type BandishSourceType } from "@/components/ProvenanceBadge";
 import { BandishScanViewer } from "@/components/BandishScanViewer";
 import { motion, useIsPresent } from "framer-motion";
@@ -359,45 +360,20 @@ export function BandishModal({
                     </button>
                   )}
                 </div>
-                <div
+                <SegmentedControl<string>
                   role="tablist"
-                  aria-label="Lyric versions"
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeVersionId === "primary"}
-                    onClick={() => setActiveVersionId("primary")}
-                    className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                      activeVersionId === "primary"
-                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900 border-transparent"
-                        : "bg-m3-surface dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-                    }`}
-                  >
-                    {primaryLabel}
-                  </button>
-
-                  {versions.map((ver) => {
-                    const selected = activeVersionId === ver.id;
-                    return (
-                      <button
-                        key={ver.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => setActiveVersionId(ver.id)}
-                        className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                          selected
-                            ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900 border-transparent"
-                            : "bg-m3-surface dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-                        }`}
-                      >
-                        {ver.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                  ariaLabel="Lyric versions"
+                  wrap
+                  size="sm"
+                  surface="surface"
+                  buttonClassName="min-h-[38px] px-4"
+                  value={activeVersionId}
+                  onChange={setActiveVersionId}
+                  options={[
+                    { value: "primary", label: primaryLabel },
+                    ...versions.map((ver) => ({ value: ver.id, label: ver.label })),
+                  ]}
+                />
 
                 {activeAltVersion && (activeVersionSubtitle || activeAltVersion.notes) && (
                   <p className="mt-3 text-xs text-gray-600 dark:text-gray-400 font-medium">

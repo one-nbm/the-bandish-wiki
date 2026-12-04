@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+import { SegmentedControl } from "@/components/SegmentedControl";
 
 export interface DirectoryRaagItem {
   id: string;
@@ -80,32 +81,19 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
             />
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSortBy("name")}
-              aria-pressed={sortBy === "name"}
-              className={`min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold border transition-colors cursor-pointer ${
-                sortBy === "name"
-                  ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 border-transparent"
-                  : "bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-              }`}
-            >
-              A–Z
-            </button>
-            <button
-              type="button"
-              onClick={() => setSortBy("count")}
-              aria-pressed={sortBy === "count"}
-              className={`min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold border transition-colors cursor-pointer ${
-                sortBy === "count"
-                  ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 border-transparent"
-                  : "bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-              }`}
-            >
-              Most Bandishes
-            </button>
-          </div>
+          <SegmentedControl<"name" | "count">
+            ariaLabel="Sort raags"
+            size="sm"
+            surface="surface"
+            className="shrink-0 self-start sm:self-auto"
+            buttonClassName="min-h-[36px] px-4"
+            value={sortBy}
+            onChange={setSortBy}
+            options={[
+              { value: "name", label: "A–Z" },
+              { value: "count", label: "Most Bandishes" },
+            ]}
+          />
         </div>
 
         {/* Thaat Filter Pills */}

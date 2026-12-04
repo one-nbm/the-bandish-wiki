@@ -11,6 +11,7 @@ import React, {
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useTheme } from "@/app/ThemeProvider";
+import { SegmentedControl } from "@/components/SegmentedControl";
 
 interface BandishScanViewerProps {
   scanImageUrl: string;
@@ -477,27 +478,19 @@ export function BandishScanViewer({
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     {/* Zoom segmented buttons */}
-                    <div
-                      role="group"
-                      aria-label="Scan zoom level"
-                      className="inline-flex items-center rounded-xl border border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden"
-                    >
-                      {([100, 150, 200] as ZoomLevel[]).map((level) => (
-                        <button
-                          key={level}
-                          type="button"
-                          aria-pressed={zoom === level}
-                          onClick={() => setZoom(level)}
-                          className={`px-2.5 min-h-[40px] text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                            zoom === level
-                              ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900"
-                              : "text-gray-700 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark"
-                          }`}
-                        >
-                          {level}%
-                        </button>
-                      ))}
-                    </div>
+                    <SegmentedControl<`${ZoomLevel}`>
+                      ariaLabel="Scan zoom level"
+                      size="xs"
+                      surface="container"
+                      buttonClassName="min-h-[34px] px-2.5"
+                      value={`${zoom}`}
+                      onChange={(next) => setZoom(Number(next) as ZoomLevel)}
+                      options={[
+                        { value: "100", label: "100%" },
+                        { value: "150", label: "150%" },
+                        { value: "200", label: "200%" },
+                      ]}
+                    />
 
                     {hasLyrics && (
                       <button

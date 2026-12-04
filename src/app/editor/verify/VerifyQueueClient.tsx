@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
+import { SegmentedControl } from "@/components/SegmentedControl";
 import {
   StagingBandishRecord,
   approveStagingBandish,
@@ -549,23 +550,22 @@ function BandishReviewPane({
           <div
             role="group"
             aria-label="Scan zoom and contrast controls"
-            className="flex flex-wrap items-center gap-1"
+            className="flex flex-wrap items-center gap-1.5"
           >
-            {(["fit", "100", "150", "200"] as ZoomMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={zoomMode === mode}
-                onClick={() => setZoomMode(mode)}
-                className={`px-2.5 py-1 text-[11px] font-bold border ${SPRING_PILL} ${
-                  zoomMode === mode
-                    ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                    : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark"
-                }`}
-              >
-                {mode === "fit" ? "Fit" : `${mode}%`}
-              </button>
-            ))}
+            <SegmentedControl<ZoomMode>
+              ariaLabel="Scan zoom level"
+              size="xs"
+              surface="container"
+              buttonClassName="px-2.5 py-1 text-[11px]"
+              value={zoomMode}
+              onChange={setZoomMode}
+              options={[
+                { value: "fit", label: "Fit" },
+                { value: "100", label: "100%" },
+                { value: "150", label: "150%" },
+                { value: "200", label: "200%" },
+              ]}
+            />
             <button
               type="button"
               aria-label="Toggle high contrast scan"
@@ -1982,32 +1982,30 @@ export default function VerifyQueueClient({
             </select>
           )}
 
-          {(
-            [
-              ["needs_review", `Needs Review (${stats.needsReview})`],
-              ["pending", `Ready (${stats.pending})`],
-              ["duplicates", `Duplicates (${stats.actionableDuplicates})`],
-            ] as Array<[StatusFilter, string]>
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={statusFilter === key}
-              onClick={() =>
-                runWithDirtyGuard(() => {
-                  setStatusFilter(key);
-                  setSelectedId(null);
-                })
-              }
-              className={`px-3 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                statusFilter === key
-                  ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                  : "bg-transparent text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          <SegmentedControl<"needs_review" | "pending" | "duplicates">
+            ariaLabel="Primary queue status filter"
+            size="xs"
+            surface="container"
+            buttonClassName="px-3 py-1.5"
+            value={
+              statusFilter === "needs_review" ||
+              statusFilter === "pending" ||
+              statusFilter === "duplicates"
+                ? statusFilter
+                : null
+            }
+            onChange={(key) =>
+              runWithDirtyGuard(() => {
+                setStatusFilter(key);
+                setSelectedId(null);
+              })
+            }
+            options={[
+              { value: "needs_review", label: `Needs Review (${stats.needsReview})` },
+              { value: "pending", label: `Ready (${stats.pending})` },
+              { value: "duplicates", label: `Duplicates (${stats.actionableDuplicates})` },
+            ]}
+          />
 
           <select
             aria-label="Additional queue status views"
@@ -2349,64 +2347,40 @@ export default function VerifyQueueClient({
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
                     Scope:
                   </span>
-                  <button
-                    type="button"
-                    aria-pressed={bulkScope === "pending"}
-                    onClick={() => setBulkScope("pending")}
-                    className={`px-3 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                      bulkScope === "pending"
-                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
-                    }`}
-                  >
-                    Ready Only ({stats.cleanNonDuplicates})
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={bulkScope === "actionable"}
-                    onClick={() => setBulkScope("actionable")}
-                    className={`px-3 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                      bulkScope === "actionable"
-                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
-                    }`}
-                  >
-                    All Non-Duplicates ({stats.allNonDuplicates})
-                  </button>
+                  <SegmentedControl<"pending" | "actionable">
+                    ariaLabel="Bulk acceptance scope"
+                    size="xs"
+                    surface="white"
+                    buttonClassName="px-3 py-1.5"
+                    value={bulkScope}
+                    onChange={setBulkScope}
+                    options={[
+                      { value: "pending", label: `Ready Only (${stats.cleanNonDuplicates})` },
+                      { value: "actionable", label: `All Non-Duplicates (${stats.allNonDuplicates})` },
+                    ]}
+                  />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
                     Visibility:
                   </span>
-                  <button
-                    type="button"
-                    aria-pressed={!bulkPublishLive}
-                    onClick={() => setBulkPublishLive(false)}
-                    className={`px-3 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                      !bulkPublishLive
-                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
-                    }`}
-                  >
-                    Private Drafts
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={bulkPublishLive}
-                    onClick={() => setBulkPublishLive(true)}
-                    className={`px-3 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                      bulkPublishLive
-                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                        : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
-                    }`}
-                  >
-                    Publish Live
-                  </button>
+                  <SegmentedControl<"private" | "live">
+                    ariaLabel="Bulk acceptance visibility"
+                    size="xs"
+                    surface="white"
+                    buttonClassName="px-3 py-1.5"
+                    value={bulkPublishLive ? "live" : "private"}
+                    onChange={(next) => setBulkPublishLive(next === "live")}
+                    options={[
+                      { value: "private", label: "Private Drafts" },
+                      { value: "live", label: "Publish Live" },
+                    ]}
+                  />
                 </div>
 
                 <div className="flex items-center gap-2 ml-auto">

@@ -14,6 +14,8 @@ import RoleApplicationsList from "./RoleApplicationsList";
 import ContributorSubmissionsList from "./ContributorSubmissionsList";
 import { UserRole, type RoleApplicationRecord } from "@/app/actions";
 import { useToast } from "@/components/ToastProvider";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { usePreferences } from "@/components/PreferencesProvider";
 
 interface ContributedBandish {
   id: string;
@@ -85,16 +87,8 @@ export default function EditorDashboard({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 20;
 
-  // Show unpublished drafts state (admins only)
-  const [showUnpublished, setShowUnpublished] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try {
-      const saved = localStorage.getItem("wiki-admin-show-unpublished");
-      return saved !== null ? saved === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+  // Show unpublished drafts state (admins only, synced with global Preferences)
+  const { showUnpublished, setShowUnpublished } = usePreferences();
 
   // Reset pagination to page 1 on search, tab change, or unpublished toggle
   const currentFilterKey = `${searchQuery}|${activeTab}|${showUnpublished}`;
@@ -769,13 +763,7 @@ export default function EditorDashboard({
                     type="button"
                     role="switch"
                     aria-checked={showUnpublished}
-                    onClick={() => {
-                      const next = !showUnpublished;
-                      setShowUnpublished(next);
-                      try {
-                        localStorage.setItem("wiki-admin-show-unpublished", String(next));
-                      } catch {}
-                    }}
+                    onClick={() => setShowUnpublished(!showUnpublished)}
                     className="flex items-center gap-1.5 font-bold cursor-pointer transition-colors text-gray-600 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark"
                     title={showUnpublished ? "Click to hide unpublished bandishes from stats and table" : "Click to include unpublished bandishes in stats and table"}
                   >
@@ -814,191 +802,84 @@ export default function EditorDashboard({
           {/* Controls: Scope Switcher + Metric Category Pills */}
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-auto">
             {/* Scope Switcher: My Stats vs Entire Database */}
-            <div className="relative flex rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-1 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setDatasetScope("user");
-                  setActiveColumnIndex(0);
-                }}
-                className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 flex items-center justify-center gap-1.5 cursor-pointer ${
-                  datasetScope === "user"
-                    ? "text-white dark:text-gray-900"
-                    : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                {datasetScope === "user" && (
-                  <motion.div
-                    layoutId="active-dataset-scope-pill"
-                    className="absolute inset-0 bg-m3-primary dark:bg-m3-primary-dark rounded-full -z-10"
-                    transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                  />
-                )}
-                <span className="material-symbols-rounded text-sm">person</span>
-                <span>My Stats</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setDatasetScope("all");
-                  setActiveColumnIndex(0);
-                }}
-                className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 flex items-center justify-center gap-1.5 cursor-pointer ${
-                  datasetScope === "all"
-                    ? "text-white dark:text-gray-900"
-                    : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                {datasetScope === "all" && (
-                  <motion.div
-                    layoutId="active-dataset-scope-pill"
-                    className="absolute inset-0 bg-m3-primary dark:bg-m3-primary-dark rounded-full -z-10"
-                    transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                  />
-                )}
-                <span className="material-symbols-rounded text-sm">public</span>
-                <span>Entire Database</span>
-              </button>
-            </div>
+            <SegmentedControl<"user" | "all">
+              ariaLabel="Analytics dataset scope"
+              size="sm"
+              surface="surface"
+              className="shrink-0"
+              buttonClassName="px-4 py-2"
+              value={datasetScope}
+              onChange={(next) => {
+                setDatasetScope(next);
+                setActiveColumnIndex(0);
+              }}
+              options={[
+                { value: "user", label: "My Stats", icon: "person" },
+                { value: "all", label: "Entire Database", icon: "public" },
+              ]}
+            />
 
             {/* Category Toggle Pills with Spring Transition */}
             {activeTab === "bandishes" ? (
-              <div className="relative flex rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBandishCategory("raag");
-                    setActiveColumnIndex(0);
-                  }}
-                  className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 cursor-pointer ${
-                    bandishCategory === "raag"
-                      ? "text-white dark:text-gray-900"
-                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {bandishCategory === "raag" && (
-                    <motion.div
-                      layoutId="active-bandish-graph-tab"
-                      className="absolute inset-0 bg-[#00A88F] dark:bg-[#00C4A7] rounded-full -z-10"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
-                  <span>By Raag</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBandishCategory("taal");
-                    setActiveColumnIndex(0);
-                  }}
-                  className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 cursor-pointer ${
-                    bandishCategory === "taal"
-                      ? "text-white dark:text-gray-900"
-                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {bandishCategory === "taal" && (
-                    <motion.div
-                      layoutId="active-bandish-graph-tab"
-                      className="absolute inset-0 bg-[#3B82F6] dark:bg-[#60A5FA] rounded-full -z-10"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
-                  <span>By Taal</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBandishCategory("tradition");
-                    setActiveColumnIndex(0);
-                  }}
-                  className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 cursor-pointer ${
-                    bandishCategory === "tradition"
-                      ? "text-white dark:text-gray-900"
-                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {bandishCategory === "tradition" && (
-                    <motion.div
-                      layoutId="active-bandish-graph-tab"
-                      className="absolute inset-0 bg-[#F59E0B] dark:bg-[#FBBF24] rounded-full -z-10"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
-                  <span>Gharana</span>
-                </button>
-              </div>
+              <SegmentedControl<"raag" | "taal" | "tradition">
+                ariaLabel="Bandish chart category"
+                size="sm"
+                surface="surface"
+                className="shrink-0"
+                buttonClassName="px-4 py-2"
+                value={bandishCategory}
+                onChange={(next) => {
+                  setBandishCategory(next);
+                  setActiveColumnIndex(0);
+                }}
+                options={[
+                  {
+                    value: "raag",
+                    label: "By Raag",
+                    activePillClassName: "bg-[#00A88F] dark:bg-[#00C4A7]",
+                  },
+                  {
+                    value: "taal",
+                    label: "By Taal",
+                    activePillClassName: "bg-[#3B82F6] dark:bg-[#60A5FA]",
+                  },
+                  {
+                    value: "tradition",
+                    label: "Gharana",
+                    activePillClassName: "bg-[#F59E0B] dark:bg-[#FBBF24]",
+                  },
+                ]}
+              />
             ) : (
-              <div className="relative flex rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRaagCategory("thaat");
-                    setActiveColumnIndex(0);
-                  }}
-                  className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 cursor-pointer ${
-                    raagCategory === "thaat"
-                      ? "text-white dark:text-gray-900"
-                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {raagCategory === "thaat" && (
-                    <motion.div
-                      layoutId="active-raag-graph-tab"
-                      className="absolute inset-0 bg-[#00A88F] dark:bg-[#00C4A7] rounded-full -z-10"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
-                  <span>By Thaat</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRaagCategory("samay");
-                    setActiveColumnIndex(0);
-                  }}
-                  className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 cursor-pointer ${
-                    raagCategory === "samay"
-                      ? "text-white dark:text-gray-900"
-                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {raagCategory === "samay" && (
-                    <motion.div
-                      layoutId="active-raag-graph-tab"
-                      className="absolute inset-0 bg-[#3B82F6] dark:bg-[#60A5FA] rounded-full -z-10"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
-                  <span>By Samay (Time)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRaagCategory("vadi");
-                    setActiveColumnIndex(0);
-                  }}
-                  className={`relative px-4 py-2 rounded-full text-xs font-bold transition-all z-10 cursor-pointer ${
-                    raagCategory === "vadi"
-                      ? "text-white dark:text-gray-900"
-                      : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-                  }`}
-                >
-                  {raagCategory === "vadi" && (
-                    <motion.div
-                      layoutId="active-raag-graph-tab"
-                      className="absolute inset-0 bg-[#F59E0B] dark:bg-[#FBBF24] rounded-full -z-10"
-                      transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                    />
-                  )}
-                  <span>Vadi Swara</span>
-                </button>
-              </div>
+              <SegmentedControl<"thaat" | "samay" | "vadi">
+                ariaLabel="Raag chart category"
+                size="sm"
+                surface="surface"
+                className="shrink-0"
+                buttonClassName="px-4 py-2"
+                value={raagCategory}
+                onChange={(next) => {
+                  setRaagCategory(next);
+                  setActiveColumnIndex(0);
+                }}
+                options={[
+                  {
+                    value: "thaat",
+                    label: "By Thaat",
+                    activePillClassName: "bg-[#00A88F] dark:bg-[#00C4A7]",
+                  },
+                  {
+                    value: "samay",
+                    label: "By Samay (Time)",
+                    activePillClassName: "bg-[#3B82F6] dark:bg-[#60A5FA]",
+                  },
+                  {
+                    value: "vadi",
+                    label: "Vadi Swara",
+                    activePillClassName: "bg-[#F59E0B] dark:bg-[#FBBF24]",
+                  },
+                ]}
+              />
             )}
           </div>
         </div>
@@ -1351,47 +1232,28 @@ export default function EditorDashboard({
           </div>
 
           {/* Tab Selector with Spring-Sliding Pill */}
-          <div className="relative flex rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-1 shrink-0 self-start md:self-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab("bandishes")}
-              className={`relative px-5 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all z-10 cursor-pointer ${
-                activeTab === "bandishes"
-                  ? "text-white dark:text-gray-900"
-                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-              }`}
-            >
-              {activeTab === "bandishes" && (
-                <motion.div
-                  layoutId="active-contributions-tab"
-                  className="absolute inset-0 bg-m3-primary dark:bg-m3-primary-dark rounded-full -z-10"
-                  transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                />
-              )}
-              <span className="material-symbols-rounded text-sm">library_music</span>
-              <span>Bandishes ({userBandishes.length})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("raags")}
-              className={`relative px-5 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition-all z-10 cursor-pointer ${
-                activeTab === "raags"
-                  ? "text-white dark:text-gray-900"
-                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-              }`}
-            >
-              {activeTab === "raags" && (
-                <motion.div
-                  layoutId="active-contributions-tab"
-                  className="absolute inset-0 bg-m3-primary dark:bg-m3-primary-dark rounded-full -z-10"
-                  transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                />
-              )}
-              <span className="material-symbols-rounded text-sm">queue_music</span>
-              <span>Raags ({userRaags.length})</span>
-            </button>
-          </div>
+          <SegmentedControl<"bandishes" | "raags">
+            role="tablist"
+            ariaLabel="Contribution type"
+            size="sm"
+            surface="surface"
+            className="shrink-0 self-start md:self-auto"
+            buttonClassName="px-5 py-2.5"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              {
+                value: "bandishes",
+                label: `Bandishes (${userBandishes.length})`,
+                icon: "library_music",
+              },
+              {
+                value: "raags",
+                label: `Raags (${userRaags.length})`,
+                icon: "queue_music",
+              },
+            ]}
+          />
         </div>
 
         {/* Search Filter Toolbar with Keyboard Shortcut Hint */}

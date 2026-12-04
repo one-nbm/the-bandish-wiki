@@ -6,6 +6,7 @@ import { bulkAddBandishesSecurely } from "@/app/actions";
 import BulkGuide from "./BulkGuide";
 import { normalizeTaal } from "@/utils/traditionFormatters";
 import { useToast } from "@/components/ToastProvider";
+import { SegmentedControl } from "@/components/SegmentedControl";
 
 interface NormalizedBandish {
   id: string;
@@ -358,52 +359,35 @@ export default function BulkUploadClient() {
       <div className="w-full max-w-[85rem] mt-4 md:mt-8">
 
         {/* Mobile/Tablet Segmented Control (< xl) */}
-        <div className="xl:hidden mb-6 flex rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-1 animate-page-enter">
-          <button
-            type="button"
-            onClick={() => setActiveMobileTab("form")}
-            className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeMobileTab === "form"
-                ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-            }`}
-          >
-            <span className="material-symbols-rounded text-base">edit_note</span>
-            <span>Payload Editor</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
+        <SegmentedControl<"form" | "preview" | "guide">
+          role="tablist"
+          ariaLabel="Bulk upload workspace view"
+          fullWidth
+          size="md"
+          surface="surface"
+          className="xl:hidden mb-6 animate-page-enter"
+          value={activeMobileTab}
+          onChange={(tab) => {
+            if (tab === "preview") {
               if (validatedItems.length > 0) {
                 setActiveMobileTab("preview");
               } else {
                 handleProceedToPreview();
               }
-            }}
-            className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeMobileTab === "preview"
-                ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-            }`}
-          >
-            <span className="material-symbols-rounded text-base">table_view</span>
-            <span>Review Table {validatedItems.length > 0 ? `(${validatedItems.length})` : ""}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveMobileTab("guide")}
-            className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeMobileTab === "guide"
-                ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10"
-            }`}
-          >
-            <span className="material-symbols-rounded text-base">menu_book</span>
-            <span>Format Guide</span>
-          </button>
-        </div>
+            } else {
+              setActiveMobileTab(tab);
+            }
+          }}
+          options={[
+            { value: "form", label: "Payload Editor", icon: "edit_note" },
+            {
+              value: "preview",
+              label: `Review Table${validatedItems.length > 0 ? ` (${validatedItems.length})` : ""}`,
+              icon: "table_view",
+            },
+            { value: "guide", label: "Format Guide", icon: "menu_book" },
+          ]}
+        />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 xl:gap-12 items-start">
           {/* Main Workspace Column */}

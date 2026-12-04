@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useDeferredValue } from "react";
 import { BandishCard } from "@/components/BandishCard";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { usePreferences } from "@/components/PreferencesProvider";
 import { getUserRole, UserRole } from "@/app/actions";
 import { createClient } from "@/utils/supabase/client";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
@@ -31,12 +33,14 @@ export function BookCatalogueView({
   const isAdmin = role === "admin";
 
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [activeRaag, setActiveRaag] = useState<string | null>(null);
   const [activeTaal, setActiveTaal] = useState<string | null>(null);
   const [activeComposer, setActiveComposer] = useState<string | null>(null);
   const [visibilityFilter, setVisibilityFilter] = useState<"all" | "public" | "private">("all");
-  const [language, setLanguage] = useState<string>("english");
+  const { language, setLanguage } = usePreferences();
   const [favorites, setFavorites] = useState<string[]>([]);
+  const favoritesSet = useMemo(() => new Set(favorites), [favorites]);
 
   // Chunked rendering state
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH);
@@ -117,15 +121,8 @@ export function BookCatalogueView({
     };
   }, [bookTitle, supabase]);
 
-  // Sync saved language & favorites from local storage / auth metadata
+  // Sync saved favorites from local storage / auth metadata
   useEffect(() => {
-    try {
-      const savedLang = localStorage.getItem("wiki-language");
-      if (savedLang === "english" || savedLang === "devanagari") {
-        setLanguage(savedLang);
-      }
-    } catch { }
-
     const loadFavorites = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -200,9 +197,9 @@ export function BookCatalogueView({
     return Array.from(set).sort();
   }, [bandishes, isAdmin]);
 
-  // Client-side instant search and filtering
+  // Client-side instant search and filtering (deferred query keeps typing lag-free on 1,900+ row books)
   const filteredBandishes = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = deferredSearchQuery.trim().toLowerCase();
 
     return bandishes.filter((b) => {
       // 0. Non-admins should NEVER see unpublished drafts
@@ -237,7 +234,7 @@ export function BookCatalogueView({
 
       return true;
     });
-  }, [bandishes, searchQuery, activeRaag, activeTaal, activeComposer, isAdmin, visibilityFilter]);
+  }, [bandishes, deferredSearchQuery, activeRaag, activeTaal, activeComposer, isAdmin, visibilityFilter]);
 
   const hasMore = filteredBandishes.length > renderLimit;
   const visibleBandishes = useMemo(() => {
@@ -335,74 +332,39 @@ export function BookCatalogueView({
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
           {/* Admin Visibility Toggle */}
           {isAdmin && actualPrivateCount > 0 && (
-            <div className="flex items-center p-0.5 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setVisibilityFilter("all")}
-                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                  visibilityFilter === "all"
-                    ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                All ({actualTotalCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisibilityFilter("public")}
-                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                  visibilityFilter === "public"
-                    ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                Public ({actualPublishedCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisibilityFilter("private")}
-                className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                  visibilityFilter === "private"
-                    ? "bg-amber-500 text-white"
-                    : "text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300"
-                }`}
-              >
-                Private ({actualPrivateCount})
-              </button>
-            </div>
+            <SegmentedControl<"all" | "public" | "private">
+              ariaLabel="Filter compositions by visibility"
+              size="xs"
+              surface="white"
+              value={visibilityFilter}
+              onChange={setVisibilityFilter}
+              options={[
+                { value: "all", label: `All (${actualTotalCount})` },
+                { value: "public", label: `Public (${actualPublishedCount})` },
+                {
+                  value: "private",
+                  label: `Private (${actualPrivateCount})`,
+                  activePillClassName: "bg-amber-500",
+                  activeTextClassName: "text-white",
+                  inactiveTextClassName:
+                    "text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 hover:bg-amber-500/10",
+                },
+              ]}
+            />
           )}
 
           {/* Script Preferences Pill */}
-          <div className="flex items-center p-0.5 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
-            <button
-              type="button"
-              onClick={() => {
-                setLanguage("english");
-                try { localStorage.setItem("wiki-language", "english"); } catch { }
-              }}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                language === "english"
-                  ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                  : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-              }`}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLanguage("devanagari");
-                try { localStorage.setItem("wiki-language", "devanagari"); } catch { }
-              }}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                language === "devanagari"
-                  ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                  : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-              }`}
-            >
-              देवनागरी
-            </button>
-          </div>
+          <SegmentedControl<"english" | "devanagari">
+            ariaLabel="Lyrics script preference"
+            size="xs"
+            surface="white"
+            value={language}
+            onChange={setLanguage}
+            options={[
+              { value: "english", label: "English" },
+              { value: "devanagari", label: "देवनागरी" },
+            ]}
+          />
         </div>
       </div>
 
@@ -503,15 +465,15 @@ export function BookCatalogueView({
       {/* Compositions Grid */}
       {filteredBandishes.length > 0 ? (
         <>
-          <div className="columns-1 md:columns-2 lg:columns-3 gap-4 [column-fill:_balance]">
+          <div className="columns-1 md:columns-2 lg:columns-3 gap-4">
             {visibleBandishes.map((bandish, index) => (
               <BandishCard
                 key={bandish.id}
                 bandish={bandish}
                 index={index}
-                isFavorited={favorites.includes(bandish.id)}
+                isFavorited={favoritesSet.has(bandish.id)}
                 language={language}
-                isSearching={Boolean(searchQuery)}
+                isSearching={Boolean(deferredSearchQuery)}
                 disableEntranceAnimation={true}
                 linkDirectly={true}
                 onToggleFavorite={handleToggleFavorite}

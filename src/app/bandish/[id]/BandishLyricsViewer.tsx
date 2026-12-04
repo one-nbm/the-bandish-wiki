@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import CopyButton from "@/components/CopyButton";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { usePreferences } from "@/components/PreferencesProvider";
 import { useToast } from "@/components/ToastProvider";
 import { BandishScanViewer } from "@/components/BandishScanViewer";
 import { ProvenanceBadge, type BandishSourceType } from "@/components/ProvenanceBadge";
@@ -49,13 +51,23 @@ export default function BandishLyricsViewer({
   userRole = "viewer",
 }: BandishLyricsViewerProps) {
   const router = useRouter();
+  const { language } = usePreferences();
   const [bandishState, setBandishState] = useState<BandishFormRecord>(initialBandish);
   const [activeVersionId, setActiveVersionId] = useState<string>("primary");
   const [scriptMode, setScriptMode] = useState<ScriptMode>("both");
+  const prevGlobalLanguageRef = useRef(language);
   const [fontStep, setFontStep] = useState<number>(1);
   const [editModalVersionId, setEditModalVersionId] = useState<string | null>(null);
   const { showToast } = useToast();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Sync live changes from global Reading Script preference into the lyrics viewer
+  useEffect(() => {
+    if (prevGlobalLanguageRef.current !== language) {
+      prevGlobalLanguageRef.current = language;
+      setScriptMode(language);
+    }
+  }, [language]);
 
   const canManageVersions = userRole === "admin" || userRole === "contributor";
   const isAdmin = userRole === "admin";
@@ -182,78 +194,39 @@ export default function BandishLyricsViewer({
                 Lyric Versions ({versions.length + 1})
               </span>
             </div>
-            <div
+            <SegmentedControl<string>
               role="tablist"
-              aria-label="Lyric versions"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeVersionId === "primary"}
-                onClick={() => setActiveVersionId("primary")}
-                className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                  activeVersionId === "primary"
-                    ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900 border-transparent"
-                    : "bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-                }`}
-              >
-                {primaryLabel}
-              </button>
-
-              {versions.map((ver) => {
-                const selected = activeVersionId === ver.id;
-                return (
-                  <button
-                    key={ver.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setActiveVersionId(ver.id)}
-                    className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                      selected
-                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900 border-transparent"
-                        : "bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50"
-                    }`}
-                  >
-                    {ver.label}
-                  </button>
-                );
-              })}
-            </div>
+              ariaLabel="Lyric versions"
+              wrap
+              size="sm"
+              surface="white"
+              buttonClassName="min-h-[40px] px-4"
+              value={activeVersionId}
+              onChange={setActiveVersionId}
+              options={[
+                { value: "primary", label: primaryLabel },
+                ...versions.map((ver) => ({ value: ver.id, label: ver.label })),
+              ]}
+            />
           </div>
         )}
 
         {/* Riyaz Reading Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-8 pb-4 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
           {hasBoth ? (
-            <div
-              role="group"
-              aria-label="Script display mode"
-              className="inline-flex items-center p-1 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark"
-            >
-              {(
-                [
-                  { id: "both", label: "Both" },
-                  { id: "devanagari", label: "Devanagari" },
-                  { id: "english", label: "Transliteration" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={scriptMode === opt.id}
-                  onClick={() => setScriptMode(opt.id)}
-                  className={`px-3.5 min-h-[36px] rounded-full text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                    scriptMode === opt.id
-                      ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-900"
-                      : "text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl<ScriptMode>
+              ariaLabel="Script display mode"
+              size="sm"
+              surface="container"
+              buttonClassName="min-h-[36px]"
+              value={scriptMode}
+              onChange={setScriptMode}
+              options={[
+                { value: "both", label: "Both" },
+                { value: "devanagari", label: "Devanagari" },
+                { value: "english", label: "Transliteration" },
+              ]}
+            />
           ) : (
             <span className="text-xs font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark">
               Riyaz Reading View

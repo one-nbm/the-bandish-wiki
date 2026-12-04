@@ -32,6 +32,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 1. Before writing any code, list the potential edge cases, explain your architectural approach, and outline the steps you will take.
 2. Do not use placeholders, code omissions, or TODO comments. Write out the complete, functional implementation from start to finish.
 3. After you write code that optimizes performance, rate it on 1-10 on how well it will help the performance of the site, and keep editing until you reach at least an 8/10
+4. Whenever you complete a task or milestone tracked in `ROADMAP.md`, check off its `[x]` box (for manual items) and run `npm run roadmap:sync` so `ROADMAP.md` stays live and up to date across sessions.
 
 <!-- END:agent-behavior-rules -->
 

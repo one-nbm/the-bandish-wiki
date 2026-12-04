@@ -4,13 +4,19 @@ import { getUserRole, type AdminNotificationSnapshot } from "@/app/actions";
 import UserAccountMenu, { ContributionNotification } from "./UserAccountMenu";
 import AdminNotificationWatcher from "./AdminNotificationWatcher";
 import SignInModal from "./SignInModal";
+import { PreferencesRoleSync } from "./PreferencesProvider";
 
 export default async function AuthButton() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return <SignInModal />;
+    return (
+      <>
+        <PreferencesRoleSync isAdmin={false} />
+        <SignInModal />
+      </>
+    );
   }
 
   const role = await getUserRole();
@@ -92,6 +98,7 @@ export default async function AuthButton() {
 
   return (
     <>
+      <PreferencesRoleSync isAdmin={role === "admin"} />
       <UserAccountMenu
         email={user.email || "User"}
         role={role}

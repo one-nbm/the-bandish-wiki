@@ -4,6 +4,7 @@ import { useState, useId, useEffect, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { useToast } from "./ToastProvider";
+import { SegmentedControl } from "./SegmentedControl";
 
 type AuthMode = "signin" | "signup" | "magic" | "reset";
 
@@ -16,6 +17,10 @@ interface AuthFormCardProps {
   onAuthSuccess?: () => void;
   /** Whether rendered inside a modal (affects heading element level h2 vs h1). */
   variant?: "modal" | "page";
+  /** Optional id applied to the heading element for aria-labelledby wiring. */
+  headingId?: string;
+  /** Optional override for the sign-in heading title. */
+  signInTitle?: string;
 }
 
 function sanitizeNextPath(path?: string | null): string {
@@ -30,6 +35,8 @@ export default function AuthFormCard({
   initialError = null,
   onAuthSuccess,
   variant = "modal",
+  headingId,
+  signInTitle,
 }: AuthFormCardProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -268,7 +275,7 @@ export default function AuthFormCard({
 
   const headingCopy: Record<AuthMode, { title: string; subtitle: string }> = {
     signin: {
-      title: "Sign in to Bandish Wiki",
+      title: signInTitle ?? "Sign in to Bandish Wiki",
       subtitle: "Access your account, submit compositions, or apply as a contributor.",
     },
     signup: {
@@ -290,6 +297,7 @@ export default function AuthFormCard({
       {/* Header */}
       <div className={variant === "modal" ? "pr-11" : "text-center"}>
         <HeadingTag
+          id={headingId}
           className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight"
           style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 50' }}
         >
@@ -326,37 +334,20 @@ export default function AuthFormCard({
       </div>
 
       {/* Mode Switcher Tabs */}
-      <div
+      <SegmentedControl<"signin" | "signup" | "magic">
         role="tablist"
-        aria-label="Email authentication method"
-        className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark"
-      >
-        {(
-          [
-            { key: "signin", label: "Sign In" },
-            { key: "signup", label: "Sign Up" },
-            { key: "magic", label: "Magic Link" },
-          ] as const
-        ).map((tab) => {
-          const active = mode === tab.key || (mode === "reset" && tab.key === "signin");
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => switchMode(tab.key)}
-              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                active
-                  ? "bg-white dark:bg-m3-surface-high-dark text-gray-900 dark:text-white border border-m3-surface-high dark:border-gray-600"
-                  : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white border border-transparent"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+        ariaLabel="Email authentication method"
+        fullWidth
+        size="md"
+        surface="container"
+        value={mode === "reset" ? "signin" : mode}
+        onChange={switchMode}
+        options={[
+          { value: "signin", label: "Sign In" },
+          { value: "signup", label: "Sign Up" },
+          { value: "magic", label: "Magic Link" },
+        ]}
+      />
 
       {/* Email Form */}
       <form onSubmit={handleEmailSubmit} className="space-y-3.5" noValidate>

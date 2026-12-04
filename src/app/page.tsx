@@ -4,9 +4,11 @@ import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } f
 import Link from "next/link";
 import Fuse from "fuse.js";
 import { createClient } from "@/utils/supabase/client";
-import { useTheme } from "./ThemeProvider";
 import { getUserRole, UserRole } from "./actions";
-import WelcomeScreen from "@/components/WelcomeScreen";
+import WelcomeScreen, {
+  type SampleBandishExcerpt,
+  type HeroSearchMatch,
+} from "@/components/WelcomeScreen";
 import { BandishCard } from "@/components/BandishCard";
 import { BandishModal } from "@/components/BandishModal";
 import BandishFormModal from "@/components/BandishFormModal";
@@ -18,6 +20,7 @@ import { stepCardIndex, pickFirstVisibleIndex, pickHorizontalNeighbor, computeSc
 import { normalizeLayItem } from "@/utils/traditionFormatters";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { useToast } from "@/components/ToastProvider";
+import { usePreferences } from "@/components/PreferencesProvider";
 
 // Keyboard navigation: breathing room kept between a highlighted card and the sticky header / viewport bottom
 const KB_SCROLL_TOP_GAP = 36;
@@ -32,13 +35,19 @@ const KBD_CAP_CLASS = "inline-flex items-center justify-center min-w-[1.15rem] h
 
 export default function Home() {
   const supabase = useMemo(() => createClient(), []);
-  const { isDarkMode, toggleDarkMode } = useTheme();
   const { showToast } = useToast();
+  const {
+    language,
+    enableGlur,
+    showUnpublished,
+    setShowUnpublished,
+    isSettingsOpen,
+    closeSettings,
+  } = usePreferences();
 
   // --- 1. SEARCH & FILTER STATES ---
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const [language, setLanguage] = useState("english");
   const [activeFilters, setActiveFilters] = useState<{ key: string, value: string }[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const favoritesRef = useRef<string[]>(favorites);
@@ -49,60 +58,19 @@ export default function Home() {
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [hasStartedBrowsing, setHasStartedBrowsing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  if (!hasSearched && (query.trim() !== "" || activeFilters.length > 0 || showFavoritesOnly)) {
+  const urlHydratedRef = useRef(false);
+  if (
+    hasStartedBrowsing &&
+    !hasSearched &&
+    (query.trim() !== "" || activeFilters.length > 0 || showFavoritesOnly)
+  ) {
     setHasSearched(true);
   }
 
-  // Prevent hover thrashing / scroll choppiness on bandish cards while scrolling
-  useEffect(() => {
-    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
-    let isScrollingActive = false;
-
-    const stopScrolling = () => {
-      if (scrollTimer) {
-        clearTimeout(scrollTimer);
-        scrollTimer = null;
-      }
-      if (isScrollingActive) {
-        document.body.classList.remove("is-scrolling");
-        isScrollingActive = false;
-      }
-    };
-
-    const handleScrollActivity = () => {
-      if (!isScrollingActive) {
-        isScrollingActive = true;
-        document.body.classList.add("is-scrolling");
-      }
-      if (scrollTimer) clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        stopScrolling();
-      }, 70);
-    };
-
-    // Instant bypass on any click / tap via capture phase so zero clicks are swallowed
-    const handlePointerDown = () => {
-      stopScrolling();
-    };
-
-    window.addEventListener("scroll", handleScrollActivity, { passive: true });
-    window.addEventListener("wheel", handleScrollActivity, { passive: true });
-    window.addEventListener("pointerdown", handlePointerDown, { capture: true, passive: true });
-    window.addEventListener("touchstart", handlePointerDown, { capture: true, passive: true });
-    window.addEventListener("blur", stopScrolling);
-
-    return () => {
-      window.removeEventListener("scroll", handleScrollActivity);
-      window.removeEventListener("wheel", handleScrollActivity);
-      window.removeEventListener("pointerdown", handlePointerDown, { capture: true });
-      window.removeEventListener("touchstart", handlePointerDown, { capture: true });
-      window.removeEventListener("blur", stopScrolling);
-      stopScrolling();
-    };
-  }, []);
-
   // --- 2. DATA STATES ---
   const [baseData, setBaseData] = useState<any[]>([]);
+  const [isArchiveLoading, setIsArchiveLoading] = useState(true);
+  const [archiveError, setArchiveError] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [userRole, setUserRole] = useState<UserRole>("viewer");
@@ -121,7 +89,6 @@ export default function Home() {
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
   const [editingVersionId, setEditingVersionId] = useState<string>("primary");
   const [confirmDialog, setConfirmDialog] = useState<{ message: string, onConfirm: () => void } | null>(null);
-  const [isViewOptionsOpen, setIsViewOptionsOpen] = useState(false);
   // Keyboard-highlighted card lives in refs (never React state) so arrow keys cause zero re-renders of the grid
   const activeCardRef = useRef<{ id: string; el: HTMLElement } | null>(null);
   const processedDataRef = useRef<any[]>([]);
@@ -133,24 +100,7 @@ export default function Home() {
     lenisRef.current = lenis;
   }, [lenis]);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [enableGlur, setEnableGlur] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try {
-      const savedGlur = localStorage.getItem("wiki-glur");
-      return savedGlur !== null ? savedGlur === "true" : true;
-    } catch {
-      return true;
-    }
-  });
-  const [showUnpublished, setShowUnpublished] = useState(() => {
-    if (typeof window === "undefined") return true;
-    try {
-      const saved = localStorage.getItem("wiki-admin-show-unpublished");
-      return saved !== null ? saved === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH);
   const renderLimitRef = useRef(RENDER_BATCH);
   const [sentinelEl, setSentinelEl] = useState<HTMLDivElement | null>(null);
@@ -158,9 +108,69 @@ export default function Home() {
     renderLimitRef.current = renderLimit;
   }, [renderLimit]);
 
-  // --- 5. EFFECTS ---
+  const enterBrowseMode = useCallback(() => {
+    setHasStartedBrowsing(true);
+    window.dispatchEvent(new Event("start-browsing"));
+  }, []);
+
+  // Hydrate browse mode, query, favorites, and filters from URL on mount and Back/Forward
   useEffect(() => {
-    const initData = async () => {
+    const readFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const qParam = params.get("q") || "";
+      const favParam = params.get("favorites") === "1";
+      const filterParams = params
+        .getAll("filter")
+        .map((raw) => {
+          const sep = raw.indexOf(":");
+          if (sep <= 0) return null;
+          return { key: raw.slice(0, sep), value: raw.slice(sep + 1) };
+        })
+        .filter((f): f is { key: string; value: string } => Boolean(f && f.value));
+      const browseParam =
+        params.get("view") === "browse" ||
+        Boolean(qParam) ||
+        favParam ||
+        filterParams.length > 0;
+
+      setQuery(qParam);
+      setShowFavoritesOnly(favParam);
+      setActiveFilters(filterParams);
+      setHasStartedBrowsing(browseParam);
+      if (browseParam) {
+        window.dispatchEvent(new Event("start-browsing"));
+      }
+      urlHydratedRef.current = true;
+    };
+
+    readFromUrl();
+    window.addEventListener("popstate", readFromUrl);
+    return () => window.removeEventListener("popstate", readFromUrl);
+  }, []);
+
+  // Sync browse state back into the URL so Back/Forward and reloads never wipe progress
+  useEffect(() => {
+    if (!urlHydratedRef.current) return;
+    const params = new URLSearchParams();
+    if (hasStartedBrowsing) params.set("view", "browse");
+    const trimmed = deferredQuery.trim();
+    if (trimmed) params.set("q", trimmed);
+    if (showFavoritesOnly) params.set("favorites", "1");
+    for (const f of activeFilters) {
+      params.append("filter", `${f.key}:${f.value}`);
+    }
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [hasStartedBrowsing, deferredQuery, showFavoritesOnly, activeFilters]);
+
+  // --- 5. EFFECTS ---
+  const loadArchiveData = useCallback(async () => {
+    setIsArchiveLoading(true);
+    setArchiveError(false);
+    try {
       const role = await getUserRole();
       setUserRole(role);
       const isAdministrator = role === "admin";
@@ -183,11 +193,21 @@ export default function Home() {
           [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
         setBaseData(shuffled);
+      } else {
+        setBaseData([]);
       }
       setIsMounted(true);
-    };
+    } catch (err) {
+      console.error("Failed to load archive data:", err);
+      setArchiveError(true);
+      setIsMounted(true);
+    } finally {
+      setIsArchiveLoading(false);
+    }
+  }, [supabase]);
 
-    initData();
+  useEffect(() => {
+    void loadArchiveData();
 
     const fetchUserAndFavorites = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -230,7 +250,7 @@ export default function Home() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, loadArchiveData]);
 
   // Lock Background Scrolling
   useEffect(() => {
@@ -257,6 +277,65 @@ export default function Home() {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name)))
       .slice(0, 12);
+  }, [baseData]);
+
+  const welcomeSummary = useMemo(() => {
+    const pub = baseData.filter((b) => b.is_published !== false);
+    const raagsSet = new Set<string>();
+    const raagCounts: Record<string, number> = {};
+    const booksSet = new Set<string>();
+    let audioCount = 0;
+    const samples: SampleBandishExcerpt[] = [];
+
+    for (const b of pub) {
+      const raagTrimmed = (b.raag || "").trim();
+      if (raagTrimmed) {
+        raagsSet.add(raagTrimmed);
+        const key = raagTrimmed.toLowerCase();
+        raagCounts[key] = (raagCounts[key] || 0) + 1;
+      }
+      const bk = (b.book || "").trim();
+      if (bk && bk.toLowerCase() !== "n/a") {
+        booksSet.add(bk.split(",")[0].trim().toLowerCase());
+      }
+      const hasAudio = Array.isArray(b.youtube_renditions) && b.youtube_renditions.length > 0;
+      if (hasAudio) audioCount += 1;
+
+      const devRaw = (b.lyrics?.devanagari || "").trim();
+      const engRaw = (b.lyrics?.english || "").trim();
+      if (devRaw && engRaw) {
+        const devLines = devRaw.split(/\n+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 2);
+        const engLines = engRaw.split(/\n+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 2);
+        if (devLines.length > 0 && engLines.length > 0) {
+          samples.push({
+            id: String(b.id),
+            title: b.title || "",
+            raag: raagTrimmed || "Classical",
+            taal: b.taal || null,
+            composer: b.composer || null,
+            book: b.book || null,
+            hasAudio,
+            devanagariLines: devLines,
+            englishLines: engLines,
+          });
+        }
+      }
+    }
+
+    // Prefer recorded & attributed samples first, sorted deterministically by ID
+    samples.sort((a, b) => {
+      if (a.hasAudio !== b.hasAudio) return a.hasAudio ? -1 : 1;
+      return a.id.localeCompare(b.id);
+    });
+
+    return {
+      totalBandishes: pub.length,
+      totalRaags: raagsSet.size,
+      raagCounts,
+      audioCount,
+      bookCount: booksSet.size,
+      sampleBandishes: samples,
+    };
   }, [baseData]);
 
   // --- 6. HANDLERS ---
@@ -308,7 +387,31 @@ export default function Home() {
     return data;
   }, [baseData, isAdmin, showUnpublished, showFavoritesOnly, favorites, activeFilters]);
 
-  const fuseBandishes = useMemo(() => new Fuse(preSearchData, { keys: ["title", "raag", "raag_ang", "composer", "taal", "lay"], threshold: 0.4 }), [preSearchData]);
+  const fuseBandishes = useMemo(
+    () =>
+      new Fuse(preSearchData, {
+        keys: ["title", "raag", "raag_ang", "composer", "taal", "lay", "tradition"],
+        threshold: 0.4,
+      }),
+    [preSearchData]
+  );
+
+  const heroLiveSearch = useMemo(() => {
+    const trimmed = deferredQuery.trim();
+    if (!trimmed || hasStartedBrowsing) {
+      return { matches: [] as HeroSearchMatch[], total: 0 };
+    }
+    const results = fuseBandishes.search(trimmed);
+    const matches: HeroSearchMatch[] = results.slice(0, 5).map(({ item }) => ({
+      id: String(item.id),
+      title: item.title || "Untitled Bandish",
+      raag: item.raag || "Classical",
+      taal: item.taal || null,
+      composer: item.composer || null,
+      hasAudio: Array.isArray(item.youtube_renditions) && item.youtube_renditions.length > 0,
+    }));
+    return { matches, total: results.length };
+  }, [deferredQuery, hasStartedBrowsing, fuseBandishes]);
 
   const processedData = useMemo(() => {
     if (deferredQuery) {
@@ -433,7 +536,7 @@ export default function Home() {
 
       if (e.key === "Escape") {
         if (confirmDialog) setConfirmDialog(null);
-        else if (isViewOptionsOpen) setIsViewOptionsOpen(false);
+        else if (isSettingsOpen) closeSettings();
         else if (isInfoOpen) closeInfoModal();
         else if (!isModalOpen) clearActiveCard(); // closing the bandish modal with Esc keeps the highlight
         return;
@@ -441,14 +544,15 @@ export default function Home() {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setHasStartedBrowsing(true); // Jump to browse if they use the shortcut
         clearActiveCard();
-        setTimeout(() => searchInputRef.current?.focus(), 50);
+        // Focus whichever search input is currently mounted (WelcomeScreen or Browse header) without dropping focus
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
         return;
       }
 
       // Arrow / Enter navigation across cards while browsing
-      if (!hasStartedBrowsing || isModalOpen || isInfoOpen || confirmDialog || isViewOptionsOpen) return;
+      if (!hasStartedBrowsing || isModalOpen || isInfoOpen || confirmDialog || isSettingsOpen) return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 
       const key = e.key;
@@ -606,7 +710,7 @@ export default function Home() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("reset-browsing", handleResetBrowsing);
     };
-  }, [confirmDialog, isViewOptionsOpen, isInfoOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
+  }, [confirmDialog, isSettingsOpen, closeSettings, isInfoOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
 
   const clearAllFiltersWithUndo = useCallback(() => {
     if (activeFilters.length === 0) return;
@@ -817,18 +921,45 @@ export default function Home() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10, transition: { duration: 0.2 } }}
-                className="w-full max-w-5xl mx-auto p-3 sm:p-4 md:p-8"
+                className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
               >
                 <WelcomeScreen
                   query={query}
                   setQuery={setQuery}
-                  onStartBrowsing={() => {
-                    setHasStartedBrowsing(true);
-                    window.dispatchEvent(new Event("start-browsing"));
+                  onStartBrowsing={enterBrowseMode}
+                  onOpenSubmit={() => {
+                    if (userRole === "admin" || userRole === "contributor") {
+                      setIsAddOpen(true);
+                    } else {
+                      setIsPublicSubmitOpen(true);
+                    }
                   }}
-                  totalBandishes={baseData.length}
-                  totalRaags={new Set(baseData.map(b => b.raag)).size}
+                  onOpenInfo={() => setIsInfoOpen(true)}
+                  onOpenFavorites={() => {
+                    setShowFavoritesOnly(true);
+                    enterBrowseMode();
+                  }}
+                  onFilterByTaal={(taal) => {
+                    setActiveFilters([{ key: "taal", value: taal }]);
+                    enterBrowseMode();
+                  }}
+                  onQuickSearch={(term) => {
+                    setQuery(term);
+                    enterBrowseMode();
+                  }}
+                  favoritesCount={favorites.length}
+                  totalBandishes={welcomeSummary.totalBandishes}
+                  totalRaags={welcomeSummary.totalRaags}
+                  audioCount={welcomeSummary.audioCount}
+                  bookCount={welcomeSummary.bookCount}
+                  isArchiveLoading={isArchiveLoading}
+                  archiveError={archiveError}
+                  onRetryArchive={loadArchiveData}
+                  raagCounts={welcomeSummary.raagCounts}
+                  sampleBandishes={welcomeSummary.sampleBandishes}
                   topRaags={topRaags}
+                  liveMatches={heroLiveSearch.matches}
+                  liveMatchTotal={heroLiveSearch.total}
                   searchInputRef={searchInputRef}
                 />
               </motion.div>
@@ -889,16 +1020,32 @@ export default function Home() {
                           <input
                             ref={searchInputRef}
                             type="text"
-                            placeholder="Search by title, raag, taal, composer... (Ctrl+K)"
+                            enterKeyHint="search"
+                            aria-label="Search by bandish, raag, taal, or composer"
+                            placeholder="Search bandish, raag, taal, composer... (Ctrl+K)"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            className="w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3.25rem] md:pl-[3.75rem] pr-[3.25rem] py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus:outline-none transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400"
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape" && query.trim().length > 0) {
+                                e.preventDefault();
+                                setQuery("");
+                              }
+                            }}
+                            className="w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3.25rem] md:pl-[3.75rem] pr-12 py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400"
                           />
-                          <div className="absolute inset-y-0 right-1.5 flex items-center">
-                            <button onClick={() => setIsViewOptionsOpen(!isViewOptionsOpen)} className={`p-2 rounded-full transition-all duration-300 flex items-center justify-center ${isViewOptionsOpen ? 'bg-m3-primary/15 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark' : 'text-gray-500 hover:text-m3-primary dark:text-gray-400 dark:hover:text-m3-primary-dark hover:bg-gray-100 dark:hover:bg-m3-surface-high-dark'}`} title="View Options">
-                              <span className="material-symbols-rounded text-xl transition-transform duration-300 group-hover:rotate-180">tune</span>
+                          {query.trim().length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuery("");
+                                searchInputRef.current?.focus();
+                              }}
+                              aria-label="Clear search query"
+                              className="absolute inset-y-0 right-1.5 my-auto w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                            >
+                              <span className="material-symbols-rounded text-xl" aria-hidden="true">close</span>
                             </button>
-                          </div>
+                          )}
                         </div>
 
                         {/* Info Button (Hidden on Mobile Search Row) */}
@@ -934,18 +1081,45 @@ export default function Home() {
                             <span className="font-bold text-gray-900 dark:text-white">{uniqueRaagsCount}</span> raag{uniqueRaagsCount !== 1 ? "s" : ""}
                           </p>
 
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={showFavoritesOnly}
+                            disabled={favorites.length === 0 && !showFavoritesOnly}
+                            onClick={() => setShowFavoritesOnly((prev) => !prev)}
+                            title={
+                              favorites.length === 0 && !showFavoritesOnly
+                                ? "Heart any bandish to save it for practice"
+                                : showFavoritesOnly
+                                  ? "Showing saved favorites — click to show all bandishes"
+                                  : `Filter to ${favorites.length} saved favorite${favorites.length !== 1 ? "s" : ""}`
+                            }
+                            className={`inline-flex items-center gap-1.5 min-h-[30px] px-3 py-1 rounded-full text-xs font-bold border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                              showFavoritesOnly
+                                ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent cursor-pointer"
+                                : favorites.length === 0
+                                  ? "bg-transparent text-gray-400 dark:text-gray-500 border-m3-surface-high/70 dark:border-m3-surface-high-dark/70 cursor-not-allowed opacity-70"
+                                  : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60 cursor-pointer"
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="material-symbols-rounded text-sm leading-none"
+                              style={{ fontVariationSettings: showFavoritesOnly ? '"FILL" 1' : '"FILL" 0' }}
+                            >
+                              favorite
+                            </span>
+                            <span className="whitespace-nowrap">
+                              Favorites{favorites.length > 0 ? ` (${favorites.length})` : ""}
+                            </span>
+                          </button>
+
                           {isAdmin && (
                             <button
                               type="button"
                               role="switch"
                               aria-checked={showUnpublished}
-                              onClick={() => {
-                                const next = !showUnpublished;
-                                setShowUnpublished(next);
-                                try {
-                                  localStorage.setItem("wiki-admin-show-unpublished", String(next));
-                                } catch {}
-                              }}
+                              onClick={() => setShowUnpublished(!showUnpublished)}
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition-all duration-200 cursor-pointer ${
                                 showUnpublished
                                   ? "bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
@@ -1139,7 +1313,7 @@ export default function Home() {
                     Dual-Script Lyrics
                   </h3>
                   <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Toggle seamlessly between English phonetics and Devanagari script using the header pill. You can also view lyrics in both formats inside any bandish card and copy them with one click.
+                    Toggle seamlessly between English phonetics and Devanagari script using the Preferences button in the top bar (Ctrl+,). You can also view lyrics in both formats inside any bandish card and copy them with one click.
                   </p>
                 </div>
 
@@ -1240,347 +1414,6 @@ export default function Home() {
           </div>
         </div>
       )}
-
-      {/* --- M3 EXPRESSIVE FLOATING QUICK SETTINGS (NO OUTER CELL) --- */}
-      <AnimatePresence>
-        {isViewOptionsOpen && (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
-            onClick={() => setIsViewOptionsOpen(false)}
-          >
-            {/* Backdrop: Ambient blurred scrim */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="absolute inset-0 bg-black/50 dark:bg-black/75 backdrop-blur-md"
-            />
-
-            {/* Floating Stack of M3 Expressive Capsules (No Outer Cell/Box) */}
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              variants={{
-                hidden: { opacity: 0 },
-                visible: {
-                  opacity: 1,
-                  transition: {
-                    staggerChildren: 0.045,
-                    delayChildren: 0.02
-                  }
-                },
-                exit: {
-                  opacity: 0,
-                  transition: {
-                    staggerChildren: 0.03,
-                    staggerDirection: -1
-                  }
-                }
-              }}
-              className="relative w-full max-w-[21.5rem] flex flex-col gap-2.5 z-10 select-none"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Header Badge */}
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: 10, scale: 0.96 },
-                  visible: {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { type: "spring", stiffness: 300, damping: 28 }
-                  },
-                  exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.15 } }
-                }}
-                className="flex items-center justify-between px-3.5 pb-1 text-xs font-bold uppercase tracking-wider text-white"
-              >
-                <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-rounded text-base text-purple-300 dark:text-m3-primary-dark">tune</span>
-                  <span className="font-extrabold tracking-wider text-white">Settings & Preferences</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsViewOptionsOpen(false)}
-                  className="w-7 h-7 rounded-full flex items-center justify-center bg-white text-gray-900 hover:bg-white/90 active:scale-95 dark:bg-white/20 dark:text-white dark:hover:bg-white/30 transition-all cursor-pointer"
-                  title="Close settings"
-                  aria-label="Close settings"
-                >
-                  <span className="material-symbols-rounded text-base">close</span>
-                </button>
-              </motion.div>
-
-              {/* 1. Language Segmented Capsule */}
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: 10, scale: 0.96 },
-                  visible: {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { type: "spring", stiffness: 300, damping: 28 }
-                  },
-                  exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.15 } }
-                }}
-                className="p-1 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark backdrop-blur-xl flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2 pl-3">
-                  <span className="material-symbols-rounded text-lg text-m3-primary dark:text-m3-primary-dark">translate</span>
-                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300">Script</span>
-                </div>
-                <div className="relative flex items-center p-0.5 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high/60 dark:border-m3-surface-high-dark/60">
-                  <div
-                    className={`absolute top-0.5 bottom-0.5 w-[84px] rounded-full bg-m3-primary dark:bg-m3-primary-dark transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                      language === "english" ? "translate-x-0" : "translate-x-[84px]"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setLanguage("english")}
-                    className={`relative z-10 w-[84px] py-1 text-xs font-bold rounded-full transition-colors duration-200 cursor-pointer ${
-                      language === "english"
-                        ? "text-white dark:text-gray-900"
-                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                    }`}
-                  >
-                    English
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLanguage("devanagari")}
-                    className={`relative z-10 w-[84px] py-1 text-xs font-bold rounded-full transition-colors duration-200 cursor-pointer ${
-                      language === "devanagari"
-                        ? "text-white dark:text-gray-900"
-                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
-                    }`}
-                  >
-                    देवनागरी
-                  </button>
-                </div>
-              </motion.div>
-
-              {/* 2. Favorites Capsule */}
-              <motion.button
-                type="button"
-                variants={{
-                  hidden: { opacity: 0, y: 10, scale: 0.96 },
-                  visible: {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { type: "spring", stiffness: 300, damping: 28 }
-                  },
-                  exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.15 } }
-                }}
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.99 }}
-                onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
-                className={`group w-full p-2.5 sm:p-3 rounded-2xl sm:rounded-full border transition-all duration-300 flex items-center justify-between text-left cursor-pointer backdrop-blur-xl bg-white dark:bg-m3-surface-container-dark ${
-                  showFavoritesOnly
-                    ? "border-rose-500/40 dark:border-rose-500/40"
-                    : "border-m3-surface-high dark:border-m3-surface-high-dark hover:border-rose-400/50"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-                      showFavoritesOnly
-                        ? "bg-rose-500 text-white"
-                        : "bg-rose-500/10 dark:bg-rose-500/20 text-rose-500 dark:text-rose-400 group-hover:scale-105"
-                    }`}
-                  >
-                    <span
-                      className="material-symbols-rounded text-lg transition-transform duration-300"
-                      style={{ fontVariationSettings: showFavoritesOnly ? '"FILL" 1' : '"FILL" 0' }}
-                    >
-                      favorite
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
-                      {showFavoritesOnly ? "Favorites Only" : "All Bandishes"}
-                    </p>
-                    <p className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
-                      {favorites.length} saved composition{favorites.length !== 1 ? "s" : ""}
-                    </p>
-                  </div>
-                </div>
-
-                <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center p-0.5 ${
-                  showFavoritesOnly ? "bg-rose-500" : "bg-gray-300 dark:bg-gray-700"
-                }`}>
-                  <div className={`w-3 h-3 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
-                    showFavoritesOnly ? "translate-x-4" : "translate-x-0"
-                  }`} />
-                </div>
-              </motion.button>
-
-              {/* 3. Admin Unpublished Capsule (Admins Only) */}
-              {isAdmin && (
-                <motion.button
-                  type="button"
-                  variants={{
-                    hidden: { opacity: 0, y: 10, scale: 0.96 },
-                    visible: {
-                      opacity: 1,
-                      y: 0,
-                      scale: 1,
-                      transition: { type: "spring", stiffness: 300, damping: 28 }
-                    },
-                    exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.15 } }
-                  }}
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={() => {
-                    const next = !showUnpublished;
-                    setShowUnpublished(next);
-                    try {
-                      localStorage.setItem("wiki-admin-show-unpublished", String(next));
-                    } catch {}
-                  }}
-                  className={`group w-full p-2.5 sm:p-3 rounded-2xl sm:rounded-full border transition-all duration-300 flex items-center justify-between text-left cursor-pointer backdrop-blur-xl bg-white dark:bg-m3-surface-container-dark ${
-                    showUnpublished
-                      ? "border-amber-500/40 dark:border-amber-500/40"
-                      : "border-m3-surface-high dark:border-m3-surface-high-dark opacity-90 hover:opacity-100"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-                        showUnpublished
-                          ? "bg-amber-500 text-gray-950 font-bold"
-                          : "bg-gray-200 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
-                      }`}
-                    >
-                      <span className="material-symbols-rounded text-lg">
-                        {showUnpublished ? "lock_open" : "lock"}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
-                        {showUnpublished ? "Unpublished Shown" : "Unpublished Hidden"}
-                      </p>
-                      <p className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
-                        Admin-only drafts & archival entries
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center p-0.5 ${
-                    showUnpublished ? "bg-amber-500" : "bg-gray-300 dark:bg-gray-700"
-                  }`}>
-                    <div className={`w-3 h-3 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
-                      showUnpublished ? "translate-x-4" : "translate-x-0"
-                    }`} />
-                  </div>
-                </motion.button>
-              )}
-
-              {/* 4. Header Blur Capsule */}
-              <motion.button
-                type="button"
-                variants={{
-                  hidden: { opacity: 0, y: 10, scale: 0.96 },
-                  visible: {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { type: "spring", stiffness: 300, damping: 28 }
-                  },
-                  exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.15 } }
-                }}
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.99 }}
-                onClick={() => {
-                  const next = !enableGlur;
-                  setEnableGlur(next);
-                  try {
-                    localStorage.setItem("wiki-glur", String(next));
-                  } catch {}
-                }}
-                className={`group w-full p-2.5 sm:p-3 rounded-2xl sm:rounded-full border transition-all duration-300 flex items-center justify-between text-left cursor-pointer backdrop-blur-xl bg-white dark:bg-m3-surface-container-dark ${
-                  enableGlur
-                    ? "border-m3-primary/40 dark:border-m3-primary-dark/40"
-                    : "border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/30"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-                      enableGlur
-                        ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                        : "bg-gray-200 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
-                    }`}
-                  >
-                    <span className="material-symbols-rounded text-lg">
-                      {enableGlur ? "blur_on" : "blur_off"}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
-                      Header Glass Blur
-                    </p>
-                    <p className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
-                      {enableGlur ? "Smooth progressive glassmorphism" : "Solid header background"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center p-0.5 ${
-                  enableGlur ? "bg-m3-primary dark:bg-m3-primary-dark" : "bg-gray-300 dark:bg-gray-700"
-                }`}>
-                  <div className={`w-3 h-3 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
-                    enableGlur ? "translate-x-4" : "translate-x-0"
-                  }`} />
-                </div>
-              </motion.button>
-
-              {/* 5. Dark Mode Capsule */}
-              <motion.button
-                type="button"
-                variants={{
-                  hidden: { opacity: 0, y: 10, scale: 0.96 },
-                  visible: {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    transition: { type: "spring", stiffness: 300, damping: 28 }
-                  },
-                  exit: { opacity: 0, y: -6, scale: 0.96, transition: { duration: 0.15 } }
-                }}
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.99 }}
-                onClick={toggleDarkMode}
-                className="group w-full p-2.5 sm:p-3 rounded-2xl sm:rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark backdrop-blur-xl flex items-center justify-between text-left cursor-pointer transition-all duration-300 hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-indigo-500/10 dark:bg-amber-400/15 text-indigo-600 dark:text-amber-300 flex items-center justify-center">
-                    <span className={`material-symbols-rounded text-lg transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                      isDarkMode ? "rotate-[360deg]" : "group-hover:rotate-45"
-                    }`}>
-                      {isDarkMode ? "dark_mode" : "light_mode"}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white leading-tight">
-                      {isDarkMode ? "Dark Theme" : "Light Theme"}
-                    </p>
-                    <p className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
-                      {isDarkMode ? "Tap to switch to light mode" : "Tap to switch to dark mode"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-2.5 py-1 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high/60 dark:border-m3-surface-high-dark/60 text-[11px] font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1">
-                  <span>{isDarkMode ? "Dark" : "Light"}</span>
-                  <span className="material-symbols-rounded text-xs text-gray-400">chevron_right</span>
-                </div>
-              </motion.button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
 
       {/* Integrated Public Bandish Submission Modal */}
       <PublicBandishSubmitModal

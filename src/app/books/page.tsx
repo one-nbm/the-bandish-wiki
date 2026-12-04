@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { getUserRole } from "@/app/actions";
 import Link from "next/link";
@@ -45,14 +46,20 @@ export default async function BooksDirectoryPage() {
   const [supabase, role] = await Promise.all([createClient(), getUserRole()]);
   const isAdmin = role === "admin";
 
+  const statsSupabase =
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? createSupabaseAdminClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL,
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        )
+      : supabase;
+
   const allBandishes = await fetchAllBandishes((from, to, countExact) => {
-    let query = supabase
+    return statsSupabase
       .from("bandishes")
-      .select("book, raag, is_published", countExact ? { count: "exact" } : undefined);
-    if (!isAdmin) {
-      query = query.neq("is_published", false);
-    }
-    return query.range(from, to);
+      .select("book, raag, is_published", countExact ? { count: "exact" } : undefined)
+      .order("id", { ascending: true })
+      .range(from, to);
   });
 
   const statsByKey: Record<
@@ -110,8 +117,8 @@ export default async function BooksDirectoryPage() {
   }
 
   const directoryBooks = Array.from(bookMap.values()).sort((a, b) => {
-    const totalA = a.publishedCount + (isAdmin ? a.privateCount : 0);
-    const totalB = b.publishedCount + (isAdmin ? b.privateCount : 0);
+    const totalA = a.publishedCount + a.privateCount;
+    const totalB = b.publishedCount + b.privateCount;
     if (totalB !== totalA) return totalB - totalA;
     return a.book.title.localeCompare(b.book.title);
   });
@@ -198,7 +205,7 @@ export default async function BooksDirectoryPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
           {directoryBooks.map(({ book, publishedCount, privateCount, raagCount }) => {
-            const visibleCount = publishedCount;
+            const totalCount = publishedCount + privateCount;
             const authorLabel = book.authors?.[0] || "Archival Compilation";
 
             return (
@@ -271,19 +278,19 @@ export default async function BooksDirectoryPage() {
                 </div>
 
                 <div className="pt-3 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 font-medium gap-2">
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 tabular-nums">
                     <span>
-                      {visibleCount} bandish{visibleCount !== 1 ? "es" : ""}
+                      {totalCount.toLocaleString()} bandish{totalCount !== 1 ? "es" : ""}
                     </span>
-                    {isAdmin && privateCount > 0 && (
+                    {privateCount > 0 && (
                       <span className="inline-flex items-center gap-0.5 text-xs text-gray-600 dark:text-gray-400">
-                        · {privateCount} private
+                        · {publishedCount.toLocaleString()} public
                       </span>
                     )}
                   </span>
                   {raagCount > 0 && (
-                    <span className="truncate">
-                      {raagCount} raag{raagCount !== 1 ? "s" : ""}
+                    <span className="truncate tabular-nums">
+                      {raagCount.toLocaleString()} raag{raagCount !== 1 ? "s" : ""}
                     </span>
                   )}
                 </div>
