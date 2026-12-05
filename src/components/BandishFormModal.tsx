@@ -557,9 +557,7 @@ export default function BandishFormModal({
           data-lenis-prevent="true"
           onClick={(e) => e.stopPropagation()}
           className={`relative z-10 w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark overflow-y-auto m3-scrollbar overscroll-contain transition-transform duration-300 ease-out ${
-            isClosing
-              ? "animate-modal-exit scale-95"
-              : "animate-modal-enter scale-100"
+            isClosing ? "animate-modal-exit scale-95" : "animate-modal-enter"
           }`}
         >
           <div className="p-6 sm:p-8 md:p-12 relative">
@@ -1269,46 +1267,60 @@ export default function BandishFormModal({
               </div>
             </form>
           </div>
+        </div>
 
-          {/* Delete Bandish Confirmation Dialog Overlay */}
-          {showConfirmDelete && (
-            <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-backdrop-enter">
-              <div className="bg-white dark:bg-m3-surface-container-dark p-6 md:p-8 rounded-[2rem] max-w-md w-full border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter">
-                <div className="w-12 h-12 rounded-2xl bg-m3-error/10 text-m3-error dark:text-m3-error-dark flex items-center justify-center mb-4">
-                  <span className="material-symbols-rounded text-2xl">
-                    delete_forever
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                  Delete &ldquo;{bandish?.title}&rdquo;?
-                </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 leading-relaxed">
-                  Are you sure you want to permanently remove this bandish and
-                  all of its lyric versions from the live database?
-                </p>
-                <div className="flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmDelete(false)}
-                    disabled={isSubmitting}
-                    className="px-5 py-2.5 rounded-full font-bold text-sm text-gray-700 dark:text-gray-300 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:opacity-85 cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete()}
-                    disabled={isSubmitting}
-                    className="px-5 py-2.5 rounded-full font-bold text-sm text-white bg-m3-error hover:opacity-90 disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSubmitting ? "Deleting..." : "Delete Permanently"}
-                  </button>
-                </div>
+        {/* Delete Bandish Confirmation Dialog Overlay (sibling of transformed card so fixed positioning & blur work at any scroll depth) */}
+        {showConfirmDelete && (
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!isSubmitting) setShowConfirmDelete(false);
+            }}
+            className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-backdrop-enter"
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="confirm-delete-bandish-title"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-m3-surface-container-dark p-6 md:p-8 rounded-[2rem] max-w-md w-full border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-m3-error/10 text-m3-error dark:text-m3-error-dark flex items-center justify-center mb-4">
+                <span className="material-symbols-rounded text-2xl">
+                  delete_forever
+                </span>
+              </div>
+              <h3
+                id="confirm-delete-bandish-title"
+                className="text-xl font-bold text-gray-900 dark:text-white mb-2"
+              >
+                Delete &ldquo;{bandish?.title}&rdquo;?
+              </h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 leading-relaxed">
+                Are you sure you want to permanently remove this bandish and
+                all of its lyric versions from the live database?
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmDelete(false)}
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 rounded-full font-bold text-sm text-gray-700 dark:text-gray-300 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:opacity-85 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete()}
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 rounded-full font-bold text-sm text-white bg-m3-error hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                >
+                  {isSubmitting ? "Deleting..." : "Delete Permanently"}
+                </button>
               </div>
             </div>
-          )}
-
-        </div>
+          </div>
+        )}
       </div>
     </div>,
     document.body

@@ -215,9 +215,9 @@ export function BandishModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.1, delay: 0 } }}
             transition={{ duration: 0.22, delay: 0.08 }}
-            className="p-6 sm:p-8 md:p-12"
+            className="p-6 sm:p-8 md:p-12 relative"
           >
-            <div className="absolute top-5 right-5 md:top-7 md:right-7 flex flex-col gap-2">
+            <div className="absolute top-5 right-5 md:top-7 md:right-7 z-20 flex flex-col gap-2">
               <button
                 ref={closeBtnRef}
                 type="button"
