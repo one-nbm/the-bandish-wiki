@@ -129,17 +129,20 @@ export default function BandishLyricsViewer({
     updated?: BandishFormRecord | null
   ) => {
     if (action === "delete") {
+      setEditModalVersionId(null);
       showToast({ type: "success", message: "Bandish deleted." });
       router.push("/");
       return;
     }
     if (userRole === "contributor") {
+      setEditModalVersionId(null);
       showToast({
         type: "success",
         message: "Your edits were submitted to the editorial review queue.",
       });
       return;
     }
+    setEditModalVersionId(null);
     if (updated) {
       setBandishState(updated);
       const nextVersions = Array.isArray(updated.lyric_versions)

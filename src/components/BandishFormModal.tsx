@@ -475,12 +475,10 @@ export default function BandishFormModal({
             { ...bandish, ...(payload as Partial<BandishFormRecord>) },
             bandish.id
           );
-          handleClose();
         } else {
           const result = await submitBandishContribution(payload);
           if (!result.success) throw new Error(result.error);
           onSuccess("add", payload as unknown as BandishFormRecord);
-          handleClose();
         }
         return;
       }
@@ -493,7 +491,6 @@ export default function BandishFormModal({
             ? (result.data[0] as BandishFormRecord)
             : ({ ...bandish, ...(payload as Partial<BandishFormRecord>) } as BandishFormRecord);
         onSuccess("edit", updated, bandish.id);
-        handleClose();
       } else {
         const nextId = String(maxExistingId + 1).padStart(4, "0");
         payload.id = nextId;
@@ -504,7 +501,6 @@ export default function BandishFormModal({
             ? (result.data[0] as BandishFormRecord)
             : (payload as unknown as BandishFormRecord);
         onSuccess("add", created);
-        handleClose();
       }
     } catch (err: unknown) {
       const msg =
@@ -522,8 +518,8 @@ export default function BandishFormModal({
     try {
       const result = await deleteBandishSecurely(bandish.id);
       if (!result.success) throw new Error(result.error);
+      setShowConfirmDelete(false);
       onSuccess("delete", null, bandish.id);
-      handleClose();
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Failed to delete bandish";

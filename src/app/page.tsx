@@ -1386,7 +1386,10 @@ export default function Home() {
         onClose={() => {
           const prev = editingBandish;
           setEditingBandish(null);
-          if (prev) setSelectedBandish(prev);
+          if (prev) {
+            const latest = baseData.find((b) => b.id === prev.id);
+            if (latest) setSelectedBandish(latest);
+          }
         }}
         onSuccess={handleBandishModalSuccess}
       />
