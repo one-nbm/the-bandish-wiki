@@ -59,7 +59,9 @@ export function ProvenanceBadge({
           role="tooltip"
           className="pointer-events-none opacity-0 group-hover/provenance:opacity-100 group-focus-within/provenance:opacity-100 transition-opacity duration-200 absolute left-0 top-[calc(100%+0.5rem)] z-20 w-64 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-medium text-gray-700 dark:text-gray-200 leading-relaxed"
         >
-          Transcribed from a printed music book using dual-pass OCR. Compare syllables against the source scan below or report a typo.
+          {scanAnchorHref
+            ? "Transcribed from a printed music book using dual-pass OCR. Compare syllables against the source scan below or report a typo."
+            : "Transcribed from a printed music book using dual-pass OCR. Report a typo if you spot any discrepancy."}
         </span>
       </span>
     );

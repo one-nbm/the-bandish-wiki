@@ -13,7 +13,7 @@ import type { Metadata } from "next";
 import { getUserRole, type BandishLyricVersion } from "@/app/actions";
 import { getRecommendedBandishes } from "@/lib/recommendations";
 import { formatGharanaDisplay } from "@/utils/traditionFormatters";
-import { getBookBySlug, slugifyBookTitle } from "@/data/books";
+import { getBookBySlug, sanitizeBandishScans, slugifyBookTitle } from "@/data/books";
 
 interface BandishRecord {
   id: string;
@@ -140,6 +140,9 @@ export default async function BandishPage({
   if (bandish.is_published === false && !isAdmin) {
     notFound();
   }
+
+  // Strip copyrighted book scan PNG URLs before sending payload to non-admin clients
+  const safeBandish = sanitizeBandishScans(bandish, isAdmin);
 
   const renditions: BandishRendition[] = Array.isArray(bandish.youtube_renditions)
     ? bandish.youtube_renditions
@@ -433,17 +436,17 @@ export default async function BandishPage({
             />
 
             <ProvenanceBadge
-              sourceType={bandish.source_type}
-              scanAnchorHref={bandish.scan_image_url ? "#source-scan" : undefined}
+              sourceType={safeBandish.source_type}
+              scanAnchorHref={safeBandish.scan_image_url ? "#source-scan" : undefined}
             />
 
-            {/* If OCR bandish has no scan image, expose correction modal directly here */}
-            {bandish.source_type === "ocr" && !bandish.scan_image_url && (
+            {/* If OCR bandish has no visible scan image (missing or copyright-restricted), expose correction modal directly here */}
+            {safeBandish.source_type === "ocr" && !safeBandish.scan_image_url && (
               <OcrCorrectionModal
-                bandishId={bandish.id}
-                bandishTitle={bandish.title}
-                initialDevanagari={bandish.lyrics?.devanagari || ""}
-                initialEnglish={bandish.lyrics?.english || ""}
+                bandishId={safeBandish.id}
+                bandishTitle={safeBandish.title}
+                initialDevanagari={safeBandish.lyrics?.devanagari || ""}
+                initialEnglish={safeBandish.lyrics?.english || ""}
                 userRole={role}
               />
             )}
@@ -453,9 +456,9 @@ export default async function BandishPage({
         {/* Lyrics Section with Script Switcher, Alternate Versions, Dynamic OCR Scan & Unified Edit Modal */}
         <BandishLyricsViewer
           bandish={{
-            ...bandish,
-            lyric_versions: Array.isArray(bandish.lyric_versions)
-              ? bandish.lyric_versions
+            ...safeBandish,
+            lyric_versions: Array.isArray(safeBandish.lyric_versions)
+              ? safeBandish.lyric_versions
               : [],
           }}
           contributorName={currentContributorName}

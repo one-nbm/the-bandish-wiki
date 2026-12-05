@@ -26,6 +26,8 @@ export interface BookMetadata {
   edition?: string;
   isbn?: string;
   volumes?: string;
+  /** True only when the book is verified public domain and its OCR scans may be shown publicly. */
+  isPublicDomain: boolean;
   language: string;
   notationSystem: string;
   description: string;
@@ -46,6 +48,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publicationYear: "1984 (1st Ed.) / 1999 (2nd Ed.)",
     edition: "2nd Expanded Edition (159 Bandishes in 74 Ragas)",
     isbn: "978-81-93970-22-5",
+    isPublicDomain: false,
     language: "Hindi & Braj Bhasha",
     notationSystem: "Standardized Swarlipi Notations",
     description:
@@ -94,6 +97,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Calcutta (Kolkata) / Sangeet Natak Akademi",
     publicationYear: "1842",
     volumes: "Vol. 1 (of 3 Volumes)",
+    isPublicDomain: true,
     language: "Braj Bhasha, Sanskrit, Hindi, Bengali",
     notationSystem: "Traditional Archival Lyrics & Metric Classifications",
     description:
@@ -141,6 +145,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Calcutta (Kolkata) / Sangeet Natak Akademi",
     publicationYear: "1842",
     volumes: "Vol. 1 (of 3 Volumes)",
+    isPublicDomain: true,
     language: "Braj Bhasha, Sanskrit, Hindi, Bengali",
     notationSystem: "Traditional Archival Lyrics & Metric Classifications",
     description:
@@ -188,6 +193,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Sangeet Karyalaya, Hathras",
     publicationYear: "1919–1937",
     volumes: "6 Volumes (Parts 1–6)",
+    isPublicDomain: true,
     language: "Hindi & Marathi",
     notationSystem: "Bhatkhande Notation System (Standardized)",
     description:
@@ -229,6 +235,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Sangeet Sadan Prakashan, Prayagraj",
     publicationYear: "Multiple Editions",
     volumes: "4 Parts",
+    isPublicDomain: false,
     language: "Hindi",
     notationSystem: "Bhatkhande Swarlipi",
     description:
@@ -264,6 +271,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Sangeet Sadan Prakashan, Prayagraj",
     publicationYear: "1977–2004",
     volumes: "5 Volumes",
+    isPublicDomain: false,
     language: "Braj Bhasha & Hindi",
     notationSystem: "Bhatkhande Swarlipi",
     description:
@@ -299,6 +307,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Banaras Hindu University / Sangeetanjali Trust",
     publicationYear: "1938–1962",
     volumes: "6 Volumes",
+    isPublicDomain: false,
     language: "Hindi & Gujarati",
     notationSystem: "Omkarnath Swarlipi",
     description:
@@ -334,6 +343,7 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     publisher: "Sangeet Natak Akademi, New Delhi",
     publicationYear: "1959",
     edition: "1st Edition (November 1959)",
+    isPublicDomain: true,
     language: "Hindi & Braj Bhasha",
     notationSystem: "Bhatkhande Swarlipi (Sangeet Karyalaya, Hathras)",
     description:
@@ -530,6 +540,7 @@ export function getBookBySlug(slug: string, fallbackTitle?: string): BookMetadat
     originalTitleDevanagari: displayTitle,
     authors: ["Traditional Anthology / Archival Compilation"],
     publisher: "Hindustani Classical Music Archival Publication",
+    isPublicDomain: false,
     language: "Hindi & Sanskrit",
     notationSystem: "Traditional Hindustani Notation",
     description: `A celebrated repository of Hindustani classical compositions preserved in the canonical literature of "${displayTitle}".`,
@@ -553,4 +564,96 @@ export function getBookBySlug(slug: string, fallbackTitle?: string): BookMetadat
 
 export function getAllKnownBookSlugs(): string[] {
   return Object.keys(CURATED_BOOKS);
+}
+
+/**
+ * Resolves a raw book title (including volume/edition suffixes like "Kramik Pustak Malika, Vol. 2"
+ * or "Raag Sarita (2nd Ed.)") to its curated metadata if known.
+ */
+export function findCuratedBook(bookTitle?: string | null): BookMetadata | null {
+  if (!bookTitle || !bookTitle.trim() || bookTitle.trim().toLowerCase() === "n/a") {
+    return null;
+  }
+  const normalizedSlug = slugifyBookTitle(bookTitle);
+  if (!normalizedSlug) return null;
+
+  if (CURATED_BOOKS[normalizedSlug]) {
+    return CURATED_BOOKS[normalizedSlug];
+  }
+
+  // Strip trailing volume/edition qualifiers before checking exact or prefix matches
+  const baseTitle = bookTitle.split(/[,(]/)[0]?.trim() || bookTitle;
+  const baseSlug = slugifyBookTitle(baseTitle);
+  if (baseSlug && CURATED_BOOKS[baseSlug]) {
+    return CURATED_BOOKS[baseSlug];
+  }
+
+  const matchedKey = Object.keys(CURATED_BOOKS).find(
+    (curatedKey) =>
+      normalizedSlug.startsWith(`${curatedKey}-`) ||
+      (baseSlug && baseSlug.startsWith(`${curatedKey}-`))
+  );
+  return matchedKey ? CURATED_BOOKS[matchedKey] : null;
+}
+
+/**
+ * Returns true ONLY when the source book is explicitly marked public domain in CURATED_BOOKS.
+ * Unknown or uncatalogued books default to false (fail-closed) so copyrighted scans never leak.
+ */
+export function isBookPublicDomain(bookTitle?: string | null): boolean {
+  const curated = findCuratedBook(bookTitle);
+  return curated?.isPublicDomain === true;
+}
+
+/**
+ * Determines whether the original OCR scan PNG for a given book may be displayed to the viewer.
+ * Admins can always inspect scans (including copyrighted books like Raag Sarita); public/non-admin
+ * users can only see scans from verified public-domain books.
+ */
+export function canViewBookScan(
+  bookTitle?: string | null,
+  isAdmin: boolean = false
+): boolean {
+  if (isAdmin) return true;
+  return isBookPublicDomain(bookTitle);
+}
+
+interface ScannableVersion {
+  source_book?: string | null;
+  label?: string | null;
+  scan_image_url?: string | null;
+}
+
+interface ScannableBandish {
+  book?: string | null;
+  scan_image_url?: string | null;
+  lyric_versions?: ScannableVersion[] | null;
+}
+
+/**
+ * Strips copyrighted `scan_image_url` values from a bandish (and any alternate lyric_versions)
+ * for non-admin viewers so copyrighted scan PNG URLs are never leaked in RSC payloads or state.
+ */
+export function sanitizeBandishScans<T extends ScannableBandish>(
+  bandish: T,
+  isAdmin: boolean
+): T {
+  if (isAdmin) return bandish;
+
+  const primaryAllowed = isBookPublicDomain(bandish.book);
+  const nextScanUrl = primaryAllowed ? bandish.scan_image_url ?? null : null;
+
+  const nextVersions = Array.isArray(bandish.lyric_versions)
+    ? bandish.lyric_versions.map((ver) => {
+        const versionBook = ver.source_book || ver.label || bandish.book;
+        if (isBookPublicDomain(versionBook)) return ver;
+        return { ...ver, scan_image_url: null };
+      })
+    : bandish.lyric_versions;
+
+  return {
+    ...bandish,
+    scan_image_url: nextScanUrl,
+    lyric_versions: nextVersions,
+  };
 }

@@ -12,6 +12,7 @@ import { ReactLenis } from "lenis/react";
 import { LENIS_OPTIONS } from "./SmoothScrolling";
 import { type BandishLyricVersion, UserRole } from "@/app/actions";
 import { formatGharanaDisplay } from "@/utils/traditionFormatters";
+import { canViewBookScan, isBookPublicDomain } from "@/data/books";
 
 export interface BandishModalRecord {
   id: string;
@@ -119,9 +120,20 @@ export function BandishModal({
   const activeSourcePage = activeAltVersion
     ? activeAltVersion.source_page || null
     : bandish.source_page;
-  const activeScanUrl = activeAltVersion
+  const rawScanUrl = activeAltVersion
     ? activeAltVersion.scan_image_url || null
     : bandish.scan_image_url;
+  const scanPolicyBookTitle = activeAltVersion
+    ? activeAltVersion.source_book || activeAltVersion.label || bandish.book
+    : bandish.book;
+  const isViewerAdmin = effectiveRole === "admin";
+  const activeScanUrl =
+    rawScanUrl && canViewBookScan(scanPolicyBookTitle, isViewerAdmin)
+      ? rawScanUrl
+      : null;
+  const isScanAdminOnly = Boolean(
+    activeScanUrl && !isBookPublicDomain(scanPolicyBookTitle)
+  );
   const activeSourceType: BandishSourceType = activeAltVersion
     ? activeAltVersion.source_type || (activeAltVersion.scan_image_url ? "ocr" : "human")
     : bandish.source_type;
@@ -420,18 +432,31 @@ export function BandishModal({
                 </div>
               )}
 
-              {/* Original Book Scan (shown for whichever version has a scan attached) */}
+              {/* Original Book Scan (public-domain books or admin-only for copyrighted books) */}
               {activeScanUrl && (
                 <div className="pt-2">
-                  <h3 className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-amber-300 mb-3 flex items-center gap-1.5">
-                    <span
-                      className="material-symbols-rounded text-base"
-                      aria-hidden="true"
-                    >
-                      document_scanner
-                    </span>
-                    <span>Original Book Scan</span>
-                  </h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                      <span
+                        className="material-symbols-rounded text-base"
+                        aria-hidden="true"
+                      >
+                        document_scanner
+                      </span>
+                      <span>Original Book Scan</span>
+                    </h3>
+                    {isScanAdminOnly && (
+                      <span
+                        title="This book is still under copyright. This scan section is visible only to admins and hidden from public visitors."
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark border border-m3-tertiary/25 dark:border-m3-tertiary-dark/30"
+                      >
+                        <span className="material-symbols-rounded text-xs leading-none" aria-hidden="true">
+                          lock
+                        </span>
+                        <span>Admin only · Copyrighted source</span>
+                      </span>
+                    )}
+                  </div>
                   <BandishScanViewer
                     scanImageUrl={activeScanUrl}
                     bookTitle={activeBook}

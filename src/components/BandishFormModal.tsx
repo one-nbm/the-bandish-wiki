@@ -12,6 +12,7 @@ import { useTheme } from "@/app/ThemeProvider";
 import { useToast } from "@/components/ToastProvider";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import FormCombobox from "@/components/FormCombobox";
+import { canViewBookScan } from "@/data/books";
 import {
   UserRole,
   type BandishLyricVersion,
@@ -1114,8 +1115,12 @@ export default function BandishFormModal({
                     />
                   </div>
 
-                  {/* Attached Scan Notice (if OCR scan attached to this version) */}
-                  {activeAltVersion.scan_image_url && (
+                  {/* Attached Scan Notice (visible only when public domain or viewer is admin) */}
+                  {activeAltVersion.scan_image_url &&
+                    canViewBookScan(
+                      activeAltVersion.source_book || activeAltVersion.label || formBook,
+                      userRole === "admin"
+                    ) && (
                     <div className="p-4 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
                         <span

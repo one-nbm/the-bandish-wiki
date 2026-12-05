@@ -21,6 +21,7 @@ import { normalizeLayItem } from "@/utils/traditionFormatters";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { useToast } from "@/components/ToastProvider";
 import { usePreferences } from "@/components/PreferencesProvider";
+import { sanitizeBandishScans } from "@/data/books";
 
 // Keyboard navigation: breathing room kept between a highlighted card and the sticky header / viewport bottom
 const KB_SCROLL_TOP_GAP = 36;
@@ -189,12 +190,14 @@ export default function Home() {
       });
 
       if (data && data.length > 0) {
-        const shuffled = [...data];
-        for (let i = shuffled.length - 1; i > 0; i--) {
+        const sanitized = isAdministrator
+          ? [...data]
+          : data.map((row) => sanitizeBandishScans(row, false));
+        for (let i = sanitized.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          [sanitized[i], sanitized[j]] = [sanitized[j], sanitized[i]];
         }
-        setBaseData(shuffled);
+        setBaseData(sanitized);
       } else {
         setBaseData([]);
       }

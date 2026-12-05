@@ -15,6 +15,7 @@ import {
   type BandishLyricVersion,
   type UserRole,
 } from "@/app/actions";
+import { canViewBookScan, isBookPublicDomain } from "@/data/books";
 
 type ScriptMode = "both" | "devanagari" | "english";
 
@@ -87,12 +88,20 @@ export default function BandishLyricsViewer({
   const activeEnglish = activeAltVersion
     ? activeAltVersion.english
     : bandishState.lyrics?.english;
-  const activeScanUrl = activeAltVersion
+  const rawScanUrl = activeAltVersion
     ? activeAltVersion.scan_image_url || null
     : bandishState.scan_image_url || null;
   const activeBookTitle = activeAltVersion
     ? activeAltVersion.source_book || activeAltVersion.label
     : bandishState.book || null;
+  const scanPolicyBookTitle = activeAltVersion
+    ? activeAltVersion.source_book || activeAltVersion.label || bandishState.book
+    : bandishState.book;
+  const activeScanUrl =
+    rawScanUrl && canViewBookScan(scanPolicyBookTitle, isAdmin) ? rawScanUrl : null;
+  const isScanAdminOnly = Boolean(
+    activeScanUrl && !isBookPublicDomain(scanPolicyBookTitle)
+  );
   const activeSourcePage = activeAltVersion
     ? activeAltVersion.source_page || null
     : bandishState.source_page || null;
@@ -402,18 +411,31 @@ export default function BandishLyricsViewer({
           className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-              <span
-                className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
-                aria-hidden="true"
-              >
-                document_scanner
-              </span>
-              <span>
-                Original Book Scan
-                {activeAltVersion ? ` — ${activeAltVersion.label}` : ""}
-              </span>
-            </h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+                <span
+                  className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
+                  aria-hidden="true"
+                >
+                  document_scanner
+                </span>
+                <span>
+                  Original Book Scan
+                  {activeAltVersion ? ` — ${activeAltVersion.label}` : ""}
+                </span>
+              </h2>
+              {isScanAdminOnly && (
+                <span
+                  title="This book is still under copyright. This scan section is visible only to admins and hidden from public visitors."
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark border border-m3-tertiary/25 dark:border-m3-tertiary-dark/30"
+                >
+                  <span className="material-symbols-rounded text-sm leading-none" aria-hidden="true">
+                    lock
+                  </span>
+                  <span>Admin only · Copyrighted source</span>
+                </span>
+              )}
+            </div>
 
             <OcrCorrectionModal
               bandishId={bandishState.id}
