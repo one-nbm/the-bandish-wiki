@@ -43,7 +43,7 @@ export interface HeroSearchMatch {
   hasAudio: boolean;
 }
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark";
@@ -295,7 +295,7 @@ export default function WelcomeScreen({
 
   const featuredSampleRaagSlug = featuredSample
     ? raagSlugMap[featuredSample.raag.trim().toLowerCase()]?.slug ||
-      slugifyRaagFallback(featuredSample.raag)
+    slugifyRaagFallback(featuredSample.raag)
     : "";
 
   const popularRaags = useMemo(() => {
@@ -353,15 +353,15 @@ export default function WelcomeScreen({
 
   const attributionText = featuredSample
     ? [
-        featuredSample.composer && featuredSample.composer.toLowerCase() !== "unknown"
-          ? featuredSample.composer
-          : null,
-        featuredSample.book && featuredSample.book.toLowerCase() !== "n/a"
-          ? featuredSample.book
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
+      featuredSample.composer && featuredSample.composer.toLowerCase() !== "unknown"
+        ? featuredSample.composer
+        : null,
+      featuredSample.book && featuredSample.book.toLowerCase() !== "n/a"
+        ? featuredSample.book
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ")
     : "";
 
   const isEnglishPrimary = language === "english";
@@ -381,8 +381,8 @@ export default function WelcomeScreen({
 
         <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-6 sm:mb-8 max-w-2xl mx-auto font-normal leading-relaxed text-pretty">
           An open archive of Hindustani classical{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">bandishes</span> —
-          traditional vocal compositions paired with Devanagari lyrics, phonetic transliteration,
+          <span className="font-semibold text-gray-900 dark:text-white">bandishes:</span>
+          traditional compositions with Devanagari lyrics, phonetic transliteration,
           and reference recordings.
         </p>
 
@@ -491,11 +491,10 @@ export default function WelcomeScreen({
                           <Link
                             href={`/bandish/${item.id}`}
                             onClick={() => setIsSearchFocused(false)}
-                            className={`flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] transition-colors ${
-                              isActive
-                                ? "bg-m3-surface-container dark:bg-m3-surface-high-dark"
-                                : "hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/70"
-                            } ${FOCUS_RING}`}
+                            className={`flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] transition-colors ${isActive
+                              ? "bg-m3-surface-container dark:bg-m3-surface-high-dark"
+                              : "hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/70"
+                              } ${FOCUS_RING}`}
                           >
                             <div className="min-w-0">
                               <span className="block text-sm font-bold text-gray-900 dark:text-white truncate">
@@ -956,9 +955,8 @@ export default function WelcomeScreen({
                     {[
                       featuredRaag.thaat && `${featuredRaag.thaat} thaat`,
                       featuredRaag.bandishCount != null &&
-                        `${featuredRaag.bandishCount} bandish${
-                          featuredRaag.bandishCount !== 1 ? "es" : ""
-                        }`,
+                      `${featuredRaag.bandishCount} bandish${featuredRaag.bandishCount !== 1 ? "es" : ""
+                      }`,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
