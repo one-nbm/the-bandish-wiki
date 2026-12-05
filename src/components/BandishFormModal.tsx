@@ -379,16 +379,14 @@ export default function BandishFormModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (
-      !formTitle.trim() ||
-      !formRaag.trim() ||
-      !formTaal.trim() ||
-      !formComposer.trim() ||
-      !formEnglish.trim()
-    ) {
+    const missingFields: string[] = [];
+    if (!formTitle.trim()) missingFields.push("Title");
+    if (!formRaag.trim()) missingFields.push("Raag");
+    if (!formEnglish.trim()) missingFields.push("English Transliteration");
+    if (missingFields.length > 0) {
       setActiveVersionTab("primary");
       showToast({
-        message: "Please fill in all required fields on the Primary Version.",
+        message: `Please fill in required field(s) on Primary Version: ${missingFields.join(", ")}.`,
         type: "error",
       });
       return;
@@ -452,9 +450,9 @@ export default function BandishFormModal({
       title: formTitle.trim(),
       raag: formRaag.trim(),
       raag_ang: formRaagAng.trim() || null,
-      taal: normalizeTaal(formTaal),
+      taal: formTaal.trim() ? normalizeTaal(formTaal) : "unknown",
       lay: normalizeLayArray(formLay),
-      composer: formComposer.trim(),
+      composer: formComposer.trim() || "unknown",
       tradition: normalizeTradition(formTradition),
       book: formBook.trim() && formBook.trim() !== "N/A" ? formBook.trim() : null,
       is_published: formIsPublished,

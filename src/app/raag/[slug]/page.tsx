@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import EditRaagModal from "./EditRaagModal";
 import type { Metadata } from "next";
 import { getUserRole } from "@/app/actions";
@@ -30,6 +30,11 @@ interface AssociatedBandish {
   is_published?: boolean | null;
 }
 
+const MERGED_RAAG_REDIRECTS: Record<string, string> = {
+  asavari: "jaunpuri",
+  asawari: "jaunpuri",
+};
+
 export async function generateStaticParams() {
   const { createClient } = await import("@supabase/supabase-js");
   const supabase = createClient(
@@ -46,16 +51,18 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const redirectTarget = MERGED_RAAG_REDIRECTS[slug.toLowerCase()];
+  const resolvedSlug = redirectTarget || slug;
   const supabase = await createClient();
   const { data: raag } = await supabase
     .from("raags")
     .select("*")
-    .eq("slug", slug)
+    .eq("slug", resolvedSlug)
     .single();
 
   if (!raag) return { title: "Not Found | The Bandish Wiki" };
 
-  const canonicalUrl = `https://bandish-wiki.vercel.app/raag/${slug}`;
+  const canonicalUrl = `https://bandish-wiki.vercel.app/raag/${resolvedSlug}`;
   const description = `Explore Raag ${raag.name}: Thaat (${raag.thaat || "N/A"}), Samay (${raag.samay || "N/A"}), Vadi (${raag.vadi || "N/A"}), Samvadi (${raag.samvadi || "N/A"}), Aaroh and Avaroh notations, melodic angs, and traditional compositions.`;
 
   return {
@@ -78,6 +85,10 @@ export default async function RaagPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  const redirectTarget = MERGED_RAAG_REDIRECTS[slug.toLowerCase()];
+  if (redirectTarget) {
+    permanentRedirect(`/raag/${redirectTarget}`);
+  }
   const supabase = await createClient();
 
   const { data: raag, error: raagError } = await supabase

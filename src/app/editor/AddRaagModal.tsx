@@ -157,7 +157,6 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
           message: "Raag submitted for Admin approval! Track its status in your dashboard.",
           type: "success",
         });
-        setIsSubmitting(false);
         closeModal();
         router.refresh();
         return;
@@ -184,6 +183,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
     } catch (error: any) {
       console.error("❌ SUPABASE ERROR:", error);
       showToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -227,7 +227,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
                   <p className="text-gray-500 dark:text-gray-400 font-medium">Contribute to the Raag database.</p>
                 </div>
 
-                <form id="add-raag-form" onSubmit={handleFormSubmit} className="space-y-6">
+                <form id="add-raag-form" noValidate onSubmit={handleFormSubmit} className="space-y-6">
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Left Column */}

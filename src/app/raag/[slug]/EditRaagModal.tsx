@@ -172,13 +172,12 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
           message: "Suggested revisions submitted for administrator approval!",
           type: "success",
         });
-        setIsSubmitting(false);
         closeModal();
         return;
       }
 
       const result = await updateRaagSecurely(raag.slug, payload);
-      
+
       if (!result.success) {
         throw new Error(result.error);
       }
@@ -190,14 +189,14 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
       setTimeout(() => {
         setIsOpen(false);
         setIsClosing(false);
-        
+
         // Refresh page to show new data
         router.refresh();
       }, 300);
-
     } catch (error: any) {
       console.error("❌ SUPABASE ERROR:", error);
       showToast({ message: `Database Error: ${error.message || "Check console for details"}`, type: "error" });
+    } finally {
       setIsSubmitting(false);
     }
   };
@@ -249,7 +248,7 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
                 )}
               </div>
 
-              <form onSubmit={(e) => handleFormSubmit(e, 'save')} className="space-y-6">
+              <form noValidate onSubmit={(e) => handleFormSubmit(e, 'save')} className="space-y-6">
                 
                 <div>
                   <label className="block text-xs font-bold text-m3-primary dark:text-m3-primary-dark uppercase tracking-wider mb-2">Raag Name (Required)</label>
@@ -487,6 +486,7 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
                   </div>
                   <div className="flex gap-3">
                     <button
+                      type="button"
                       onClick={() => setConfirmDialog(false)}
                       disabled={isSubmitting}
                       className="flex-1 px-4 py-3 rounded-full font-bold text-gray-700 dark:text-gray-300 bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors"
@@ -494,6 +494,7 @@ export default function EditRaagModal({ raag, userRole = "admin" }: { raag: any;
                       Cancel
                     </button>
                     <button
+                      type="button"
                       onClick={handleConfirmDelete}
                       disabled={isSubmitting}
                       className="flex-1 px-4 py-3 rounded-full font-bold text-white bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 transition-colors flex items-center justify-center gap-2"

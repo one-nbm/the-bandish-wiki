@@ -265,6 +265,11 @@ export default function RenditionFormModal({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!formArtist.trim()) {
+      showToast({ message: "Please enter an artist or performer name.", type: "error" });
+      return;
+    }
+
     if (!isValidYouTubeUrl(formUrl)) {
       setUrlError("Please enter a valid YouTube link (youtube.com/watch?v=... or youtu.be/...).");
       return;
@@ -500,7 +505,7 @@ export default function RenditionFormModal({
                   </div>
                 )}
 
-                <form onSubmit={handleSave} className="space-y-6">
+                <form noValidate onSubmit={handleSave} className="space-y-6">
                   {/* 1. Artist / Performer */}
                   <FormCombobox
                     label="Artist / Performer"

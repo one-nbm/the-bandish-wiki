@@ -3,20 +3,20 @@
 > Run `npm run roadmap:sync` anytime to refresh live database counts, countdowns, and auto-verified checkboxes. Manual tasks (`[ ]` without an `<!-- auto:... -->` tag) are preserved across syncs.
 
 <!-- BEGIN:LIVE_STATUS -->
-## Live Status _(auto-synced 2026-12-04 09:55 UTC)_
+## Live Status _(auto-synced 2026-12-05 03:43 UTC)_
 
 - **Overall Progress:** `█░░░░░░░░░░░░░░░░░░░ 6% (3/54)`
-- **Latest Git Tag:** `beta-5.3.1` · **Hardcoded `vercel.app` refs left:** `47`
-- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **59 days remaining**
+- **Latest Git Tag:** `beta-5.3.6` · **Hardcoded `vercel.app` refs left:** `47`
+- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **58 days remaining**
 - **Live Domain:** `bandish.wiki` ⏳ Not live yet · `vercel.app → bandish.wiki` 301 ⏳ Pending
 
 | Archive Metric | Live Count |
 |---|---:|
-| Public Bandishes | **170** (95 with recordings · **56%**) |
-| Total Bandishes in DB | **2,687** (2,517 private archival) |
-| Raag Pages | **147** (44 with public bandishes · 103 empty) |
-| Open OCR Staging Queue | **2,449** |
-| Books Indexed (Total DB Rows) | Kalpadruma: **1,984** · Kramik: **404** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
+| Public Bandishes | **171** (95 with recordings · **56%**) |
+| Total Bandishes in DB | **2,688** (2,517 private archival) |
+| Raag Pages | **146** (45 with public bandishes · 101 empty) |
+| Open OCR Staging Queue | **2,446** |
+| Books Indexed (Total DB Rows) | Kalpadruma: **1,985** · Kramik: **404** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
 <!-- END:LIVE_STATUS -->
 
 ---
