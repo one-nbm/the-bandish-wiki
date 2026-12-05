@@ -201,15 +201,16 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     historicalSignificance:
       "Single-handedly modernized Indian classical music education by committing centuries of oral bandish traditions to standardized notation.",
     citation: "Sangeet Karyalaya (Hathras) & Bhatkhande Music Institute University",
+    coverImage: "/books/kramik-pustak-malika.jpg",
     coverTheme: {
-      primaryBg: "linear-gradient(135deg, #1B243B 0%, #0E1424 100%)", // Midnight sapphire
-      spineBg: "#0A0F1C",
-      pagesBg: "#FFF9F0",
-      goldTrim: "#DFBA54",
-      textColor: "#F5F8FF",
-      subtextColor: "#BFCEE8",
-      accentBadge: "#DFBA54",
-      glowColor: "#3B82F6", // Saturated sapphire blue aura
+      primaryBg: "linear-gradient(135deg, #0F7B3B 0%, #074C23 100%)", // Iconic forest emerald green from real cover
+      spineBg: "#063D1C",
+      pagesBg: "#FFF9EE",
+      goldTrim: "#E5A53A", // Saffron-gold from Pt. Bhatkhande's shawl trim
+      textColor: "#F4FBF6",
+      subtextColor: "#C5E8D1",
+      accentBadge: "#0F7B3B",
+      glowColor: "#16A34A", // Saturated emerald green aura matching cover
     },
     purchaseLinks: [
       {
@@ -351,15 +352,16 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
     historicalSignificance:
       "A foundational primary source for Agra, Gwalior, Delhi, and Atrauli gharana history, preserving authentic compositions by masters such as Ustad Zahoor Khan 'Ramdas', Ustad Kale Khan 'Saras Piya', Ustad Azmat Hussain Khan 'Dilrang', and Pran Piya himself.",
     citation: "Sangeet Natak Akademi (New Delhi, 1959) & Sangeet Karyalaya (Hathras)",
+    coverImage: "/books/sangeetagyon-ke-sansmaran.jpg",
     coverTheme: {
-      primaryBg: "linear-gradient(135deg, #0F3D3E 0%, #072223 100%)", // Deep peacock teal
-      spineBg: "#05191A",
-      pagesBg: "#FFF8EE",
-      goldTrim: "#E2BE67",
-      textColor: "#F4FBFA",
-      subtextColor: "#B7DCD8",
-      accentBadge: "#2DD4BF",
-      glowColor: "#14B8A6",
+      primaryBg: "linear-gradient(135deg, #7A1E1A 0%, #4A100D 100%)", // Deep burgundy ink & publisher ribbon from real cover
+      spineBg: "#5B1310",
+      pagesBg: "#FFFBE8",
+      goldTrim: "#DFC46A", // Warm parchment-gold matching the cream-yellow cover ground
+      textColor: "#FAF3C8",
+      subtextColor: "#F2E6B1",
+      accentBadge: "#8B221D",
+      glowColor: "#D4B45A", // Warm antique parchment-gold aura matching cover
     },
     purchaseLinks: [
       {
