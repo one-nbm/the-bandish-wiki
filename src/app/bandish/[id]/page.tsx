@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ProvenanceBadge, BandishSourceType } from "@/components/ProvenanceBadge";
 import { BookLinkButton } from "@/components/BookLinkButton";
 import BandishLyricsViewer from "./BandishLyricsViewer";
@@ -38,6 +38,10 @@ interface BandishRecord {
   youtube_renditions?: BandishRendition[] | null;
 }
 
+const MERGED_BANDISH_REDIRECTS: Record<string, string> = {
+  "8e609c09-2b4b-4144-a1f5-2c945fc6668f": "0008",
+};
+
 interface RelatedBandishTitleRow {
   id: string;
   title: string;
@@ -67,17 +71,18 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const resolvedId = MERGED_BANDISH_REDIRECTS[id.toLowerCase()] || id;
   const supabase = await createClient();
   const { data } = await supabase
     .from("bandishes")
     .select("*")
-    .eq("id", id)
+    .eq("id", resolvedId)
     .single();
   const bandish = data as BandishRecord | null;
 
   if (!bandish) return { title: "Not Found | The Bandish Wiki" };
 
-  const canonicalUrl = `https://bandish-wiki.vercel.app/bandish/${id}`;
+  const canonicalUrl = `https://bandish-wiki.vercel.app/bandish/${resolvedId}`;
   const taalLabel = bandish.taal?.trim() || "Hindustani Classical";
   const composerLabel =
     bandish.composer && bandish.composer.toLowerCase() !== "unknown"
@@ -115,6 +120,10 @@ export default async function BandishPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const redirectTarget = MERGED_BANDISH_REDIRECTS[id.toLowerCase()];
+  if (redirectTarget) {
+    permanentRedirect(`/bandish/${redirectTarget}`);
+  }
   const supabase = await createClient();
 
   const { data, error } = await supabase

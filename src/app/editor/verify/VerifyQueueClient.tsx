@@ -182,6 +182,7 @@ function applyIndexedWordReplacement(
 interface BandishReviewPaneProps {
   item: StagingBandishRecord;
   matchedExisting: ExistingBandishRef | null;
+  existingBandishes: ExistingBandishRef[];
   canonicalRaags: string[];
   isBusy: boolean;
   hasOpenOverlay: boolean;
@@ -189,7 +190,8 @@ interface BandishReviewPaneProps {
   onSaveProgress: (payload: ReviewFormData) => Promise<boolean>;
   onApprove: (
     payload: ReviewFormData,
-    mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version"
+    mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version",
+    targetBandishIdOverride?: string | null
   ) => Promise<void>;
   onMarkStatus: (
     status: "duplicate" | "rejected" | "needs_review" | "pending",
@@ -216,6 +218,7 @@ interface ReviewFormData {
 function BandishReviewPane({
   item,
   matchedExisting,
+  existingBandishes,
   canonicalRaags,
   isBusy,
   hasOpenOverlay,
@@ -254,7 +257,12 @@ function BandishReviewPane({
   const [showSecondaryMeta, setShowSecondaryMeta] = useState(false);
   const [showCompareDuplicate, setShowCompareDuplicate] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<"none" | "overwrite" | "delete">("none");
+  const [confirmAction, setConfirmAction] = useState<
+    "none" | "overwrite" | "delete" | "pick_target_version"
+  >("none");
+  const [targetVersionQuery, setTargetVersionQuery] = useState("");
+  const [sameRaagOnly, setSameRaagOnly] = useState(true);
+  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [activeActionLabel, setActiveActionLabel] = useState<string | null>(null);
 
   const isDirty = useMemo(() => {
@@ -345,8 +353,40 @@ function BandishReviewPane({
     return () => registerSaveHandler(null);
   }, [handleSave, registerSaveHandler]);
 
+  const candidateTargets = useMemo(() => {
+    if (confirmAction !== "pick_target_version") return [];
+    const q = targetVersionQuery.trim().toLowerCase();
+    const currentRaag = raag.trim().toLowerCase();
+    const filtered = existingBandishes.filter((b) => {
+      if (sameRaagOnly && currentRaag && !q) {
+        if ((b.raag || "").trim().toLowerCase() !== currentRaag) return false;
+      }
+      if (!q) return true;
+      const hay = `${b.title} ${b.raag} ${b.taal} ${b.book ?? ""} ${
+        b.lyrics?.devanagari ?? ""
+      } ${b.lyrics?.english ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+    return [...filtered]
+      .sort((a, b) => {
+        const aSame = (a.raag || "").trim().toLowerCase() === currentRaag ? 0 : 1;
+        const bSame = (b.raag || "").trim().toLowerCase() === currentRaag ? 0 : 1;
+        if (aSame !== bSame) return aSame - bSame;
+        return a.title.localeCompare(b.title);
+      })
+      .slice(0, 40);
+  }, [confirmAction, existingBandishes, raag, sameRaagOnly, targetVersionQuery]);
+
+  const selectedTargetBandish = useMemo(
+    () => existingBandishes.find((b) => String(b.id) === selectedTargetId) || null,
+    [existingBandishes, selectedTargetId]
+  );
+
   const triggerApprove = useCallback(
-    async (mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version") => {
+    async (
+      mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version",
+      targetBandishIdOverride?: string | null
+    ) => {
       if (!canSubmit) {
         onShowToast({
           type: "error",
@@ -364,7 +404,7 @@ function BandishReviewPane({
           : "Saving Private..."
       );
       try {
-        await onApprove(buildPayload(), mode);
+        await onApprove(buildPayload(), mode, targetBandishIdOverride);
         setConfirmAction("none");
       } finally {
         setActiveActionLabel(null);
@@ -1164,6 +1204,152 @@ function BandishReviewPane({
           </div>
         </div>
 
+        {confirmAction === "pick_target_version" && (
+          <div
+            role="region"
+            aria-label="Attach as lyric version of an existing bandish"
+            className="px-5 py-3.5 border-t border-m3-primary/35 dark:border-m3-primary-dark/35 bg-m3-primary/5 dark:bg-m3-primary-dark/10 space-y-3 shrink-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-gray-900 dark:text-white">
+                  Add as Lyric Version of an Existing Bandish
+                </p>
+                <p className="text-[11px] text-gray-600 dark:text-gray-300">
+                  Pick the target composition below to attach this text &amp; scan as an alternate lyric version.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setConfirmAction("none")}
+                className={`px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${SPRING_PILL}`}
+              >
+                Cancel
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={targetVersionQuery}
+                onChange={(e) => setTargetVersionQuery(e.target.value)}
+                placeholder="Search existing bandishes by title, lyrics, raag, or book..."
+                aria-label="Search existing bandishes"
+                autoFocus
+                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl text-xs bg-white dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark"
+              />
+              {raag.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setSameRaagOnly((v) => !v)}
+                  className={`px-3 py-2 text-xs font-bold border ${SPRING_PILL} ${
+                    sameRaagOnly
+                      ? "bg-m3-primary/15 border-m3-primary/40 text-m3-primary dark:text-m3-primary-dark"
+                      : "bg-white dark:bg-m3-surface-dark border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300"
+                  }`}
+                >
+                  {sameRaagOnly ? `Raag: ${raag}` : "All Raags"}
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-44 overflow-y-auto rounded-xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60">
+              {candidateTargets.length === 0 ? (
+                <div className="px-3.5 py-4 text-xs text-gray-600 dark:text-gray-400 text-center">
+                  No matching bandishes found.
+                  {sameRaagOnly && raag.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setSameRaagOnly(false)}
+                      className="ml-1.5 font-bold text-m3-primary dark:text-m3-primary-dark underline"
+                    >
+                      Search all raags
+                    </button>
+                  )}
+                </div>
+              ) : (
+                candidateTargets.map((b) => {
+                  const isSelected = selectedTargetId === String(b.id);
+                  const previewLine = (
+                    b.lyrics?.devanagari ||
+                    b.lyrics?.english ||
+                    ""
+                  )
+                    .split("\n")[0]
+                    ?.trim();
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setSelectedTargetId(String(b.id))}
+                      className={`w-full text-left px-3.5 py-2.5 transition-colors flex items-start justify-between gap-3 ${
+                        isSelected
+                          ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20"
+                          : "hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/40"
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                            {b.title}
+                          </span>
+                          <span className="text-[11px] font-medium text-gray-600 dark:text-gray-300">
+                            · {b.raag} · {b.taal}
+                          </span>
+                          {b.is_published === false && (
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-m3-surface-high dark:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300">
+                              Draft
+                            </span>
+                          )}
+                        </div>
+                        {previewLine && (
+                          <p className="text-[11px] text-gray-600 dark:text-gray-400 truncate">
+                            {previewLine}
+                          </p>
+                        )}
+                      </div>
+                      {b.book && (
+                        <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400 shrink-0">
+                          {b.book}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {selectedTargetBandish && (
+              <div className="rounded-xl border border-m3-primary/30 dark:border-m3-primary-dark/30 bg-white dark:bg-m3-surface-dark p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="min-w-0 space-y-1 text-xs">
+                  <p className="font-bold text-gray-900 dark:text-white truncate">
+                    Target: &ldquo;{selectedTargetBandish.title}&rdquo; ({selectedTargetBandish.raag}, {selectedTargetBandish.taal})
+                  </p>
+                  {selectedTargetBandish.lyrics?.devanagari && (
+                    <p className="text-[11px] text-gray-700 dark:text-gray-300 line-clamp-2 whitespace-pre-line">
+                      {selectedTargetBandish.lyrics.devanagari}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={isBusy || !canSubmit}
+                  onClick={() =>
+                    void triggerApprove("add_lyric_version", String(selectedTargetBandish.id))
+                  }
+                  className={`px-4 py-2 text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 shrink-0 inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-base">
+                    library_add
+                  </span>
+                  <span>{activeActionLabel || "Confirm Add Lyric Version"}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Inline Confirmation Drawers (Overwrite Published / Delete Staging Row) */}
         {confirmAction === "overwrite" && matchedExisting && (
           <div
@@ -1323,8 +1509,26 @@ function BandishReviewPane({
             {showMoreMenu && (
               <div
                 role="menu"
-                className="absolute right-0 bottom-full mb-2 w-48 p-1.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark z-40 space-y-1"
+                className="absolute right-0 bottom-full mb-2 w-56 p-1.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark z-40 space-y-1"
               >
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setSelectedTargetId(matchedExisting ? String(matchedExisting.id) : null);
+                    setTargetVersionQuery("");
+                    setSameRaagOnly(Boolean(raag.trim()));
+                    setConfirmAction("pick_target_version");
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 flex items-center gap-2 disabled:opacity-40"
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-base">
+                    library_add
+                  </span>
+                  <span>Add as Lyric Version of...</span>
+                </button>
                 {matchedExisting && (
                   <button
                     type="button"
@@ -1652,10 +1856,13 @@ export default function VerifyQueueClient({
   const handleApprove = useCallback(
     async (
       payload: ReviewFormData,
-      mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version"
+      mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version",
+      targetBandishIdOverride?: string | null
     ) => {
       if (!activeItem || isBusy) return;
-      if ((mode === "update_matched" || mode === "add_lyric_version") && !matchedExisting) return;
+      const targetId = targetBandishIdOverride ?? matchedExisting?.id ?? null;
+      if ((mode === "update_matched" || mode === "add_lyric_version") && !targetId) return;
+      const targetRef = targetId ? existingById.get(String(targetId)) || matchedExisting : matchedExisting;
 
       const resolvedId = activeItem.id;
       const prevStatus: "pending" | "needs_review" =
@@ -1667,7 +1874,7 @@ export default function VerifyQueueClient({
           resolvedId,
           payload,
           mode,
-          matchedExisting?.id ?? null
+          targetId
         );
         if (!res.success) {
           showToast({ type: "error", text: res.error || "Approval failed." });
@@ -1715,7 +1922,7 @@ export default function VerifyQueueClient({
             : mode === "update_matched"
             ? "Updated existing published bandish."
             : mode === "add_lyric_version"
-            ? "Added as alternate lyric version on matched bandish."
+            ? `Added as alternate lyric version${targetRef ? ` on "${targetRef.title}"` : ""}.`
             : "Verified & saved as private draft.";
 
         showToast({
@@ -1760,7 +1967,7 @@ export default function VerifyQueueClient({
         setIsBusy(false);
       }
     },
-    [activeItem, isBusy, matchedExisting, statusFilter, advanceAfterResolution, showToast, router]
+    [activeItem, isBusy, matchedExisting, existingById, statusFilter, advanceAfterResolution, showToast, router]
   );
 
   const handleMarkStatus = useCallback(
@@ -2468,6 +2675,7 @@ export default function VerifyQueueClient({
           key={activeItem.id}
           item={activeItem}
           matchedExisting={matchedExisting}
+          existingBandishes={existingBandishes}
           canonicalRaags={canonicalRaags}
           isBusy={isBusy}
           hasOpenOverlay={showQueueDrawer || bulkPanel !== "none" || Boolean(pendingNavAction)}
