@@ -4,7 +4,7 @@
  */
 
 const YOUTUBE_ID_REGEX =
-  /(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/))([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i;
+  /(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|v\/|shorts\/|live\/))([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i;
 
 export function extractYouTubeId(url: string | null | undefined): string | null {
   if (!url) return null;

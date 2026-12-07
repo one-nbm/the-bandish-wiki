@@ -141,13 +141,19 @@ export default function RenditionFormModal({
       setMorphOffset(null);
     }
 
-    const seedArtist = isEdit ? initialRendition?.artist || "" : "";
-    const seedUrl = isEdit ? initialRendition?.url || "" : "";
-    const seedYear = isEdit ? initialRendition?.year || "" : "";
+    const seedArtist = isEdit ? String(initialRendition?.artist || "") : "";
+    const seedUrl = isEdit ? String(initialRendition?.url || "") : "";
+    const seedYear = isEdit && initialRendition?.year != null ? String(initialRendition.year) : "";
     const seedIsVideo = isEdit ? Boolean(initialRendition?.isVideo) : false;
+    const rawBandishes =
+      isEdit && Array.isArray(initialRendition?.bandishes)
+        ? initialRendition.bandishes.map((b) => String(b || "").trim()).filter(Boolean)
+        : [];
     const seedBandishes =
-      isEdit && initialRendition?.bandishes && initialRendition.bandishes.length > 0
-        ? [...initialRendition.bandishes]
+      rawBandishes.length > 0
+        ? rawBandishes.includes(bandish.title)
+          ? rawBandishes
+          : [bandish.title || "", ...rawBandishes].filter(Boolean)
         : [bandish.title || ""];
 
     setFormArtist(seedArtist);
@@ -304,7 +310,8 @@ export default function RenditionFormModal({
 
       const result = await syncRenditionAcrossBandishes(
         isEdit ? initialRendition ?? null : null,
-        nextRendition
+        nextRendition,
+        bandish.id
       );
       if (!result.success) {
         throw new Error(result.error || "Could not save rendition. Please try again.");

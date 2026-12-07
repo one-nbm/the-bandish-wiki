@@ -808,16 +808,56 @@ export async function deleteRenditionFromIndex(id: string) {
 
 // ─── Rendition Sync & Autocomplete ─────────────────────────────────────────
 
+interface RenditionSyncPayload {
+  artist: string;
+  url: string;
+  title?: string;
+  year?: string;
+  isVideo?: boolean;
+  bandishes?: string[];
+}
+
+interface BandishRenditionSyncRow {
+  id: string;
+  title: string;
+  youtube_renditions?: RenditionSyncPayload[] | null;
+}
+
+type RangeQueryClient = Awaited<ReturnType<typeof createServerClient>>;
+
+async function fetchAllBandishesWithRange<T>(
+  client: RangeQueryClient,
+  columns: string
+): Promise<{ data: T[] | null; error: unknown }> {
+  const PAGE_SIZE = 1000;
+  const allRows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await client
+      .from('bandishes')
+      .select(columns)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    if (!data || data.length === 0) break;
+    allRows.push(...(data as T[]));
+    if (data.length < PAGE_SIZE) break;
+  }
+  return { data: allRows, error: null };
+}
+
 export async function getAllBandishTitles() {
   const supabase = await createServerClient();
-  const { data, error } = await supabase.from('bandishes').select('title');
+  const { data, error } = await fetchAllBandishesWithRange<{ title: string | null }>(supabase, 'title');
   if (error || !data) return { success: false, data: [] as string[] };
-  return { success: true, data: data.map(b => b.title) };
+  return { success: true, data: data.map((b) => b.title).filter((t): t is string => Boolean(t)) };
 }
 
 export async function getAllRenditionArtists() {
   const supabase = await createServerClient();
-  const { data, error } = await supabase.from('bandishes').select('youtube_renditions');
+  const { data, error } = await fetchAllBandishesWithRange<{ youtube_renditions: RenditionSyncPayload[] | null }>(
+    supabase,
+    'youtube_renditions'
+  );
 
   const canonicalArtists = [
     "Bhimsen Joshi",
@@ -947,54 +987,127 @@ export async function getAllRaagMetadata() {
 
 
 export async function syncRenditionAcrossBandishes(
-  oldRendition: any | null,
-  newRendition: any | null
+  oldRendition: RenditionSyncPayload | null,
+  newRendition: RenditionSyncPayload | null,
+  currentBandishId?: string
 ) {
   const { authorized, error, supabaseAdmin } = await authorizeContributorOrAdmin();
   if (!authorized || !supabaseAdmin) return { success: false, error: error ?? "Unauthorized" };
 
-  const oldTitles = oldRendition?.bandishes || [];
-  const newTitles = newRendition?.bandishes || [];
-  const allAffectedTitles = Array.from(new Set([...oldTitles, ...newTitles]));
+  const normalizeTitle = (t: unknown) => (typeof t === "string" ? t.trim() : "");
+  const oldTitles = Array.isArray(oldRendition?.bandishes)
+    ? oldRendition.bandishes.map(normalizeTitle).filter(Boolean)
+    : [];
+  const rawNewTitles = Array.isArray(newRendition?.bandishes)
+    ? newRendition.bandishes.map(normalizeTitle).filter(Boolean)
+    : [];
 
-  if (allAffectedTitles.length === 0) return { success: true };
-
-  const { data: bandishes, error: fetchError } = await supabaseAdmin
-    .from('bandishes')
-    .select('id, title, youtube_renditions')
-    .in('title', allAffectedTitles);
-
-  if (fetchError || !bandishes) {
-    console.error("Fetch error:", fetchError);
-    return { success: false, error: "Failed to fetch affected bandishes." };
+  const targetUrl = (oldRendition ? oldRendition.url : newRendition?.url || "").trim();
+  if (!targetUrl) {
+    return { success: false, error: "Missing rendition URL." };
   }
 
-  const targetUrl = oldRendition ? oldRendition.url : newRendition?.url;
+  // Paginate across all bandishes so compositions beyond PostgREST's 1,000-row
+  // default limit (and renamed compositions whose stale title differs from
+  // oldRendition.bandishes) are always discovered.
+  const { data: allBandishes, error: fetchError } =
+    await fetchAllBandishesWithRange<BandishRenditionSyncRow>(
+      supabaseAdmin,
+      'id, title, youtube_renditions'
+    );
 
-  const sanitizedRendition = newRendition
+  if (fetchError || !allBandishes) {
+    console.error("Fetch error:", fetchError);
+    return { success: false, error: "Failed to fetch bandishes." };
+  }
+
+  const newTitleSet = new Set(rawNewTitles.map((t) => t.toLowerCase()));
+  const oldTitleSet = new Set(oldTitles.map((t) => t.toLowerCase()));
+
+  // Build canonical casing for stored `bandishes` array using live titles where matched
+  const liveTitleByLower = new Map<string, string>();
+  for (const b of allBandishes) {
+    if (typeof b.title === "string" && b.title.trim()) {
+      liveTitleByLower.set(b.title.trim().toLowerCase(), b.title);
+    }
+  }
+  const canonicalNewTitles = rawNewTitles.map(
+    (t) => liveTitleByLower.get(t.toLowerCase()) || t
+  );
+
+  // If an edit was opened on a bandish whose title was renamed after the rendition
+  // was created, ensure the current bandish still receives the update when its
+  // stale old title matches none of the live rows and currentBandishId wasn't removed.
+  const currentBandish = currentBandishId
+    ? allBandishes.find((b) => String(b.id) === String(currentBandishId))
+    : undefined;
+  const anyNewTitleExistsInDb = rawNewTitles.some((t) =>
+    liveTitleByLower.has(t.toLowerCase())
+  );
+
+  const sanitizedRendition: RenditionSyncPayload | null = newRendition
     ? {
         ...newRendition,
-        artist: typeof newRendition.artist === "string" ? stripArtistTitles(newRendition.artist) : newRendition.artist
+        url: typeof newRendition.url === "string" ? newRendition.url.trim() : newRendition.url,
+        year: typeof newRendition.year === "string" ? newRendition.year.trim() : "",
+        artist:
+          typeof newRendition.artist === "string"
+            ? stripArtistTitles(newRendition.artist)
+            : newRendition.artist,
+        bandishes: canonicalNewTitles,
       }
     : null;
 
-  for (const b of bandishes) {
-    let renditions = Array.isArray(b.youtube_renditions) ? [...b.youtube_renditions] : [];
-    const existingIndex = renditions.findIndex((r: any) => r.url === targetUrl);
+  let updatedCount = 0;
+  for (const b of allBandishes) {
+    const renditions = Array.isArray(b.youtube_renditions) ? [...b.youtube_renditions] : [];
+    const existingIndex = renditions.findIndex(
+      (r) => typeof r?.url === "string" && r.url.trim() === targetUrl
+    );
+    const titleLower = normalizeTitle(b.title).toLowerCase();
+    const isAffectedByTitle =
+      newTitleSet.has(titleLower) || oldTitleSet.has(titleLower);
+    const isCurrentStaleMatch =
+      Boolean(oldRendition) &&
+      Boolean(currentBandish) &&
+      String(b.id) === String(currentBandish?.id) &&
+      existingIndex >= 0 &&
+      !anyNewTitleExistsInDb &&
+      rawNewTitles.length > 0;
 
-    const shouldHaveRendition = newTitles.includes(b.title) && sanitizedRendition !== null;
-
-    if (shouldHaveRendition) {
-      if (existingIndex >= 0) {
-        renditions[existingIndex] = sanitizedRendition;
-      } else {
-        renditions.push(sanitizedRendition);
-      }
-    } else {
-      if (existingIndex >= 0) {
-        renditions.splice(existingIndex, 1);
-      }
+    if (existingIndex < 0 && !isAffectedByTitle && String(b.id) !== String(currentBandishId || "")) {
+      continue;
     }
+
+    const shouldHaveRendition =
+      sanitizedRendition !== null && (newTitleSet.has(titleLower) || isCurrentStaleMatch);
+
+    let changed = false;
+    if (shouldHaveRendition && sanitizedRendition) {
+      const renditionForBandish = isCurrentStaleMatch
+        ? {
+            ...sanitizedRendition,
+            bandishes: Array.from(
+              new Set([
+                b.title,
+                ...canonicalNewTitles.filter((t) => liveTitleByLower.has(t.toLowerCase())),
+              ])
+            ),
+          }
+        : sanitizedRendition;
+      if (existingIndex >= 0) {
+        renditions[existingIndex] = renditionForBandish;
+        changed = true;
+      } else if (newTitleSet.has(titleLower)) {
+        renditions.push(renditionForBandish);
+        changed = true;
+      }
+    } else if (existingIndex >= 0) {
+      renditions.splice(existingIndex, 1);
+      changed = true;
+    }
+
+    if (!changed) continue;
 
     const { error: updateError } = await supabaseAdmin
       .from('bandishes')
@@ -1006,7 +1119,19 @@ export async function syncRenditionAcrossBandishes(
       return { success: false, error: `Failed to update bandish "${b.title}".` };
     }
 
+    updatedCount++;
     revalidatePath(`/bandish/${b.id}`);
+  }
+
+  if (oldRendition && updatedCount === 0) {
+    return {
+      success: false,
+      error: "Could not find this rendition on any composition to update.",
+    };
+  }
+
+  if (currentBandishId) {
+    revalidatePath(`/bandish/${currentBandishId}`);
   }
 
   return { success: true };
@@ -1023,34 +1148,35 @@ export async function deleteRenditionSecurely(url: string, currentBandishId: str
 
   const cleanUrl = url.trim();
 
-  // Fetch bandishes with their renditions.
-  // Note: We avoid Postgres .contains() because the youtube_renditions column
-  // is of type JSON (not JSONB), which throws code 22P02 on .contains queries.
-  const { data: allBandishes, error: fetchError } = await supabaseAdmin
-    .from('bandishes')
-    .select('id, title, youtube_renditions');
+  // Paginate across all bandishes (avoiding Postgres .contains() on JSON column
+  // and PostgREST's 1,000-row default limit).
+  const { data: allBandishes, error: fetchError } =
+    await fetchAllBandishesWithRange<BandishRenditionSyncRow>(
+      supabaseAdmin,
+      'id, title, youtube_renditions'
+    );
 
   if (fetchError || !allBandishes) {
     console.error("Rendition lookup error:", fetchError);
     return { success: false, error: "Failed to look up bandishes." };
   }
 
-  const targets = new Map<string, any>();
+  const targets = new Map<string, BandishRenditionSyncRow>();
   for (const b of allBandishes) {
-    if (Array.isArray(b.youtube_renditions) && b.youtube_renditions.some((r: any) => r?.url?.trim() === cleanUrl)) {
+    if (Array.isArray(b.youtube_renditions) && b.youtube_renditions.some((r) => r?.url?.trim() === cleanUrl)) {
       targets.set(String(b.id), b);
     }
   }
 
   if (currentBandishId && !targets.has(String(currentBandishId))) {
-    const current = allBandishes.find((b: any) => String(b.id) === String(currentBandishId));
+    const current = allBandishes.find((b) => String(b.id) === String(currentBandishId));
     if (current) targets.set(String(current.id), current);
   }
 
   let removedCount = 0;
   for (const b of targets.values()) {
     const existing = Array.isArray(b.youtube_renditions) ? b.youtube_renditions : [];
-    const remaining = existing.filter((r: any) => r?.url?.trim() !== cleanUrl);
+    const remaining = existing.filter((r) => r?.url?.trim() !== cleanUrl);
     if (remaining.length === existing.length) continue;
 
     const { error: updateError } = await supabaseAdmin

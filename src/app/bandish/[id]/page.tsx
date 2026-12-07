@@ -462,7 +462,7 @@ export default async function BandishPage({
           </div>
         </header>
 
-        {/* Lyrics Section with Script Switcher, Alternate Versions, Dynamic OCR Scan & Unified Edit Modal */}
+        {/* Lyrics Section followed by Notable Renditions, Source Book, and Original Book Scan */}
         <BandishLyricsViewer
           bandish={{
             ...safeBandish,
@@ -473,38 +473,38 @@ export default async function BandishPage({
           contributorName={currentContributorName}
           allRaags={allRaagNames}
           userRole={role}
-        />
+        >
+          {/* Audio-First Notable Renditions Section + Dockable Inline Player */}
+          <RenditionsSectionClient
+            bandish={{
+              id: bandish.id,
+              title: bandish.title,
+              youtube_renditions: renditions,
+            }}
+            renditions={renditions}
+            titleToIdMap={titleToIdMap}
+            role={role}
+          />
 
-        {/* Audio-First Notable Renditions Section + Dockable Inline Player */}
-        <RenditionsSectionClient
-          bandish={{
-            id: bandish.id,
-            title: bandish.title,
-            youtube_renditions: renditions,
-          }}
-          renditions={renditions}
-          titleToIdMap={titleToIdMap}
-          role={role}
-        />
+          {/* Source Book Section (Only rendered when a book exists) */}
+          {bandish.book && bandish.book.trim() && bookMetadata && (
+            <section className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+                  <span
+                    className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
+                    aria-hidden="true"
+                  >
+                    menu_book
+                  </span>
+                  <span>Source Book</span>
+                </h2>
+              </div>
 
-        {/* Source Book Section (Only rendered when a book exists) */}
-        {bandish.book && bandish.book.trim() && bookMetadata && (
-          <section className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span
-                  className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
-                  aria-hidden="true"
-                >
-                  menu_book
-                </span>
-                <span>Source Book</span>
-              </h2>
-            </div>
-
-            <BookLinkButton bookTitle={bandish.book} book={bookMetadata} />
-          </section>
-        )}
+              <BookLinkButton bookTitle={bandish.book} book={bookMetadata} />
+            </section>
+          )}
+        </BandishLyricsViewer>
 
         {/* Bandishes You Might Like Section */}
         {recommendations.length > 0 && (

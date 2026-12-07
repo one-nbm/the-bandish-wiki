@@ -3,20 +3,20 @@
 > Run `npm run roadmap:sync` anytime to refresh live database counts, countdowns, and auto-verified checkboxes. Manual tasks (`[ ]` without an `<!-- auto:... -->` tag) are preserved across syncs.
 
 <!-- BEGIN:LIVE_STATUS -->
-## Live Status _(auto-synced 2026-12-06 14:03 UTC)_
+## Live Status _(auto-synced 2026-12-07 03:14 UTC)_
 
-- **Overall Progress:** `█░░░░░░░░░░░░░░░░░░░ 6% (3/54)`
-- **Latest Git Tag:** `beta-5.3.8` · **Hardcoded `vercel.app` refs left:** `47`
-- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **57 days remaining**
+- **Overall Progress:** `█░░░░░░░░░░░░░░░░░░░ 7% (4/54)`
+- **Latest Git Tag:** `beta-5.3.9` · **Hardcoded `vercel.app` refs left:** `47`
+- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **56 days remaining**
 - **Live Domain:** `bandish.wiki` ⏳ Not live yet · `vercel.app → bandish.wiki` 301 ⏳ Pending
 
 | Archive Metric | Live Count |
 |---|---:|
-| Public Bandishes | **178** (108 with recordings · **61%**) |
-| Total Bandishes in DB | **2,684** (2,506 private archival) |
-| Raag Pages | **146** (48 with public bandishes · 98 empty) |
-| Open OCR Staging Queue | **2,879** |
-| Books Indexed (Total DB Rows) | Kalpadruma: **1,984** · Kramik: **404** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
+| Public Bandishes | **185** (108 with recordings · **58%**) |
+| Total Bandishes in DB | **2,690** (2,505 private archival) |
+| Raag Pages | **146** (50 with public bandishes · 96 empty) |
+| Open OCR Staging Queue | **2,845** |
+| Books Indexed (Total DB Rows) | Kalpadruma: **1,984** · Kramik: **411** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
 <!-- END:LIVE_STATUS -->
 
 ---
@@ -48,7 +48,7 @@
 - [ ] Draft guru outreach note regarding *Raag Sarita* acknowledgment once `bandish.wiki` is live
 
 ### Track B — \$300 API Credit Prep
-- [ ] Verify exact GCP free-trial credit balance & set Billing Budget Alerts at **\$200**, **\$250**, and **\$285**
+- [x] Verify exact GCP free-trial credit balance & set Billing Budget Alerts at **\$200**, **\$250**, and **\$285**
 - [ ] Download public-domain PDFs for **Kramik Pustak Malika Vols 3, 4, 6** (`bandish_files/Kramik Pustak Malika/p3.pdf`, `p4.pdf`, `p6.pdf`) <!-- auto:pdf_kramik_346 -->
 - [ ] Download public-domain PDFs for **Sangita Raga-Kalpadruma Vols 2 & 3** (`bandish_files/Kalpadruma/`) <!-- auto:pdf_kalpadruma_23 -->
 - [ ] Run 10-page cost dry-run on `bandish_files/Bhatkande Sangeet Shastra/1.pdf`

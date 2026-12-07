@@ -24,6 +24,8 @@ interface BandishLyricsViewerProps {
   contributorName?: string;
   allRaags?: string[];
   userRole?: UserRole;
+  /** Sections rendered between Lyrics and Original Book Scan (e.g. Notable Renditions, Source Book). */
+  children?: React.ReactNode;
 }
 
 const FONT_STEPS = [
@@ -50,6 +52,7 @@ export default function BandishLyricsViewer({
   contributorName = "Editor",
   allRaags = [],
   userRole = "viewer",
+  children,
 }: BandishLyricsViewerProps) {
   const router = useRouter();
   const { language } = usePreferences();
@@ -407,7 +410,9 @@ export default function BandishLyricsViewer({
         )}
       </section>
 
-      {/* Original Book Scan Section — dynamically synced to whichever version is active */}
+      {children}
+
+      {/* Original Book Scan Section — rendered after Source Book, synced to active lyric version */}
       {activeScanUrl && (
         <section
           id="source-scan"

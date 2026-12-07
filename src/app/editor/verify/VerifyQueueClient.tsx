@@ -1768,15 +1768,30 @@ export default function VerifyQueueClient({
       return existingById.get(activeItem.matched_bandish_id) || null;
     }
     const normTitle = (activeItem.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const raagKey = (r: string) =>
+      r
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "")
+        .replace(/aa+/g, "a")
+        .replace(/ee/g, "i")
+        .replace(/oo/g, "u")
+        .replace(/^darbari$/, "darbarikanada")
+        .replace(/^todi$/, "miyankitodi")
+        .replace(/^gaurmalhar$/, "gaudmalhar")
+        .replace(/^gaundmalhar$/, "gaudmalhar")
+        .replace(/^vasant$/, "basant");
     const normRaag = (activeItem.raag || "").toLowerCase().trim();
+    const normRaagKey = raagKey(normRaag);
     if (!normTitle) return null;
     return (
       existingBandishes.find((b) => {
         const bRaag = (b.raag || "").toLowerCase().trim();
+        const raagMatches = bRaag === normRaag || (normRaagKey !== "" && raagKey(bRaag) === normRaagKey);
+        if (!raagMatches) return false;
         const bTitle = (b.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
         if (!bTitle) return false;
         const prefixMatch = bTitle.slice(0, 12) === normTitle.slice(0, 12);
-        return bRaag === normRaag && (bTitle === normTitle || (normTitle.length >= 10 && prefixMatch));
+        return bTitle === normTitle || (normTitle.length >= 10 && prefixMatch);
       }) || null
     );
   }, [activeItem, existingById, existingBandishes]);
