@@ -377,7 +377,7 @@ export default async function BandishPage({
           )}
 
           <h1
-            className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6 tracking-tight leading-tight"
+            className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6 tracking-tight leading-tight break-words [overflow-wrap:anywhere]"
             style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
           >
             {bandish.title}
@@ -537,7 +537,7 @@ export default async function BandishPage({
                   >
                     {/* Bandish Title & Details */}
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 leading-snug group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
+                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 leading-snug break-words [overflow-wrap:anywhere] line-clamp-2 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
                         <Link
                           href={`/bandish/${rec.id}`}
                           aria-label={`View ${rec.title} in Raag ${rec.raag}`}

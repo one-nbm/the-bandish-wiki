@@ -333,7 +333,10 @@ function BandishReviewPane({
       composer,
       tradition,
       book,
-      lyrics: { devanagari, english },
+      lyrics: {
+        devanagari: devanagari.trim() ? cleanDevanagariLyrics(devanagari) : "",
+        english,
+      },
       reviewer_notes: reviewerNotes || null,
     }),
     [title, raag, taal, lay, composer, tradition, book, devanagari, english, reviewerNotes]
@@ -1000,6 +1003,17 @@ function BandishReviewPane({
               id="verify-devanagari"
               value={devanagari}
               onChange={(e) => setDevanagari(e.target.value)}
+              onBlur={() => {
+                if (/\n\s*\n/.test(devanagari)) {
+                  const formatted = cleanDevanagariLyrics(devanagari);
+                  if (formatted !== devanagari) {
+                    setDevanagari(formatted);
+                  }
+                  if (autoSyncEnglish) {
+                    setEnglish(transliterateDevanagari(formatted));
+                  }
+                }
+              }}
               rows={6}
               spellCheck={false}
               className={`${INPUT_CLASS} p-4 text-lg leading-relaxed font-medium`}

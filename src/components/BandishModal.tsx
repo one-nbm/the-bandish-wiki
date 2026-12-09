@@ -152,6 +152,7 @@ export function BandishModal({
       aria-modal="true"
       role="dialog"
       aria-label={bandish.title || "Bandish details"}
+      data-modal-closing={!isPresent ? "true" : undefined}
     >
       {/* Backdrop — no transform on blur container */}
       <motion.div
@@ -250,9 +251,9 @@ export function BandishModal({
               ) : null}
             </div>
 
-            <div className="pr-14 mb-6 mt-1">
+            <div className="pr-14 mb-6 mt-1 min-w-0">
               <h2
-                className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-5 tracking-tight text-balance"
+                className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mb-5 tracking-tight break-words [overflow-wrap:anywhere]"
                 style={{
                   fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50',
                 }}
@@ -390,7 +391,7 @@ export function BandishModal({
                       label="Copy Devanagari lyrics"
                     />
                   </div>
-                  <p className="text-xl md:text-2xl text-gray-900 dark:text-white leading-relaxed whitespace-pre-line font-medium">
+                  <p className="text-xl md:text-2xl text-gray-900 dark:text-white leading-relaxed whitespace-pre-line font-medium break-words [overflow-wrap:anywhere]">
                     {activeDevanagari}
                   </p>
                 </div>
@@ -407,7 +408,7 @@ export function BandishModal({
                       label="Copy English transliteration"
                     />
                   </div>
-                  <p className="text-lg md:text-xl text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line">
+                  <p className="text-lg md:text-xl text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]">
                     {activeEnglish}
                   </p>
                 </div>

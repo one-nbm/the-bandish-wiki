@@ -3,9 +3,13 @@
 import { useState, useEffect, useRef, useCallback, useId, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { submitPublicBandish } from "@/app/actions";
-import { transliterateDevanagari } from "@/utils/devanagariTransliterator";
+import {
+  cleanDevanagariLyrics,
+  transliterateDevanagari,
+} from "@/utils/devanagariTransliterator";
 import AuthFormCard from "./AuthFormCard";
 import { useToast } from "./ToastProvider";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface PublicBandishSubmitModalProps {
   isOpen: boolean;
@@ -49,6 +53,7 @@ export default function PublicBandishSubmitModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
 
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const modalCardRef = useRef<HTMLDivElement>(null);
@@ -57,8 +62,10 @@ export default function PublicBandishSubmitModal({
   const isDirty = Boolean(title.trim() || raag.trim() || devanagari.trim() || english.trim());
 
   const forceClose = useCallback(() => {
+    setIsClosing(true);
     setIsVisible(false);
     setTimeout(() => {
+      setIsClosing(false);
       onClose();
     }, 200);
   }, [onClose]);
@@ -73,8 +80,7 @@ export default function PublicBandishSubmitModal({
   useEffect(() => {
     if (!isOpen) return;
     const raf = requestAnimationFrame(() => setIsVisible(true));
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -103,7 +109,7 @@ export default function PublicBandishSubmitModal({
 
     return () => {
       cancelAnimationFrame(raf);
-      document.body.style.overflow = prevOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKey);
       clearTimeout(timer);
     };
@@ -130,6 +136,10 @@ export default function PublicBandishSubmitModal({
     e.preventDefault();
     setSubmitting(true);
 
+    const formattedDevanagari = devanagari.trim()
+      ? cleanDevanagariLyrics(devanagari)
+      : "";
+
     const res = await submitPublicBandish({
       title,
       raag,
@@ -139,7 +149,7 @@ export default function PublicBandishSubmitModal({
       composer: composer || "unknown",
       tradition: tradition || "N/A",
       book,
-      lyrics: { devanagari, english },
+      lyrics: { devanagari: formattedDevanagari, english },
       submitterName,
       submitterEmail: defaultEmail,
       notes,
@@ -181,6 +191,7 @@ export default function PublicBandishSubmitModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={`${idPrefix}-title`}
+      data-modal-closing={isClosing ? "true" : undefined}
     >
       <div
         onClick={handleClose}
@@ -391,6 +402,17 @@ export default function PublicBandishSubmitModal({
                 rows={5}
                 value={devanagari}
                 onChange={(e) => handleDevanagariChange(e.target.value)}
+                onBlur={() => {
+                  if (/\n\s*\n/.test(devanagari)) {
+                    const formatted = cleanDevanagariLyrics(devanagari);
+                    if (formatted !== devanagari) {
+                      setDevanagari(formatted);
+                    }
+                    if (!englishEditedManually) {
+                      setEnglish(transliterateDevanagari(formatted));
+                    }
+                  }
+                }}
                 placeholder="स्थायी और अन्तरा (दो पंक्तियों के बीच खाली पंक्ति रखें)"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
               />
@@ -404,7 +426,9 @@ export default function PublicBandishSubmitModal({
                   <button
                     type="button"
                     onClick={() => {
-                      setEnglish(transliterateDevanagari(devanagari));
+                      const cleaned = cleanDevanagariLyrics(devanagari);
+                      setDevanagari(cleaned);
+                      setEnglish(transliterateDevanagari(cleaned));
                       setEnglishEditedManually(false);
                     }}
                     className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"

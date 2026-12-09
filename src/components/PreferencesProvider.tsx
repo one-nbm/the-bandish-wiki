@@ -12,9 +12,10 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useIsPresent } from "framer-motion";
 import { useTheme, type ThemeMode } from "@/app/ThemeProvider";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 export type WikiLanguage = "english" | "devanagari";
 
@@ -149,8 +150,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   const closeSettings = useCallback(() => {
     setIsSettingsOpen(false);
     requestAnimationFrame(() => {
-      const target = triggerRef.current ?? previousFocusRef.current;
-      target?.focus();
+      const target = previousFocusRef.current ?? triggerRef.current;
+      target?.focus({ preventScroll: true });
     });
   }, []);
 
@@ -158,8 +159,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     setIsSettingsOpen((prev) => {
       if (prev) {
         requestAnimationFrame(() => {
-          const target = triggerRef.current ?? previousFocusRef.current;
-          target?.focus();
+          const target = previousFocusRef.current ?? triggerRef.current;
+          target?.focus({ preventScroll: true });
         });
         return false;
       }
@@ -197,10 +198,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!isSettingsOpen) return;
 
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     // Move focus into the dialog once mounted
     const rafId = requestAnimationFrame(() => {
@@ -268,8 +266,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 
     return () => {
       cancelAnimationFrame(rafId);
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      document.body.style.overflow = prevBodyOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDownCapture, true);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("wheel", handleWheel);
@@ -313,14 +310,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         createPortal(
           <AnimatePresence>
             {isSettingsOpen && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={headingId}
-                data-lenis-prevent
-                className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
-                onClick={closeSettings}
-              >
+              <PreferencesDialogRoot headingId={headingId} onClose={closeSettings}>
                 {/* Scrim: ambient dimmer (flat, no transform on blurred layer) */}
                 <motion.div
                   initial={{ opacity: 0 }}
@@ -514,7 +504,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                     </span>
                   </div>
                 </motion.div>
-              </div>
+              </PreferencesDialogRoot>
             )}
           </AnimatePresence>,
           document.body
@@ -529,6 +519,31 @@ export function usePreferences(): PreferencesContextValue {
     throw new Error("usePreferences must be used inside a <PreferencesProvider>");
   }
   return ctx;
+}
+
+function PreferencesDialogRoot({
+  headingId,
+  onClose,
+  children,
+}: {
+  headingId: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const isPresent = useIsPresent();
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={headingId}
+      data-lenis-prevent
+      data-modal-closing={!isPresent ? "true" : undefined}
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
+      onClick={onClose}
+    >
+      {children}
+    </div>
+  );
 }
 
 /**

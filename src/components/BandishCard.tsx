@@ -52,7 +52,7 @@ export const BandishCard = memo(({
         ref={cardRef}
         onClick={handleClick}
         data-bandish-id={bandish.id}
-        className="bandish-card group relative bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-gray-100 dark:border-m3-surface-high-dark flex flex-col cursor-pointer"
+        className="bandish-card group relative bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-gray-100 dark:border-m3-surface-high-dark flex flex-col cursor-pointer overflow-hidden min-w-0"
       >
         {/* Top Right Action Icons */}
         <div className="absolute top-5 right-5 z-10 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -111,8 +111,8 @@ export const BandishCard = memo(({
           </button>
         </div>
 
-        <div className="flex justify-between items-start mb-3 pr-28 md:pr-36">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight text-balance">
+        <div className="flex justify-between items-start mb-3 pr-28 md:pr-36 min-w-0">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight w-full min-w-0 break-words [overflow-wrap:anywhere] line-clamp-3">
             <Link
               href={bandishUrl}
               onClick={(e) => {
@@ -123,7 +123,7 @@ export const BandishCard = memo(({
                   }
                 }
               }}
-              className="hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors focus:outline-none"
+              className="block min-w-0 break-words [overflow-wrap:anywhere] hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors focus:outline-none"
             >
               {bandish.title}
             </Link>
@@ -162,7 +162,7 @@ export const BandishCard = memo(({
             {bandish.composer}
           </button>
         </div>
-        <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4 whitespace-pre-wrap text-[1.05rem] transition-colors duration-300 line-clamp-4">
+        <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4 whitespace-pre-wrap text-[1.05rem] transition-colors duration-300 line-clamp-4 min-w-0 break-words [overflow-wrap:anywhere]">
           {language === "english" ? bandish.lyrics.english : (bandish.lyrics.devanagari || "Devanagari lyrics not available")}
         </p>
         <Link

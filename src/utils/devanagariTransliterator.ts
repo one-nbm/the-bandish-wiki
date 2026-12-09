@@ -128,34 +128,56 @@ function isMatra(ch: string): boolean {
 
 /**
  * Cleans structural labels and verse numerals (e.g. `स्थायी:`, `अंतरा:`, `॥१॥`)
- * while preserving exact Devanagari words, matras, and stanza line breaks.
+ * and automatically applies standard Devanagari bandish bar punctuation:
+ * - Single danda (`।`) on the final line of Sthayi and any non-final stanzas.
+ * - Double danda (`॥`) on the final line of Antara / the final stanza.
+ * - No mid-stanza trailing bars.
  */
 export function cleanDevanagariLyrics(raw: string): string {
   if (!raw) return "";
 
   const normalized = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const lines = normalized.split("\n");
-  const cleanedLines: string[] = [];
+  const rawStanzas = normalized.split(/\n\s*\n/);
+  const cleanedStanzas: string[][] = [];
 
-  for (const line of lines) {
-    let s = line.trim();
-    // Strip structural section prefixes on lines if present
-    s = s.replace(/^(स्थायी|स्थाई|अन्तरा|अंतरा|संचारी|आभोग)\s*[:ः\-–—]?\s*/u, "");
-    // Strip trailing verse numbers like ॥१॥, ॥ 1 ॥, |1|
-    s = s.replace(/[।॥]+\s*[०-९0-9]+\s*[।॥]+/gu, "");
-    // Strip lone dandas at end of lines for cleaner bandish display, keep commas
-    s = s.replace(/\s*[।॥]+\s*$/gu, "");
-    // Replace internal dandas with comma/space
-    s = s.replace(/\s*[।॥]+\s*/gu, ", ");
-    // Normalize whitespace
-    s = s.replace(/[ \t]+/g, " ").trim();
-    cleanedLines.push(s);
+  for (const rawStanza of rawStanzas) {
+    const rawLines = rawStanza.split("\n");
+    const lines: string[] = [];
+
+    for (const line of rawLines) {
+      let s = line.trim();
+      // Strip standalone structural section labels (e.g. `स्थायी:`, `अन्तरा १`, or lone `स्थायी`)
+      s = s.replace(/^(स्थायी|स्थाई|अन्तरा|अंतरा|संचारी|आभोग)(?:\s*[:ः\-–—]\s*|\s+[०-९0-9]+\s*[:ः.\-–—]?\s*|\s*$)/u, "");
+      // Strip embedded verse numbers like ॥१॥, ॥ 1 ॥, |1|
+      s = s.replace(/[।॥|]+\s*[०-९0-9]+\s*[।॥|]+/gu, "");
+      // Replace internal dandas/pipes with comma/space
+      s = s.replace(/\s*[।॥]+\s*(?!$)/gu, ", ");
+      // Strip trailing dandas or pipes on all lines before canonical placement
+      s = s.replace(/\s*[।॥|]+\s*$/gu, "");
+      // Collapse spaces and normalize spaces before commas
+      s = s.replace(/[ \t]+/g, " ").replace(/\s+,/g, ",").trim();
+      if (s) lines.push(s);
+    }
+
+    if (lines.length > 0) {
+      cleanedStanzas.push(lines);
+    }
   }
 
-  // Collapse 3+ consecutive newlines into stanza separator \n\n
-  return cleanedLines
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
+  if (cleanedStanzas.length === 0) return "";
+  if (cleanedStanzas.length < 2) {
+    return cleanedStanzas[0].join("\n").trim();
+  }
+
+  const lastStanzaIdx = cleanedStanzas.length - 1;
+  return cleanedStanzas
+    .map((lines, sIdx) => {
+      const bar = sIdx < lastStanzaIdx ? "।" : "॥";
+      const lastLineIdx = lines.length - 1;
+      lines[lastLineIdx] = lines[lastLineIdx].replace(/[,.;:\s।॥|]+$/gu, "").trim() + bar;
+      return lines.join("\n");
+    })
+    .join("\n\n")
     .trim();
 }
 
@@ -321,10 +343,79 @@ function transliterateWord(word: string): string {
     i += 1;
   }
 
-  // Classical vocal / Braj Bhasha syllabic rule:
-  // Every bare Devanagari consonant (without a matra and without an explicit halant `्`)
-  // carries its inherent `a` vowel (e.g. निकसो -> nikaso, अरज -> araja, मुखसे -> mukhase).
-  // Only an explicit halant suppresses the inherent `a`.
+  // Improved SwarGanga-style Hindustani / Braj schwa deletion:
+  // Uses unambiguous vowel quantities (aa/ee/oo vs a/i/u) with natural Hindi
+  // final & medial open-syllable schwa deletion, keeping final `a` on
+  // single-consonant particles and semivowel/nasal consonant clusters (satya, krishna).
+  const KEEP_FINAL_CLUSTER_CHARS = new Set(["य", "र", "ल", "व", "न", "ण"]);
+  const phonemeIndices: number[] = [];
+  for (let idx = 0; idx < tokens.length; idx++) {
+    if (tokens[idx].kind === "consonant" || tokens[idx].kind === "vowel") {
+      phonemeIndices.push(idx);
+    }
+  }
+
+  const keepSchwa = new Array<boolean>(tokens.length).fill(true);
+  let nextHasSoundedVowel = false;
+
+  for (let p = phonemeIndices.length - 1; p >= 0; p--) {
+    const idx = phonemeIndices[p];
+    const tok = tokens[idx];
+
+    if (tok.kind === "vowel") {
+      nextHasSoundedVowel = true;
+      continue;
+    }
+
+    if (tok.followedByHalant) {
+      // Halant-joined consonant contributes no vowel; nextHasSoundedVowel stays as-is
+      continue;
+    }
+
+    if (tok.hasExplicitVowel) {
+      nextHasSoundedVowel = true;
+      continue;
+    }
+
+    // Bare consonant without halant or matra
+    if (p === phonemeIndices.length - 1) {
+      // Word-final bare consonant: keep `a` only for 1-consonant words or
+      // semivowel/nasal clusters (e.g. सत्य -> satya, कृष्ण -> krishna, चन्द्र -> chandra)
+      const isSingleSyllableWord = phonemeIndices.length === 1;
+      const keepClusterFinalA =
+        tok.isConjunctEnd && tok.rawConsonant && KEEP_FINAL_CLUSTER_CHARS.has(tok.rawConsonant);
+      const keepPriyaFinalA =
+        tok.rawConsonant === "य" && p >= 2 && Boolean(tokens[phonemeIndices[p - 1]]?.isConjunctEnd);
+      keepSchwa[idx] = isSingleSyllableWord || Boolean(keepClusterFinalA) || keepPriyaFinalA;
+      nextHasSoundedVowel = keepSchwa[idx];
+      continue;
+    }
+
+    if (p === 0) {
+      // Never delete initial consonant's inherent `a`
+      keepSchwa[idx] = true;
+      nextHasSoundedVowel = true;
+      continue;
+    }
+
+    const prevToken = tokens[idx - 1];
+    const prevWasNasalOrVisarga =
+      prevToken?.kind === "other" && (prevToken.text === "n" || prevToken.text === "m" || prevToken.text === "h");
+    const prevPhonemeTok = tokens[phonemeIndices[p - 1]];
+    const prevWasClusterOrHalant =
+      tok.isConjunctEnd || Boolean(prevPhonemeTok?.followedByHalant);
+
+    // Medial bare consonant drops `a` when followed by a sounded vowel and preceded
+    // by a sounded syllable (without forming 3-consonant clusters after halant/anusvara).
+    if (nextHasSoundedVowel && !prevWasNasalOrVisarga && !prevWasClusterOrHalant) {
+      keepSchwa[idx] = false;
+      nextHasSoundedVowel = false;
+    } else {
+      keepSchwa[idx] = true;
+      nextHasSoundedVowel = true;
+    }
+  }
+
   let out = "";
   for (let idx = 0; idx < tokens.length; idx++) {
     const t = tokens[idx];
@@ -332,7 +423,7 @@ function transliterateWord(word: string): string {
       out += t.text;
       continue;
     }
-    out += t.text + "a";
+    out += keepSchwa[idx] ? t.text + "a" : t.text;
   }
 
   return out;

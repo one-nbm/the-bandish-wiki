@@ -30,6 +30,8 @@ export interface SampleBandishExcerpt {
   composer?: string | null;
   book?: string | null;
   hasAudio: boolean;
+  renditionCount?: number;
+  renditionArtists?: string[];
   devanagariLines: string[];
   englishLines: string[];
 }
@@ -272,7 +274,7 @@ export default function WelcomeScreen({
     };
   }, [isSamayReady, clientNow, timeState, allRaags, raagCounts]);
 
-  // Gate featured sample behind full readiness so the bandish excerpt never swaps mid-read
+  // Gate featured sample behind full readiness and restrict to well-documented (>=3 renditions) entries when available
   const { featuredSample, isSamayPaired } = useMemo(() => {
     if (!clientNow || !timeState || isArchiveLoading || (raagsLoading && !raagsError)) {
       return { featuredSample: null as SampleBandishExcerpt | null, isSamayPaired: false };
@@ -280,18 +282,39 @@ export default function WelcomeScreen({
     if (!sampleBandishes || sampleBandishes.length === 0) {
       return { featuredSample: null as SampleBandishExcerpt | null, isSamayPaired: false };
     }
+    const multiRenditionPool = sampleBandishes.filter(
+      (b) => (b.renditionCount ?? 0) >= 3
+    );
+    const eligiblePool =
+      multiRenditionPool.length > 0 ? multiRenditionPool : sampleBandishes;
+
     const raagTarget = featuredRaag?.name?.trim().toLowerCase();
     const samayMatches = raagTarget
-      ? sampleBandishes.filter((b) => b.raag.trim().toLowerCase() === raagTarget)
+      ? eligiblePool.filter((b) => b.raag.trim().toLowerCase() === raagTarget)
       : [];
     const paired = samayMatches.length > 0;
-    const pool = paired ? samayMatches : sampleBandishes;
+    const pool = paired ? samayMatches : eligiblePool;
     const sorted = [...pool].sort((a, b) => a.id.localeCompare(b.id));
     return {
       featuredSample: pickDeterministicItem(sorted, `${timeState.samay}-sample`, clientNow),
       isSamayPaired: paired,
     };
   }, [clientNow, timeState, isArchiveLoading, raagsLoading, raagsError, sampleBandishes, featuredRaag]);
+
+  const featuredRenditionCount = featuredSample?.renditionCount ?? (featuredSample?.hasAudio ? 1 : 0);
+  const featuredArtists = useMemo(
+    () => featuredSample?.renditionArtists ?? [],
+    [featuredSample]
+  );
+  const listenButtonDetail = useMemo(() => {
+    if (featuredArtists.length === 0) {
+      return "Reference audio & video recordings";
+    }
+    if (featuredArtists.length <= 2) {
+      return featuredArtists.join(" · ");
+    }
+    return `${featuredArtists.slice(0, 2).join(", ")} & ${featuredArtists.length - 2} more`;
+  }, [featuredArtists]);
 
   const featuredSampleRaagSlug = featuredSample
     ? raagSlugMap[featuredSample.raag.trim().toLowerCase()]?.slug ||
@@ -441,7 +464,7 @@ export default function WelcomeScreen({
                     </span>
                   </button>
                 ) : (
-                  <kbd className="hidden sm:flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark rounded-lg border border-m3-surface-high dark:border-m3-surface-high-dark pointer-events-none select-none mr-0.5">
+                  <kbd className="hidden sm:flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark rounded-full pointer-events-none select-none mr-0.5">
                     {isMac ? <span className="font-sans">⌘</span> : <span>Ctrl</span>}K
                   </kbd>
                 )}
@@ -559,7 +582,7 @@ export default function WelcomeScreen({
                       setIsSearchFocused(false);
                       onStartBrowsing();
                     }}
-                    className={`min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-gray-900 dark:text-white hover:border-m3-primary dark:hover:border-m3-primary-dark cursor-pointer transition-colors ${FOCUS_RING}`}
+                    className={`min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark text-xs font-bold text-gray-900 dark:text-white hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 hover:text-m3-primary dark:hover:text-m3-primary-dark cursor-pointer transition-colors ${FOCUS_RING}`}
                   >
                     Browse full archive
                   </button>
@@ -574,7 +597,7 @@ export default function WelcomeScreen({
           <button
             type="button"
             onClick={onStartBrowsing}
-            className={`group inline-flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-full bg-m3-primary/10 hover:bg-m3-primary dark:bg-m3-primary-dark/15 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-900 border border-m3-primary/25 dark:border-m3-primary-dark/30 text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
+            className={`group inline-flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-full bg-m3-primary/12 hover:bg-m3-primary dark:bg-m3-primary-dark/18 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-900 text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
           >
             <span className="material-symbols-rounded text-lg" aria-hidden="true">
               library_music
@@ -596,7 +619,7 @@ export default function WelcomeScreen({
             <button
               type="button"
               onClick={onOpenFavorites}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-xs sm:text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-white text-xs sm:text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
             >
               <span
                 className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark"
@@ -613,7 +636,7 @@ export default function WelcomeScreen({
             <button
               type="button"
               onClick={onOpenInfo}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
             >
               <span className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
                 help
@@ -634,7 +657,7 @@ export default function WelcomeScreen({
                 key={term}
                 type="button"
                 onClick={() => onQuickSearch(term)}
-                className={`inline-flex items-center min-h-[44px] px-3.5 py-1.5 rounded-full bg-transparent hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer ${FOCUS_RING}`}
+                className={`inline-flex items-center min-h-[44px] px-4 py-1.5 rounded-full bg-m3-surface-container/80 dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer ${FOCUS_RING}`}
               >
                 {term}
               </button>
@@ -694,16 +717,16 @@ export default function WelcomeScreen({
           )}
         </div>
 
-        {/* Asymmetric 12-Column Editorial Feature Area (Artifact Leads Visually) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full text-left items-stretch">
-          {/* Left 7 Cols: Live Bandish Excerpt on Tonal Archival Surface */}
-          <article className="lg:col-span-7 flex flex-col justify-between p-5 sm:p-7 bg-m3-surface-container/75 dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
+        {/* Two-Tier Editorial Showcase (Mobile-First Single Flow + Balanced Utility Row) */}
+        <div className="flex flex-col gap-3 w-full text-left">
+          {/* Tier 1: Full-Width Featured Bandish Excerpt */}
+          <article className="w-full p-5 sm:p-7 bg-m3-surface-container/75 dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
             {archiveError ? (
-              <div role="alert" className="my-auto py-4 space-y-3">
+              <div role="alert" className="py-2 space-y-3">
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                   Featured bandish unavailable
                 </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
                   We could not load today&apos;s featured bandish excerpt right now. You can retry or explore the raag directory directly.
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -718,35 +741,34 @@ export default function WelcomeScreen({
                   )}
                   <Link
                     href="/raags"
-                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-gray-900 dark:text-white hover:border-m3-primary dark:hover:border-m3-primary-dark transition-colors ${FOCUS_RING}`}
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-high-dark hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 text-xs font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors ${FOCUS_RING}`}
                   >
                     Browse Raags
                   </Link>
                 </div>
               </div>
             ) : featuredSample ? (
-              <>
-                <div>
-                  {/* Semantic Composition Heading */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-start">
+                {/* Primary Composition Header, Metadata & Verse */}
+                <div className="md:col-span-7 lg:col-span-8 min-w-0">
                   <div className="mb-3.5">
                     <h2
-                      className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight leading-snug"
+                      className="text-xl sm:text-2xl md:text-[1.75rem] font-bold text-gray-900 dark:text-white tracking-tight leading-snug"
                       style={{ fontVariationSettings: '"wght" 800, "wdth" 115, "ROND" 50' }}
                     >
                       {featuredSample.title || `Bandish in Raag ${featuredSample.raag}`}
                     </h2>
                     {!isSamayPaired && (
                       <p className="text-xs text-gray-600 dark:text-gray-400 font-medium mt-0.5">
-                        From the archive
+                        Featured from the archive
                       </p>
                     )}
                   </div>
 
-                  {/* Unified Interactive Metadata Row (Raag, Taal, Audio) */}
                   <div className="flex flex-wrap items-center gap-2 mb-5">
                     <Link
                       href={`/raag/${featuredSampleRaagSlug}`}
-                      className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-bold bg-white dark:bg-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark transition-colors ${FOCUS_RING}`}
+                      className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-bold bg-m3-primary/12 dark:bg-m3-primary-dark/18 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary hover:text-white dark:hover:bg-m3-primary-dark dark:hover:text-gray-900 transition-colors ${FOCUS_RING}`}
                     >
                       <span>Raag {featuredSample.raag}</span>
                       <span aria-hidden="true" className="opacity-70">
@@ -758,7 +780,7 @@ export default function WelcomeScreen({
                         <button
                           type="button"
                           onClick={() => onFilterByTaal(featuredSample.taal!)}
-                          className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer ${FOCUS_RING}`}
+                          className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer ${FOCUS_RING}`}
                         >
                           <span>{featuredSample.taal}</span>
                         </button>
@@ -767,21 +789,6 @@ export default function WelcomeScreen({
                           {featuredSample.taal}
                         </span>
                       ))}
-                    {featuredSample.hasAudio && (
-                      <Link
-                        href={`/bandish/${featuredSample.id}#renditions`}
-                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full text-xs font-bold bg-m3-secondary/12 dark:bg-m3-secondary-dark/15 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 border border-m3-secondary/20 dark:border-m3-secondary-dark/25 ${SPRING_TRANSITION} hover:-translate-y-0.5 shrink-0 ${FOCUS_RING}`}
-                      >
-                        <span
-                          className="material-symbols-rounded text-base"
-                          style={{ fontVariationSettings: '"FILL" 1' }}
-                          aria-hidden="true"
-                        >
-                          play_circle
-                        </span>
-                        <span>Listen · Audio</span>
-                      </Link>
-                    )}
                   </div>
 
                   {/* Dual-Script Verse Lines Respecting Global Reading Script Preference */}
@@ -822,30 +829,76 @@ export default function WelcomeScreen({
                   </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-gray-700 dark:text-gray-300 font-medium truncate max-w-[260px] sm:max-w-xs">
-                    {attributionText || "Traditional composition"}
-                  </p>
-                  <Link
-                    href={`/bandish/${featuredSample.id}`}
-                    className={`group/sample inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold hover:bg-m3-primary hover:text-white hover:border-m3-primary dark:hover:bg-m3-primary-dark dark:hover:text-gray-900 dark:hover:border-m3-primary-dark transition-colors ${FOCUS_RING}`}
-                  >
-                    <span>Open full bandish</span>
-                    <span
-                      aria-hidden="true"
-                      className="transition-transform duration-200 group-hover/sample:translate-x-0.5"
+                {/* Companion Attribution & Playback Actions Column */}
+                <div className="md:col-span-5 lg:col-span-4 flex flex-col justify-between gap-4 pt-4 border-t md:pt-0 md:border-t-0 md:border-l md:pl-7 border-m3-surface-high dark:border-m3-surface-high-dark self-stretch">
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-gray-600 dark:text-gray-400">
+                      Attribution
+                    </p>
+                    <p className="text-sm text-gray-800 dark:text-gray-200 font-medium leading-snug">
+                      {attributionText || "Traditional composition"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5">
+                    {featuredRenditionCount > 0 && (
+                      <Link
+                        href={`/bandish/${featuredSample.id}#renditions`}
+                        aria-label={`Listen to ${featuredRenditionCount} recorded ${
+                          featuredRenditionCount === 1 ? "rendition" : "renditions"
+                        }${
+                          featuredArtists.length > 0
+                            ? ` featuring ${featuredArtists.slice(0, 4).join(", ")}`
+                            : ""
+                        }`}
+                        className={`group/listen flex items-center gap-3 min-h-[52px] px-5 py-2.5 rounded-full bg-m3-secondary/14 dark:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                      >
+                        <span
+                          className="material-symbols-rounded text-2xl shrink-0"
+                          style={{ fontVariationSettings: '"FILL" 1' }}
+                          aria-hidden="true"
+                        >
+                          play_circle
+                        </span>
+                        <span className="min-w-0 flex-1 flex flex-col text-left">
+                          <span className="text-xs sm:text-sm font-bold leading-tight tabular-nums">
+                            Listen to {featuredRenditionCount}{" "}
+                            {featuredRenditionCount === 1 ? "rendition" : "renditions"}
+                          </span>
+                          <span className="text-[11px] font-medium opacity-85 truncate leading-snug mt-0.5">
+                            {listenButtonDetail}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="text-xs font-bold shrink-0 opacity-75 transition-transform duration-200 group-hover/listen:translate-x-0.5"
+                        >
+                          →
+                        </span>
+                      </Link>
+                    )}
+
+                    <Link
+                      href={`/bandish/${featuredSample.id}`}
+                      className={`group/sample inline-flex items-center justify-between gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-white dark:bg-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark text-xs sm:text-sm font-bold hover:bg-m3-primary hover:text-white dark:hover:bg-m3-primary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
                     >
-                      →
-                    </span>
-                  </Link>
+                      <span>Open full bandish</span>
+                      <span
+                        aria-hidden="true"
+                        className="transition-transform duration-200 group-hover/sample:translate-x-0.5"
+                      >
+                        →
+                      </span>
+                    </Link>
+                  </div>
                 </div>
-              </>
+              </div>
             ) : !isArchiveLoading && !raagsLoading ? (
-              <div className="my-auto py-4 space-y-3">
+              <div className="py-2 space-y-3">
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                   Explore the archive
                 </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
                   Browse compositions by raag, taal, composer, or source book to read Devanagari lyrics and listen to reference recordings.
                 </p>
                 <button
@@ -860,77 +913,69 @@ export default function WelcomeScreen({
               <div
                 aria-busy="true"
                 aria-live="polite"
-                className="animate-pulse space-y-4 my-auto py-2"
+                className="animate-pulse grid grid-cols-1 md:grid-cols-12 gap-6 py-1"
               >
                 <span className="sr-only">Loading featured bandish excerpt...</span>
-                <div className="h-7 w-2/3 rounded-full bg-m3-surface-high/80 dark:bg-m3-surface-high-dark" />
-                <div className="flex items-center gap-2">
-                  <div className="h-9 w-28 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
-                  <div className="h-9 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70" />
+                <div className="md:col-span-8 space-y-4">
+                  <div className="h-7 w-2/3 rounded-full bg-m3-surface-high/80 dark:bg-m3-surface-high-dark" />
+                  <div className="flex items-center gap-2">
+                    <div className="h-9 w-28 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
+                    <div className="h-9 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70" />
+                  </div>
+                  <div className="space-y-2.5 pt-2">
+                    <div className="h-6 w-4/5 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
+                    <div className="h-6 w-3/5 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark/80" />
+                  </div>
                 </div>
-                <div className="space-y-2.5 pt-2">
-                  <div className="h-6 w-4/5 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
-                  <div className="h-6 w-3/5 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark/80" />
-                </div>
-                <div className="space-y-1.5 pt-1">
-                  <div className="h-4 w-3/4 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/50" />
-                  <div className="h-4 w-1/2 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/50" />
+                <div className="md:col-span-4 space-y-3 pt-2">
+                  <div className="h-12 w-full rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark" />
+                  <div className="h-11 w-full rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
                 </div>
               </div>
             )}
           </article>
 
-          {/* Right 5 Cols: Time-of-Day Samay Raag + Source Books & Contribute */}
-          <div className="lg:col-span-5 flex flex-col gap-3">
-            {/* Samay-Matched Featured Raag */}
+          {/* Tier 2: Balanced 3-Column Utility Discovery Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
+            {/* Samay-Matched Time-of-Day Raag */}
             {!isMounted || !timeState || raagsLoading || isArchiveLoading ? (
               <div
                 aria-busy="true"
                 aria-live="polite"
-                className="flex items-center justify-between p-5 bg-white dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse"
+                className="flex items-center gap-3.5 px-5 py-4 bg-white dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse"
               >
                 <span className="sr-only">Loading time-of-day raag...</span>
-                <div className="space-y-2.5 flex-1 mr-4">
-                  <div className="h-6 w-36 bg-m3-surface-high/70 dark:bg-m3-surface-high-dark rounded-full" />
-                  <div className="h-3.5 w-44 bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70 rounded-full" />
-                  <div className="h-3.5 w-28 bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60 rounded-full" />
+                <div className="w-10 h-10 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark shrink-0" />
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className="h-4 w-32 bg-m3-surface-high/70 dark:bg-m3-surface-high-dark rounded-full" />
+                  <div className="h-3 w-40 bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70 rounded-full" />
                 </div>
-                <div className="w-11 h-11 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark shrink-0" />
               </div>
             ) : raagsError ? (
               <div
                 role="alert"
-                className="flex items-start justify-between gap-3 p-5 bg-m3-error/5 dark:bg-m3-error-dark/10 rounded-3xl border border-m3-error/25 dark:border-m3-error-dark/30"
+                className="flex items-center justify-between gap-3 px-5 py-4 bg-m3-error/5 dark:bg-m3-error-dark/10 rounded-3xl border border-m3-error/25 dark:border-m3-error-dark/30"
               >
                 <div className="min-w-0">
-                  <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                    {timeState.label} Raag unavailable
+                  <h2 className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                    {timeState.label} unavailable
                   </h2>
-                  <p className="text-xs text-gray-700 dark:text-gray-300 mt-1">
-                    Couldn&apos;t load the time-of-day raag right now.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-3">
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
                     <button
                       type="button"
                       onClick={handleRetryRaags}
-                      className={`inline-flex items-center min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:border-m3-primary dark:hover:border-m3-primary-dark cursor-pointer transition-colors ${FOCUS_RING}`}
+                      className={`inline-flex items-center min-h-[36px] px-3.5 py-1 rounded-full bg-white dark:bg-m3-surface-high-dark text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 cursor-pointer ${FOCUS_RING}`}
                     >
                       Try again
                     </button>
-                    <button
-                      type="button"
-                      onClick={onStartBrowsing}
-                      className={`inline-flex items-center min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark cursor-pointer transition-colors ${FOCUS_RING}`}
-                    >
-                      Browse all instead
-                    </button>
                   </div>
                 </div>
-                <div className="w-11 h-11 rounded-full bg-m3-error/10 flex items-center justify-center text-m3-error dark:text-m3-error-dark shrink-0">
-                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                    sync_problem
-                  </span>
-                </div>
+                <span
+                  className="material-symbols-rounded text-lg text-m3-error dark:text-m3-error-dark shrink-0"
+                  aria-hidden="true"
+                >
+                  sync_problem
+                </span>
               </div>
             ) : featuredRaag ? (
               <Link
@@ -939,128 +984,145 @@ export default function WelcomeScreen({
                     ? `/raag/${featuredRaag.slug}`
                     : `/raag/${slugifyRaagFallback(featuredRaag.name)}`
                 }
-                className={`group flex items-start justify-between gap-3 p-5 sm:p-6 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
               >
+                <div className="w-10 h-10 rounded-full bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 flex items-center justify-center text-m3-secondary dark:text-m3-secondary-dark shrink-0">
+                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                    {timeState.icon}
+                  </span>
+                </div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-xl font-bold text-gray-900 dark:text-white truncate">
+                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
                     Raag {featuredRaag.name}
                   </h2>
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-m3-secondary dark:text-m3-secondary-dark mt-1.5">
-                    <span className="material-symbols-rounded text-sm" aria-hidden="true">
-                      {timeState.icon}
-                    </span>
-                    <span>{timeState.label} · Traditional time-of-day raag</span>
-                  </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium mt-1.5 tabular-nums">
+                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium mt-0.5 truncate tabular-nums">
                     {[
+                      timeState.label,
                       featuredRaag.thaat && `${featuredRaag.thaat} thaat`,
                       featuredRaag.bandishCount != null &&
-                      `${featuredRaag.bandishCount} bandish${featuredRaag.bandishCount !== 1 ? "es" : ""
-                      }`,
+                        `${featuredRaag.bandishCount} bandish${
+                          featuredRaag.bandishCount !== 1 ? "es" : ""
+                        }`,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                 </div>
-                <div className="w-11 h-11 rounded-full bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 flex items-center justify-center text-m3-secondary dark:text-m3-secondary-dark transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-105 shrink-0">
-                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                    music_note
-                  </span>
-                </div>
+                <span
+                  aria-hidden="true"
+                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
+                >
+                  →
+                </span>
               </Link>
-            ) : null}
-
-            {/* Secondary Row: Canonical Source Books & Open Wiki Contribution */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+            ) : (
               <Link
-                href="/books"
-                className={`group flex flex-col justify-between p-5 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                href="/raags"
+                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <span
-                    className="material-symbols-rounded text-xl text-m3-primary dark:text-m3-primary-dark"
-                    aria-hidden="true"
-                  >
-                    auto_stories
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5"
-                  >
-                    →
+                <div className="w-10 h-10 rounded-full bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 flex items-center justify-center text-m3-secondary dark:text-m3-secondary-dark shrink-0">
+                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                    queue_music
                   </span>
                 </div>
-                <div>
-                  <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                    Source Books
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                    Raag Directory
                   </h2>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-snug tabular-nums">
-                    {bookCount > 0
-                      ? `${bookCount} classical reference books`
-                      : "Classical reference books"}
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate">
+                    Explore by scale &amp; thaat
                   </p>
                 </div>
+                <span
+                  aria-hidden="true"
+                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
+                >
+                  →
+                </span>
               </Link>
+            )}
 
-              {onOpenSubmit ? (
-                <button
-                  type="button"
-                  onClick={onOpenSubmit}
-                  className={`group flex flex-col justify-between p-5 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-tertiary/50 dark:hover:border-m3-tertiary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 text-left cursor-pointer ${FOCUS_RING}`}
+            {/* Canonical Source Books */}
+            <Link
+              href="/books"
+              className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+            >
+              <div className="w-10 h-10 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 flex items-center justify-center text-m3-primary dark:text-m3-primary-dark shrink-0">
+                <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                  auto_stories
+                </span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                  Source Books
+                </h2>
+                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate tabular-nums">
+                  {bookCount > 0
+                    ? `${bookCount} classical reference books`
+                    : "Classical reference books"}
+                </p>
+              </div>
+              <span
+                aria-hidden="true"
+                className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
+              >
+                →
+              </span>
+            </Link>
+
+            {/* Open Wiki Contribution */}
+            {onOpenSubmit ? (
+              <button
+                type="button"
+                onClick={onOpenSubmit}
+                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-tertiary/50 dark:hover:border-m3-tertiary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 text-left cursor-pointer ${FOCUS_RING}`}
+              >
+                <div className="w-10 h-10 rounded-full bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 flex items-center justify-center text-m3-tertiary dark:text-m3-tertiary-dark shrink-0">
+                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                    edit_note
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                    Contribute
+                  </h2>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate">
+                    Submit a bandish to the archive
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
                 >
-                  <div className="flex items-center justify-between mb-3 w-full">
-                    <span
-                      className="material-symbols-rounded text-xl text-m3-tertiary dark:text-m3-tertiary-dark"
-                      aria-hidden="true"
-                    >
-                      edit_note
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-transform duration-200 group-hover:translate-x-0.5"
-                    >
-                      →
-                    </span>
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                      Contribute
-                    </h2>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-snug">
-                      Submit a bandish to the archive
-                    </p>
-                  </div>
-                </button>
-              ) : (
-                <Link
-                  href="/raags"
-                  className={`group flex flex-col justify-between p-5 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                  →
+                </span>
+              </button>
+            ) : (
+              <Link
+                href="/raags"
+                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+              >
+                <div className="w-10 h-10 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 flex items-center justify-center text-m3-primary dark:text-m3-primary-dark shrink-0">
+                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                    queue_music
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                    Raag Directory
+                  </h2>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate">
+                    Explore by scale &amp; thaat
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <span
-                      className="material-symbols-rounded text-xl text-m3-primary dark:text-m3-primary-dark"
-                      aria-hidden="true"
-                    >
-                      queue_music
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5"
-                    >
-                      →
-                    </span>
-                  </div>
-                  <div>
-                    <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                      Raag Directory
-                    </h2>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-snug">
-                      Explore by scale &amp; thaat
-                    </p>
-                  </div>
-                </Link>
-              )}
-            </div>
+                  →
+                </span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -1098,7 +1160,7 @@ export default function WelcomeScreen({
               <Link
                 key={raag.slug}
                 href={`/raag/${raag.slug}`}
-                className={`inline-flex items-center gap-2 min-h-[44px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark px-4 py-2 rounded-full text-xs sm:text-sm font-bold tracking-wide ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                className={`inline-flex items-center gap-2 min-h-[44px] bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark px-4 py-2 rounded-full text-xs sm:text-sm font-bold tracking-wide ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
               >
                 <span>Raag {raag.name}</span>
                 {typeof raag.count === "number" && (

@@ -13,6 +13,7 @@ import { useToast } from "@/components/ToastProvider";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import FormCombobox from "@/components/FormCombobox";
 import { canViewBookScan } from "@/data/books";
+import { acquireScrollLock } from "@/utils/scrollLock";
 import {
   UserRole,
   type BandishLyricVersion,
@@ -27,7 +28,10 @@ import {
   normalizeLayArray,
   normalizeTaal,
 } from "@/utils/traditionFormatters";
-import { transliterateDevanagari } from "@/utils/devanagariTransliterator";
+import {
+  cleanDevanagariLyrics,
+  transliterateDevanagari,
+} from "@/utils/devanagariTransliterator";
 
 export interface BandishFormRecord {
   id: string;
@@ -336,15 +340,11 @@ export default function BandishFormModal({
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    const scrollbarWidth =
-      window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.paddingRight = `${scrollbarWidth}px`;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.paddingRight = "";
-      document.body.style.overflow = "";
+      releaseScrollLock();
     };
   }, [isOpen, showConfirmDelete, handleClose]);
 
@@ -396,7 +396,8 @@ export default function BandishFormModal({
     const cleanedVersions: BandishLyricVersion[] = [];
     for (const v of formVersions) {
       const lbl = (v.label || "").trim();
-      const dev = (v.devanagari || "").trim();
+      const rawDev = (v.devanagari || "").trim();
+      const dev = rawDev ? cleanDevanagariLyrics(rawDev) : "";
       const eng = (v.english || "").trim();
       if (!lbl && !dev && !eng) {
         // Ignore completely empty untouched draft tab
@@ -446,6 +447,10 @@ export default function BandishFormModal({
 
     setIsSubmitting(true);
 
+    const cleanedPrimaryDev = formDevanagari.trim()
+      ? cleanDevanagariLyrics(formDevanagari)
+      : "";
+
     const payload: Record<string, unknown> = {
       title: formTitle.trim(),
       raag: formRaag.trim(),
@@ -459,7 +464,7 @@ export default function BandishFormModal({
       source_type: formSourceType,
       lyrics: {
         english: formEnglish.trim(),
-        devanagari: formDevanagari.trim() || "",
+        devanagari: cleanedPrimaryDev,
       },
       lyric_versions: cleanedVersions,
       contributor: contributorName,
@@ -536,6 +541,10 @@ export default function BandishFormModal({
   return createPortal(
     <div className={isDarkMode ? "dark" : ""}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEdit ? "Edit Bandish" : "Add Bandish"}
+        data-modal-closing={isClosing ? "true" : undefined}
         className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 text-left"
         onClick={handleClose}
       >
@@ -812,6 +821,14 @@ export default function BandishFormModal({
                       placeholder="होली खेलन को चले कन्हैयाँ..."
                       value={formDevanagari}
                       onChange={(e) => setFormDevanagari(e.target.value)}
+                      onBlur={() => {
+                        if (/\n\s*\n/.test(formDevanagari)) {
+                          const formatted = cleanDevanagariLyrics(formDevanagari);
+                          if (formatted !== formDevanagari) {
+                            setFormDevanagari(formatted);
+                          }
+                        }
+                      }}
                       className="w-full bg-m3-surface-container dark:bg-m3-surface-high-dark text-gray-900 dark:text-white px-6 py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-gray-500 transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-400 min-h-[120px] resize-y m3-scrollbar leading-relaxed"
                       data-lenis-prevent="true"
                       onWheel={(e: React.WheelEvent) => e.stopPropagation()}
@@ -828,9 +845,11 @@ export default function BandishFormModal({
                       {formDevanagari.trim() && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setFormEnglish(transliterateDevanagari(formDevanagari))
-                          }
+                          onClick={() => {
+                            const cleaned = cleanDevanagariLyrics(formDevanagari);
+                            setFormDevanagari(cleaned);
+                            setFormEnglish(transliterateDevanagari(cleaned));
+                          }}
                           className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
                         >
                           Sync from Devanagari
@@ -1049,6 +1068,15 @@ export default function BandishFormModal({
                       onChange={(e) =>
                         updateActiveVersionField({ devanagari: e.target.value })
                       }
+                      onBlur={() => {
+                        const raw = activeAltVersion.devanagari || "";
+                        if (/\n\s*\n/.test(raw)) {
+                          const formatted = cleanDevanagariLyrics(raw);
+                          if (formatted !== raw) {
+                            updateActiveVersionField({ devanagari: formatted });
+                          }
+                        }
+                      }}
                       className="w-full bg-m3-surface-container dark:bg-m3-surface-high-dark text-gray-900 dark:text-white px-6 py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-gray-500 transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-400 min-h-[140px] resize-y m3-scrollbar leading-relaxed"
                       data-lenis-prevent="true"
                       onWheel={(e: React.WheelEvent) => e.stopPropagation()}
@@ -1065,13 +1093,15 @@ export default function BandishFormModal({
                       {(activeAltVersion.devanagari || "").trim() && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            const cleaned = cleanDevanagariLyrics(
+                              activeAltVersion.devanagari || ""
+                            );
                             updateActiveVersionField({
-                              english: transliterateDevanagari(
-                                activeAltVersion.devanagari || ""
-                              ),
-                            })
-                          }
+                              devanagari: cleaned,
+                              english: transliterateDevanagari(cleaned),
+                            });
+                          }}
                           className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
                         >
                           Sync from Devanagari

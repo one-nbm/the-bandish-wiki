@@ -9,6 +9,7 @@ import SmoothScrolling from "@/components/SmoothScrolling";
 import { BookTransitionProvider } from "@/components/BookTransitionContext";
 import { ToastProvider } from "@/components/ToastProvider";
 import { PreferencesProvider } from "@/components/PreferencesProvider";
+import ModalBackdropStage from "@/components/ModalBackdropStage";
 import "./globals.css";
 
 const googleSans = Google_Sans_Flex({
@@ -86,13 +87,15 @@ export default function RootLayout({
           <ToastProvider>
             <PreferencesProvider>
               <SmoothScrolling>
-                <Navbar>
-                  <AuthButton />
-                </Navbar>
+                <ModalBackdropStage>
+                  <Navbar>
+                    <AuthButton />
+                  </Navbar>
 
-                <BookTransitionProvider>
-                  {children}
-                </BookTransitionProvider>
+                  <BookTransitionProvider>
+                    {children}
+                  </BookTransitionProvider>
+                </ModalBackdropStage>
                 <SpeedInsights />
               </SmoothScrolling>
             </PreferencesProvider>

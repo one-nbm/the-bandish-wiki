@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import AuthFormCard from "./AuthFormCard";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface SignInModalProps {
   /** Optional button label override (defaults to "Sign In"). */
@@ -35,6 +36,7 @@ export default function SignInModal({
 
   const [isOpen, setIsOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const [morphStyle, setMorphStyle] = useState<React.CSSProperties>({});
 
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -70,6 +72,7 @@ export default function SignInModal({
       originRectRef.current = null;
     }
 
+    setIsClosing(false);
     setMorphStyle(computeTransformFromOrigin(originRectRef.current));
     setIsOpen(true);
 
@@ -82,11 +85,13 @@ export default function SignInModal({
   };
 
   const closeModal = useCallback(() => {
+    setIsClosing(true);
     setIsVisible(false);
     setMorphStyle(computeTransformFromOrigin(originRectRef.current));
     setTimeout(() => {
       setIsOpen(false);
-      triggerRef.current?.focus();
+      setIsClosing(false);
+      triggerRef.current?.focus({ preventScroll: true });
     }, 260);
   }, [computeTransformFromOrigin]);
 
@@ -94,8 +99,7 @@ export default function SignInModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -126,7 +130,7 @@ export default function SignInModal({
     }, 60);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
       clearTimeout(focusTimer);
     };
@@ -163,6 +167,7 @@ export default function SignInModal({
             role="dialog"
             aria-modal="true"
             aria-label="Sign in to The Bandish Wiki"
+            data-modal-closing={isClosing ? "true" : undefined}
           >
             {/* Backdrop — no transform on blur container */}
             <div

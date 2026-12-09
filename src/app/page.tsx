@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import Fuse from "fuse.js";
 import { createClient } from "@/utils/supabase/client";
@@ -22,6 +23,7 @@ import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { useToast } from "@/components/ToastProvider";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { sanitizeBandishScans } from "@/data/books";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 // Keyboard navigation: breathing room kept between a highlighted card and the sticky header / viewport bottom
 const KB_SCROLL_TOP_GAP = 36;
@@ -259,15 +261,8 @@ export default function Home() {
 
   // Lock Background Scrolling
   useEffect(() => {
-    if (selectedBandish || isInfoOpen || isAddOpen || editingBandish) {
-      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.paddingRight = "";
-      document.body.style.overflow = "";
-    }
-    return () => { document.body.style.paddingRight = ""; document.body.style.overflow = ""; };
+    if (!(selectedBandish || isInfoOpen || isAddOpen || editingBandish)) return;
+    return acquireScrollLock();
   }, [selectedBandish, isInfoOpen, isAddOpen, editingBandish]);
 
   const topRaags = useMemo(() => {
@@ -303,7 +298,9 @@ export default function Home() {
       if (bk && bk.toLowerCase() !== "n/a") {
         booksSet.add(bk.split(",")[0].trim().toLowerCase());
       }
-      const hasAudio = Array.isArray(b.youtube_renditions) && b.youtube_renditions.length > 0;
+      const renditions = Array.isArray(b.youtube_renditions) ? b.youtube_renditions : [];
+      const renditionCount = renditions.length;
+      const hasAudio = renditionCount > 0;
       if (hasAudio) audioCount += 1;
 
       const devRaw = (b.lyrics?.devanagari || "").trim();
@@ -312,6 +309,18 @@ export default function Home() {
         const devLines = devRaw.split(/\n+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 2);
         const engLines = engRaw.split(/\n+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 2);
         if (devLines.length > 0 && engLines.length > 0) {
+          const seenArtists = new Set<string>();
+          const renditionArtists: string[] = [];
+          for (const item of renditions) {
+            const rawArtist = typeof item?.artist === "string" ? item.artist.trim() : "";
+            if (!rawArtist) continue;
+            const artistKey = rawArtist.toLowerCase();
+            if (!seenArtists.has(artistKey)) {
+              seenArtists.add(artistKey);
+              renditionArtists.push(rawArtist);
+            }
+          }
+
           samples.push({
             id: String(b.id),
             title: b.title || "",
@@ -320,6 +329,8 @@ export default function Home() {
             composer: b.composer || null,
             book: b.book || null,
             hasAudio,
+            renditionCount,
+            renditionArtists,
             devanagariLines: devLines,
             englishLines: engLines,
           });
@@ -327,8 +338,11 @@ export default function Home() {
       }
     }
 
-    // Prefer recorded & attributed samples first, sorted deterministically by ID
+    // Prefer recorded & well-documented samples first, sorted deterministically by ID
     samples.sort((a, b) => {
+      const aFeatured = (a.renditionCount ?? 0) >= 3 ? 1 : 0;
+      const bFeatured = (b.renditionCount ?? 0) >= 3 ? 1 : 0;
+      if (aFeatured !== bFeatured) return bFeatured - aFeatured;
       if (a.hasAudio !== b.hasAudio) return a.hasAudio ? -1 : 1;
       return a.id.localeCompare(b.id);
     });
@@ -1261,8 +1275,15 @@ export default function Home() {
           </AnimatePresence>
 
       {/* --- INFO MODAL --- */}
-      {isInfoOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" onClick={closeInfoModal}>
+      {isMounted && isInfoOpen && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="How to use this Wiki"
+          data-modal-closing={isInfoClosing ? "true" : undefined}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          onClick={closeInfoModal}
+        >
           <div className={`absolute inset-0 bg-gray-900/20 dark:bg-black/60 backdrop-blur-sm ${isInfoClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'}`}></div>
           <div className={`relative w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-gray-100 dark:border-m3-surface-high-dark overflow-hidden flex flex-col ${isInfoClosing ? 'animate-modal-exit' : 'animate-modal-enter'}`} onClick={(e) => e.stopPropagation()}>
             <ReactLenis 
@@ -1348,7 +1369,8 @@ export default function Home() {
               </div>
             </ReactLenis>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
 
@@ -1410,8 +1432,14 @@ export default function Home() {
       </AnimatePresence>
 
       {/* --- CUSTOM CONFIRM DIALOG --- */}
-      {confirmDialog && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6" onClick={() => setConfirmDialog(null)}>
+      {isMounted && confirmDialog && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmation dialog"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6"
+          onClick={() => setConfirmDialog(null)}
+        >
           <div className="absolute inset-0 bg-gray-900/20 dark:bg-black/60 backdrop-blur-sm animate-backdrop-enter"></div>
           <div className="relative w-full max-w-sm bg-m3-surface dark:bg-m3-surface-dark rounded-[2.5rem] p-8 border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter text-center" onClick={(e) => e.stopPropagation()}>
             <span className="material-symbols-rounded text-5xl text-m3-error dark:text-m3-error-dark mb-4">warning</span>
@@ -1422,7 +1450,8 @@ export default function Home() {
               <button onClick={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }} className="px-6 py-3 rounded-full font-bold text-white dark:text-gray-900 bg-m3-error dark:bg-m3-error-dark hover:opacity-90 transition-opacity">Delete</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Integrated Public Bandish Submission Modal */}

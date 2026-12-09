@@ -8,6 +8,7 @@ import {
   type RoleApplicationRecord,
 } from "@/app/actions";
 import { useToast } from "./ToastProvider";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface RoleApplicationModalProps {
   isOpen: boolean;
@@ -41,16 +42,25 @@ export default function RoleApplicationModal({
   const [loadingApps, setLoadingApps] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
 
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const idPrefix = useId();
+
+  const handleRequestClose = useCallback(() => {
+    setIsClosing(true);
+    setIsVisible(false);
+    setTimeout(() => {
+      setIsClosing(false);
+      onClose();
+    }, 220);
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
     const raf = requestAnimationFrame(() => setIsVisible(true));
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     const loadApps = async () => {
       setLoadingApps(true);
@@ -65,8 +75,7 @@ export default function RoleApplicationModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        setIsVisible(false);
-        setTimeout(onClose, 220);
+        handleRequestClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -75,18 +84,11 @@ export default function RoleApplicationModal({
     return () => {
       active = false;
       cancelAnimationFrame(raf);
-      document.body.style.overflow = prevOverflow;
+      releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDown);
       clearTimeout(timer);
     };
-  }, [isOpen, onClose]);
-
-  const handleRequestClose = useCallback(() => {
-    setIsVisible(false);
-    setTimeout(() => {
-      onClose();
-    }, 220);
-  }, [onClose]);
+  }, [isOpen, handleRequestClose]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,6 +139,7 @@ export default function RoleApplicationModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={`${idPrefix}-title`}
+      data-modal-closing={isClosing ? "true" : undefined}
     >
       {/* Backdrop — no transform on blur element */}
       <div

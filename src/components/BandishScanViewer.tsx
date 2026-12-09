@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useTheme } from "@/app/ThemeProvider";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface BandishScanViewerProps {
   scanImageUrl: string;
@@ -111,13 +112,7 @@ export function BandishScanViewer({
   useEffect(() => {
     if (!isExpanded) return;
 
-    const prevOverflow = document.body.style.overflow;
-    const prevPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     // Move focus into the dialog
     const focusTimer = setTimeout(() => {
@@ -152,8 +147,7 @@ export function BandishScanViewer({
     return () => {
       clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = prevOverflow;
-      document.body.style.paddingRight = prevPaddingRight;
+      releaseScrollLock();
     };
   }, [isExpanded, closeLightbox]);
 
@@ -442,6 +436,7 @@ export function BandishScanViewer({
               role="dialog"
               aria-modal="true"
               aria-labelledby={dialogTitleId}
+              data-modal-closing={isClosing ? "true" : undefined}
               onClick={closeLightbox}
             >
               {/* Separate blur backdrop without transform */}

@@ -17,7 +17,10 @@ import {
   updateBandishSecurely,
   submitOcrCorrectionReport,
 } from "@/app/actions";
-import { transliterateDevanagari } from "@/utils/devanagariTransliterator";
+import {
+  cleanDevanagariLyrics,
+  transliterateDevanagari,
+} from "@/utils/devanagariTransliterator";
 
 interface OcrCorrectionModalProps {
   bandishId: string;
@@ -183,18 +186,21 @@ export default function OcrCorrectionModal({
 
   const handleAutoTransliterate = () => {
     if (!devanagari.trim()) return;
-    setEnglish(transliterateDevanagari(devanagari));
+    const cleaned = cleanDevanagariLyrics(devanagari);
+    setDevanagari(cleaned);
+    setEnglish(transliterateDevanagari(cleaned));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    const cleanedDevanagari = devanagari.trim() ? cleanDevanagariLyrics(devanagari) : "";
 
     try {
       if (isAdmin) {
         const result = await updateBandishSecurely(bandishId, {
           lyrics: {
-            devanagari: devanagari.trim(),
+            devanagari: cleanedDevanagari,
             english: english.trim(),
           },
           source_type: markHumanVerified ? "human" : "ocr",
@@ -393,6 +399,14 @@ export default function OcrCorrectionModal({
                       rows={5}
                       value={devanagari}
                       onChange={(e) => setDevanagari(e.target.value)}
+                      onBlur={() => {
+                        if (/\n\s*\n/.test(devanagari)) {
+                          const formatted = cleanDevanagariLyrics(devanagari);
+                          if (formatted !== devanagari) {
+                            setDevanagari(formatted);
+                          }
+                        }
+                      }}
                       className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-4 py-3 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark text-base leading-relaxed focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark"
                     />
                   </div>

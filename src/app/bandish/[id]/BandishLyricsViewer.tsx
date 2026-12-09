@@ -384,7 +384,7 @@ export default function BandishLyricsViewer({
                 </div>
                 <p
                   lang="hi"
-                  className={`text-gray-900 dark:text-white ${fontSizeClass} leading-[1.8] whitespace-pre-wrap font-medium transition-[font-size] duration-150`}
+                  className={`text-gray-900 dark:text-white ${fontSizeClass} leading-[1.8] whitespace-pre-wrap font-medium break-words [overflow-wrap:anywhere] transition-[font-size] duration-150`}
                 >
                   {activeDevanagari}
                 </p>
@@ -400,7 +400,7 @@ export default function BandishLyricsViewer({
                   <CopyButton textToCopy={activeEnglish} label="Copy transliterated lyrics" />
                 </div>
                 <p
-                  className={`text-gray-900 dark:text-white ${fontSizeClass} leading-[1.8] whitespace-pre-wrap font-medium transition-[font-size] duration-150`}
+                  className={`text-gray-900 dark:text-white ${fontSizeClass} leading-[1.8] whitespace-pre-wrap font-medium break-words [overflow-wrap:anywhere] transition-[font-size] duration-150`}
                 >
                   {activeEnglish}
                 </p>

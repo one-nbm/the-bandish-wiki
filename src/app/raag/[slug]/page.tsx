@@ -434,11 +434,11 @@ export default async function RaagPage({
                 <Link
                   href={`/bandish/${b.id}`}
                   key={b.id}
-                  className="group bg-white dark:bg-m3-surface-container-dark p-5 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark transition-all duration-200 hover:-translate-y-0.5 flex justify-between items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                  className="group bg-white dark:bg-m3-surface-container-dark p-5 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark transition-all duration-200 hover:-translate-y-0.5 flex justify-between items-center gap-3 overflow-hidden min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-gray-900 dark:text-white text-lg group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors text-balance">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <h3 className="font-bold text-gray-900 dark:text-white text-lg group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors break-words [overflow-wrap:anywhere] line-clamp-2">
                         {b.title}
                       </h3>
                       {b.raag_ang && (
