@@ -9,6 +9,7 @@ import SmoothScrolling from "@/components/SmoothScrolling";
 import { BookTransitionProvider } from "@/components/BookTransitionContext";
 import { ToastProvider } from "@/components/ToastProvider";
 import { PreferencesProvider } from "@/components/PreferencesProvider";
+import { GlobalPlayerProvider } from "@/components/GlobalPlayerProvider";
 import ModalBackdropStage from "@/components/ModalBackdropStage";
 import "./globals.css";
 
@@ -86,18 +87,20 @@ export default function RootLayout({
         <ThemeProvider>
           <ToastProvider>
             <PreferencesProvider>
-              <SmoothScrolling>
-                <ModalBackdropStage>
-                  <Navbar>
-                    <AuthButton />
-                  </Navbar>
+              <GlobalPlayerProvider>
+                <SmoothScrolling>
+                  <ModalBackdropStage>
+                    <Navbar>
+                      <AuthButton />
+                    </Navbar>
 
-                  <BookTransitionProvider>
-                    {children}
-                  </BookTransitionProvider>
-                </ModalBackdropStage>
-                <SpeedInsights />
-              </SmoothScrolling>
+                    <BookTransitionProvider>
+                      {children}
+                    </BookTransitionProvider>
+                  </ModalBackdropStage>
+                  <SpeedInsights />
+                </SmoothScrolling>
+              </GlobalPlayerProvider>
             </PreferencesProvider>
           </ToastProvider>
         </ThemeProvider>

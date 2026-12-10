@@ -898,7 +898,7 @@ export default function WelcomeScreen({
         aria-label="Featured composition"
         onPointerMove={handleFeaturedPointerMove}
         onPointerLeave={handleFeaturedPointerLeave}
-        className="relative overflow-hidden w-full bg-m3-surface-container dark:bg-m3-surface-container-dark border-y border-m3-surface-high dark:border-m3-surface-high-dark"
+        className="relative overflow-hidden w-full bg-[#EAE2F2] dark:bg-m3-surface-container-dark border-y border-m3-primary/15 dark:border-m3-surface-high-dark"
       >
         {/* Subtle mouse-only tonal spotlight tracking pointer */}
         <div
@@ -1057,7 +1057,7 @@ export default function WelcomeScreen({
               </div>
 
               {/* Open Companion Column (Hairline Rule Only, One Highlighted Listen CTA) */}
-              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-8 lg:gap-9 pt-8 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-surface-high dark:border-m3-surface-high-dark self-stretch">
+              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-8 lg:gap-9 pt-8 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark self-stretch">
                 <div className="space-y-2">
                   <p className="text-xs font-bold text-gray-600 dark:text-gray-400">
                     Attribution
@@ -1110,7 +1110,7 @@ export default function WelcomeScreen({
                           ? ` featuring ${featuredArtists.slice(0, 4).join(", ")}`
                           : ""
                       }`}
-                      className={`group/listen w-full sm:w-auto lg:w-full max-w-sm flex items-center gap-3.5 min-h-[56px] px-6 py-3 rounded-full bg-m3-secondary/14 dark:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
+                      className={`group/listen w-full sm:w-auto lg:w-full max-w-sm flex items-center gap-3.5 min-h-[56px] px-6 py-3 rounded-full bg-m3-surface/85 dark:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                     >
                       <span
                         className="material-symbols-rounded text-2xl shrink-0"
@@ -1184,29 +1184,29 @@ export default function WelcomeScreen({
               <span className="sr-only">Loading featured bandish excerpt...</span>
               <div className="lg:col-span-7 space-y-5">
                 <div className="space-y-2.5">
-                  <div className="h-9 w-3/4 rounded-full bg-m3-surface-high/80 dark:bg-m3-surface-high-dark" />
-                  <div className="h-4 w-1/2 rounded-full bg-m3-surface-high/55 dark:bg-m3-surface-high-dark/70" />
+                  <div className="h-9 w-3/4 rounded-full bg-m3-primary/14 dark:bg-m3-surface-high-dark" />
+                  <div className="h-4 w-1/2 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/70" />
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="h-5 w-24 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
-                  <div className="h-5 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70" />
-                  <div className="h-5 w-28 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
+                  <div className="h-5 w-24 rounded-full bg-m3-primary/12 dark:bg-m3-surface-high-dark" />
+                  <div className="h-5 w-20 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/70" />
+                  <div className="h-5 w-28 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/60" />
                 </div>
                 <div className="space-y-3 pt-4">
-                  <div className="h-7 w-5/6 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
-                  <div className="h-7 w-3/4 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark/80" />
-                  <div className="h-6 w-4/5 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
-                  <div className="h-6 w-2/3 rounded-full bg-m3-surface-high/40 dark:bg-m3-surface-high-dark/50" />
+                  <div className="h-7 w-5/6 rounded-full bg-m3-primary/12 dark:bg-m3-surface-high-dark" />
+                  <div className="h-7 w-3/4 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/80" />
+                  <div className="h-6 w-4/5 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/60" />
+                  <div className="h-6 w-2/3 rounded-full bg-m3-primary/8 dark:bg-m3-surface-high-dark/50" />
                 </div>
               </div>
-              <div className="lg:col-span-5 space-y-6 pt-2 lg:pl-12 lg:border-l border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col justify-between">
+              <div className="lg:col-span-5 space-y-6 pt-2 lg:pl-12 lg:border-l border-m3-primary/15 dark:border-m3-surface-high-dark flex flex-col justify-between">
                 <div className="space-y-2">
-                  <div className="h-3.5 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/60" />
-                  <div className="h-5 w-48 rounded-full bg-m3-surface-high/65 dark:bg-m3-surface-high-dark" />
+                  <div className="h-3.5 w-20 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/60" />
+                  <div className="h-5 w-48 rounded-full bg-m3-primary/12 dark:bg-m3-surface-high-dark" />
                 </div>
                 <div className="space-y-3 max-w-sm">
-                  <div className="h-14 w-full rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark" />
-                  <div className="h-6 w-36 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
+                  <div className="h-14 w-full rounded-full bg-m3-primary/12 dark:bg-m3-surface-high-dark" />
+                  <div className="h-6 w-36 rounded-full bg-m3-primary/10 dark:bg-m3-surface-high-dark/60" />
                 </div>
               </div>
             </div>

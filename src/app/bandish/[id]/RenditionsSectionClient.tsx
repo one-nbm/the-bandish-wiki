@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { UserRole } from "@/app/actions";
+import { useGlobalPlayer } from "@/components/GlobalPlayerProvider";
 import AddRenditionModal from "./AddRenditionModal";
 import EditRenditionModal from "./EditRenditionModal";
 import { BandishRendition, BandishSummary } from "./RenditionFormModal";
 import {
   extractYouTubeId,
-  getYouTubeEmbedUrl,
   getYouTubeThumbnailUrl,
 } from "@/utils/youtube";
 
@@ -28,22 +28,18 @@ export default function RenditionsSectionClient({
 }: RenditionsSectionClientProps) {
   const isAdmin = role === "admin";
   const canContribute = role === "admin" || role === "contributor";
-
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  const [isMinimized, setIsMinimized] = useState(false);
+  const { activeBandish, activeIndex, activeRendition, playQueue } =
+    useGlobalPlayer();
 
   const playRendition = useCallback(
     (index: number) => {
-      if (index < 0 || index >= renditions.length) return;
-      const target = renditions[index];
-      if (!extractYouTubeId(target.url)) {
-        window.open(target.url, "_blank", "noopener,noreferrer");
-        return;
-      }
-      setActiveIndex(index);
-      setIsMinimized(false);
+      playQueue(
+        { id: bandish.id, title: bandish.title },
+        renditions,
+        index
+      );
     },
-    [renditions]
+    [playQueue, bandish.id, bandish.title, renditions]
   );
 
   // Listen for Hero "Listen" trigger so users can start listening without leaving the lyrics
@@ -58,22 +54,15 @@ export default function RenditionsSectionClient({
       window.removeEventListener("bandish:play-first-rendition", handlePlayFirst);
   }, [renditions, playRendition]);
 
-  const activeRendition =
-    activeIndex !== null && activeIndex < renditions.length
-      ? renditions[activeIndex]
-      : null;
-  const activeEmbedUrl = activeRendition
-    ? getYouTubeEmbedUrl(activeRendition.url, true)
-    : null;
+  const isThisBandishPlaying = activeBandish?.id === bandish.id;
 
   return (
-    <>
-      <section
-        id="renditions"
-        className={`mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28 ${
-          activeRendition ? "pb-32 sm:pb-28" : ""
-        }`}
-      >
+    <section
+      id="renditions"
+      className={`mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28 ${
+        activeRendition ? "pb-32 sm:pb-28" : ""
+      }`}
+    >
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
             <span
@@ -99,7 +88,7 @@ export default function RenditionsSectionClient({
             {renditions.map((video, index) => {
               const videoId = extractYouTubeId(video.url);
               const thumbUrl = videoId ? getYouTubeThumbnailUrl(videoId) : null;
-              const isPlaying = activeIndex === index;
+              const isPlaying = isThisBandishPlaying && activeIndex === index;
               const cardKey = `${video.url}-${index}`;
 
               return (
@@ -173,7 +162,7 @@ export default function RenditionsSectionClient({
                             <span className="material-symbols-rounded text-sm" aria-hidden="true">
                               graphic_eq
                             </span>
-                            Now playing in dock
+                            Now playing
                           </span>
                         )}
                       </button>
@@ -284,124 +273,5 @@ export default function RenditionsSectionClient({
           </div>
         )}
       </section>
-
-      {/* Docked Inline Audio/Video Player (z-30: above base z-10, below sticky z-40 header & z-50 modals) */}
-      {activeRendition && activeEmbedUrl && (
-        <aside
-          aria-label={`Inline player: ${activeRendition.artist}`}
-          data-lenis-prevent="true"
-          className="bandish-audio-embed fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-1.5rem)] max-w-xl bg-white dark:bg-m3-surface-container-dark border-2 border-m3-primary/40 dark:border-m3-primary-dark/40 rounded-[1.75rem] overflow-hidden"
-        >
-          {/* Compact Control Bar */}
-          <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-m3-surface-container/70 dark:bg-m3-surface-dark/80 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-xl shrink-0"
-                style={{ fontVariationSettings: '"FILL" 1' }}
-                aria-hidden="true"
-              >
-                graphic_eq
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                  {activeRendition.artist}
-                </p>
-                <p className="text-xs text-gray-600 dark:text-gray-400 truncate">
-                  {bandish.title}
-                  {activeRendition.year ? ` · ${activeRendition.year}` : ""}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              {renditions.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Previous rendition"
-                    onClick={() =>
-                      playRendition(
-                        activeIndex! > 0 ? activeIndex! - 1 : renditions.length - 1
-                      )
-                    }
-                    className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors"
-                  >
-                    <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                      skip_previous
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next rendition"
-                    onClick={() =>
-                      playRendition(
-                        activeIndex! < renditions.length - 1 ? activeIndex! + 1 : 0
-                      )
-                    }
-                    className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors"
-                  >
-                    <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                      skip_next
-                    </span>
-                  </button>
-                </>
-              )}
-
-              <a
-                href={activeRendition.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open current rendition on YouTube"
-                title="Open on YouTube"
-                className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors"
-              >
-                <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                  open_in_new
-                </span>
-              </a>
-
-              <button
-                type="button"
-                aria-label={isMinimized ? "Expand video player" : "Minimize video player"}
-                aria-expanded={!isMinimized}
-                onClick={() => setIsMinimized((v) => !v)}
-                className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors"
-              >
-                <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                  {isMinimized ? "expand_less" : "expand_more"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                aria-label="Close inline player"
-                onClick={() => setActiveIndex(null)}
-                className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full text-gray-700 dark:text-gray-200 hover:bg-m3-error/15 hover:text-m3-error dark:hover:text-m3-error-dark transition-colors"
-              >
-                <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Privacy-enhanced YouTube iframe (collapsed visually when minimized so audio keeps playing) */}
-          <div
-            className={`w-full bg-black transition-[height] duration-200 overflow-hidden ${
-              isMinimized ? "h-0" : "aspect-video max-h-[240px]"
-            }`}
-          >
-            <iframe
-              key={activeEmbedUrl}
-              src={activeEmbedUrl}
-              title={`${activeRendition.artist} — ${bandish.title}`}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              className="w-full h-full border-0"
-            />
-          </div>
-        </aside>
-      )}
-    </>
   );
 }
