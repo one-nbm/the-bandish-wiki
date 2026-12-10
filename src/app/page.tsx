@@ -940,7 +940,7 @@ export default function Home() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10, transition: { duration: 0.2 } }}
-                className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"
+                className="w-full"
               >
                 <WelcomeScreen
                   query={query}
@@ -979,6 +979,7 @@ export default function Home() {
                   topRaags={topRaags}
                   liveMatches={heroLiveSearch.matches}
                   liveMatchTotal={heroLiveSearch.total}
+                  deferredQuery={deferredQuery}
                   searchInputRef={searchInputRef}
                 />
               </motion.div>
@@ -1321,7 +1322,7 @@ export default function Home() {
                     Keyboard Navigation
                   </h3>
                   <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Press <kbd className={KBD_CAP_CLASS}>↓</kbd> in the search bar, or anywhere on the page, to start browsing. Use <kbd className={KBD_CAP_CLASS}>↑</kbd> <kbd className={KBD_CAP_CLASS}>↓</kbd> to move through a column and <kbd className={KBD_CAP_CLASS}>←</kbd> <kbd className={KBD_CAP_CLASS}>→</kbd> to jump between columns, then press <kbd className={KBD_CAP_CLASS}>Enter</kbd> to open the highlighted bandish. <kbd className={KBD_CAP_CLASS}>Esc</kbd> clears the highlight and <kbd className={KBD_CAP_CLASS}>Ctrl</kbd>+<kbd className={KBD_CAP_CLASS}>K</kbd> jumps back to search.
+                    Type anything in the home or browse search bar for instant fuzzy matching across titles, raags, taals, and composers. Once browsing cards, press <kbd className={KBD_CAP_CLASS}>↓</kbd> to step into the grid, use <kbd className={KBD_CAP_CLASS}>↑</kbd> <kbd className={KBD_CAP_CLASS}>↓</kbd> and <kbd className={KBD_CAP_CLASS}>←</kbd> <kbd className={KBD_CAP_CLASS}>→</kbd> to move across columns, and press <kbd className={KBD_CAP_CLASS}>Enter</kbd> to open the highlighted bandish. <kbd className={KBD_CAP_CLASS}>Esc</kbd> clears highlights or closes popovers, and <kbd className={KBD_CAP_CLASS}>Ctrl</kbd>+<kbd className={KBD_CAP_CLASS}>K</kbd> jumps back to search.
                   </p>
                 </div>
 

@@ -2,9 +2,12 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
 import { usePreferences } from "./PreferencesProvider";
+import { slugifyBookTitle } from "@/data/books";
+import HeroSamayBackdrop from "./HeroSamayBackdrop";
 
 interface RaagRecord {
   name: string;
@@ -53,7 +56,11 @@ const FOCUS_RING =
 const SPRING_TRANSITION =
   "transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]";
 
-const STARTER_QUERIES = ["Yaman", "Tintaal", "Sadarang"] as const;
+const STARTER_QUERIES: ReadonlyArray<{ label: string; term: string }> = [
+  { label: "Raag Yaman", term: "Yaman" },
+  { label: "Tintaal (taal)", term: "Tintaal" },
+  { label: "Sadarang (composer)", term: "Sadarang" },
+];
 
 function getSamayFromHour(hour: number) {
   if (hour >= 5 && hour < 12) {
@@ -108,6 +115,7 @@ type WelcomeScreenProps = {
   topRaags?: TopRaagCount[];
   liveMatches?: HeroSearchMatch[];
   liveMatchTotal?: number;
+  deferredQuery?: string;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
 };
 
@@ -142,9 +150,11 @@ export default function WelcomeScreen({
   topRaags = [],
   liveMatches = [],
   liveMatchTotal = 0,
+  deferredQuery,
   searchInputRef,
 }: WelcomeScreenProps) {
-  const { language } = usePreferences();
+  const router = useRouter();
+  const { language, setLanguage } = usePreferences();
 
   const isMounted = useSyncExternalStore(
     emptySubscribe,
@@ -159,6 +169,45 @@ export default function WelcomeScreen({
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [activeMatchIdx, setActiveMatchIdx] = useState(-1);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+  const featuredSheenRef = useRef<HTMLDivElement>(null);
+  const sheenRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (sheenRafRef.current !== null) {
+        cancelAnimationFrame(sheenRafRef.current);
+      }
+    };
+  }, []);
+
+  const handleFeaturedPointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const card = e.currentTarget;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (sheenRafRef.current !== null) {
+      cancelAnimationFrame(sheenRafRef.current);
+    }
+    sheenRafRef.current = requestAnimationFrame(() => {
+      const sheen = featuredSheenRef.current;
+      if (!sheen) return;
+      const rect = card.getBoundingClientRect();
+      sheen.style.setProperty("--sx", `${Math.round(clientX - rect.left)}px`);
+      sheen.style.setProperty("--sy", `${Math.round(clientY - rect.top)}px`);
+      sheen.style.opacity = "1";
+      sheenRafRef.current = null;
+    });
+  }, []);
+
+  const handleFeaturedPointerLeave = useCallback(() => {
+    if (sheenRafRef.current !== null) {
+      cancelAnimationFrame(sheenRafRef.current);
+      sheenRafRef.current = null;
+    }
+    if (featuredSheenRef.current) {
+      featuredSheenRef.current.style.opacity = "0";
+    }
+  }, []);
 
   const isMac =
     isMounted && typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
@@ -310,38 +359,74 @@ export default function WelcomeScreen({
     if (featuredArtists.length === 0) {
       return "Reference audio & video recordings";
     }
-    if (featuredArtists.length <= 2) {
+    if (featuredArtists.length === 1) {
+      return featuredArtists[0];
+    }
+    if (featuredArtists.length === 2) {
       return featuredArtists.join(" · ");
     }
-    return `${featuredArtists.slice(0, 2).join(", ")} & ${featuredArtists.length - 2} more`;
+    return `${featuredArtists[0]} & ${featuredArtists.length - 1} more`;
   }, [featuredArtists]);
 
   const featuredSampleRaagSlug = featuredSample
     ? raagSlugMap[featuredSample.raag.trim().toLowerCase()]?.slug ||
-    slugifyRaagFallback(featuredSample.raag)
+      (raagsError ? "" : slugifyRaagFallback(featuredSample.raag))
     : "";
 
+  const featuredSampleComposer =
+    featuredSample?.composer && featuredSample.composer.toLowerCase() !== "unknown"
+      ? featuredSample.composer.trim()
+      : null;
+
+  const featuredSampleBook =
+    featuredSample?.book && featuredSample.book.toLowerCase() !== "n/a"
+      ? featuredSample.book.trim()
+      : null;
+
+  const featuredSampleBookSlug = featuredSampleBook
+    ? slugifyBookTitle(featuredSampleBook.split(",")[0].trim())
+    : null;
+
   const popularRaags = useMemo(() => {
-    if (!topRaags || topRaags.length === 0) {
-      return FALLBACK_POPULAR_RAAGS;
+    const activeSamayKey = featuredRaag?.name?.trim().toLowerCase();
+    if (archiveError) {
+      return [];
     }
-    return topRaags.slice(0, 6).map((item) => {
-      const matched = raagSlugMap[item.name.trim().toLowerCase()];
-      return {
-        name: matched?.name || item.name,
-        slug: matched?.slug || slugifyRaagFallback(item.name),
-        count: item.count,
-      };
-    });
-  }, [topRaags, raagSlugMap]);
+    if (!topRaags || topRaags.length === 0) {
+      return FALLBACK_POPULAR_RAAGS.filter(
+        (item) => item.name.trim().toLowerCase() !== activeSamayKey
+      ).slice(0, 3);
+    }
+    return topRaags
+      .filter((item) => item.name.trim().toLowerCase() !== activeSamayKey)
+      .slice(0, 3)
+      .map((item) => {
+        const matched = raagSlugMap[item.name.trim().toLowerCase()];
+        return {
+          name: matched?.name || item.name,
+          slug: matched?.slug || slugifyRaagFallback(item.name),
+          count: item.count,
+        };
+      });
+  }, [archiveError, topRaags, raagSlugMap, featuredRaag]);
 
   const trimmedQuery = query.trim();
+  const settledQuery = (deferredQuery ?? query).trim();
+  const isSearchPending = trimmedQuery.length > 0 && trimmedQuery !== settledQuery;
   const showLivePopover = isSearchFocused && trimmedQuery.length > 0;
   const clampedActiveIdx =
     activeMatchIdx >= liveMatches.length ? -1 : activeMatchIdx;
+  const activeOptionId =
+    clampedActiveIdx >= 0 && liveMatches[clampedActiveIdx]
+      ? `welcome-match-${liveMatches[clampedActiveIdx].id}`
+      : undefined;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSearchPending && trimmedQuery.length > 0 && liveMatchTotal === 0) {
+      setIsSearchFocused(true);
+      return;
+    }
     setIsSearchFocused(false);
     setActiveMatchIdx(-1);
     onStartBrowsing();
@@ -349,17 +434,18 @@ export default function WelcomeScreen({
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape") {
-      if (trimmedQuery.length > 0) {
-        e.preventDefault();
+      e.preventDefault();
+      if (showLivePopover) {
+        setIsSearchFocused(false);
+        setActiveMatchIdx(-1);
+      } else if (trimmedQuery.length > 0) {
         setQuery("");
         setActiveMatchIdx(-1);
-      } else {
-        setIsSearchFocused(false);
       }
       return;
     }
 
-    if (!showLivePopover || liveMatches.length === 0) return;
+    if (!showLivePopover || isSearchPending || liveMatches.length === 0) return;
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -370,612 +456,791 @@ export default function WelcomeScreen({
     } else if (e.key === "Enter" && clampedActiveIdx >= 0 && liveMatches[clampedActiveIdx]) {
       e.preventDefault();
       const chosen = liveMatches[clampedActiveIdx];
-      window.location.assign(`/bandish/${chosen.id}`);
+      setIsSearchFocused(false);
+      router.push(`/bandish/${chosen.id}`);
     }
   };
 
-  const attributionText = featuredSample
-    ? [
-      featuredSample.composer && featuredSample.composer.toLowerCase() !== "unknown"
-        ? featuredSample.composer
-        : null,
-      featuredSample.book && featuredSample.book.toLowerCase() !== "n/a"
-        ? featuredSample.book
-        : null,
-    ]
-      .filter(Boolean)
-      .join(" · ")
-    : "";
+  const handleStarterChipClick = (term: string) => {
+    setQuery(term);
+    setActiveMatchIdx(-1);
+    setIsSearchFocused(true);
+    searchInputRef.current?.focus();
+  };
+
+  const scrollToSpotlight = useCallback(() => {
+    const target = document.getElementById("welcome-spotlight");
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const isEnglishPrimary = language === "english";
 
   return (
-    <div className="pt-4 sm:pt-8 md:pt-10 pb-12 sm:pb-16 relative">
-      <div className="w-full max-w-5xl mx-auto flex flex-col items-center text-center">
-        {/* Hero Title & Grounded Editorial Explanation */}
-        <motion.h1
-          layoutId="app-title"
-          transition={{ type: "spring", stiffness: 320, damping: 32 }}
-          className="text-[2.25rem] sm:text-5xl md:text-6xl font-black text-gray-900 dark:text-white mb-3.5 tracking-tight text-balance"
-          style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
+    <div className="w-full relative pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:pb-12">
+      {/* =====================================================================
+          SECTION 1 — OPEN EDITORIAL HERO CANVAS
+          Generous vertical air, subtle Samay horizon light, minimal chrome
+         ===================================================================== */}
+      <div className="relative w-full">
+        <HeroSamayBackdrop samay={timeState?.samay} />
+        <section
+          aria-label="Search the archive"
+          className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-6 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 lg:pb-10 min-h-[calc(100svh-4.25rem)] sm:min-h-[calc(100vh-4.5rem)] flex flex-col justify-between"
         >
-          The Bandish Wiki
-        </motion.h1>
-
-        <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-6 sm:mb-8 max-w-2xl mx-auto font-normal leading-relaxed text-pretty">
-          An open archive of Hindustani classical{" "}
-          <span className="font-semibold text-gray-900 dark:text-white">bandishes:</span>
-          traditional compositions with Devanagari lyrics, phonetic transliteration,
-          and reference recordings.
-        </p>
-
-        {/* Primary Unified Search Bar + Live Results Popover */}
-        <div ref={searchBoxRef} className="w-full max-w-3xl relative z-30 mb-4">
-          <form
-            onSubmit={handleSearchSubmit}
-            role="search"
-            aria-label="Search bandishes, raags, taals, or composers"
-            className="w-full relative group"
+        <div className="w-full max-w-3xl mx-auto my-auto flex flex-col items-center text-center py-4 sm:py-6">
+          <motion.h1
+            layoutId="app-title"
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            className="text-4xl sm:text-5xl md:text-6xl lg:text-[4rem] leading-[1.06] font-black text-gray-900 dark:text-white mb-4 sm:mb-5 tracking-tight text-balance"
+            style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
           >
-            <div className="relative flex items-center rounded-full bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark focus-within:border-m3-primary dark:focus-within:border-m3-primary-dark focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-m3-primary dark:focus-within:outline-m3-primary-dark transition-colors duration-200">
-              <div className="pl-4 sm:pl-6 flex items-center pointer-events-none shrink-0">
-                <span
-                  className="material-symbols-rounded text-2xl text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark transition-colors duration-200"
-                  aria-hidden="true"
-                >
-                  search
-                </span>
-              </div>
-              <input
-                ref={searchInputRef}
-                type="text"
-                enterKeyHint="search"
-                autoComplete="off"
-                role="combobox"
-                aria-expanded={showLivePopover}
-                aria-controls="welcome-live-results"
-                aria-autocomplete="list"
-                aria-label="Search by bandish, raag, taal, or composer"
-                className="w-full bg-transparent text-gray-900 dark:text-white text-base sm:text-lg pl-3 pr-2 py-3.5 sm:py-4 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
-                placeholder="Search bandish, raag, taal, composer..."
-                value={query}
-                onFocus={() => setIsSearchFocused(true)}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setIsSearchFocused(true);
-                  setActiveMatchIdx(-1);
-                }}
-                onKeyDown={handleInputKeyDown}
-              />
-              <div className="pr-2 sm:pr-2.5 flex items-center gap-1.5 shrink-0">
-                {trimmedQuery.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      setActiveMatchIdx(-1);
-                      searchInputRef.current?.focus();
-                    }}
-                    aria-label="Clear search query"
-                    className={`w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer ${FOCUS_RING}`}
+            The Bandish Wiki
+          </motion.h1>
+
+          <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-8 sm:mb-10 max-w-xl mx-auto font-normal leading-relaxed text-pretty">
+            An open archive of Hindustani classical{" "}
+            <span className="font-semibold text-gray-900 dark:text-white">bandishes</span>{" "}
+            — traditional compositions with Devanagari lyrics, notation, phonetic transliteration,
+            and reference recordings.
+          </p>
+
+          {/* Primary Unified Search Bar + Live Results Popover */}
+          <div
+            ref={searchBoxRef}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setIsSearchFocused(false);
+                setActiveMatchIdx(-1);
+              }
+            }}
+            className="w-full max-w-2xl relative z-30 mb-4"
+          >
+            <form
+              onSubmit={handleSearchSubmit}
+              role="search"
+              aria-label="Search bandishes, raags, taals, or composers"
+              className="w-full relative group"
+            >
+              <div className="relative flex items-center rounded-full bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark focus-within:border-m3-primary dark:focus-within:border-m3-primary-dark focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-m3-primary dark:focus-within:outline-m3-primary-dark transition-colors duration-200">
+                <div className="pl-4 sm:pl-6 flex items-center pointer-events-none shrink-0">
+                  <span
+                    className="material-symbols-rounded text-2xl text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark transition-colors duration-200"
+                    aria-hidden="true"
                   >
-                    <span className="material-symbols-rounded text-xl" aria-hidden="true">
-                      close
-                    </span>
-                  </button>
-                ) : (
-                  <kbd className="hidden sm:flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark rounded-full pointer-events-none select-none mr-0.5">
-                    {isMac ? <span className="font-sans">⌘</span> : <span>Ctrl</span>}K
-                  </kbd>
-                )}
-                <button
-                  type="submit"
-                  aria-label="Search archive"
-                  className={`bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center rounded-full ${SPRING_TRANSITION} hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
-                >
-                  <span className="material-symbols-rounded" aria-hidden="true">
-                    arrow_forward
+                    search
                   </span>
-                </button>
-              </div>
-            </div>
-          </form>
-
-          {/* Instant Live Search Popover */}
-          {showLivePopover && (
-            <div
-              id="welcome-live-results"
-              role="listbox"
-              aria-label="Instant bandish search suggestions"
-              className="absolute left-0 right-0 mt-2 rounded-3xl bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden text-left z-30"
-            >
-              <div
-                role="status"
-                aria-live="polite"
-                className="px-4 py-2.5 border-b border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums"
-              >
-                <span>
-                  {liveMatchTotal > 0
-                    ? `${liveMatchTotal} match${liveMatchTotal === 1 ? "" : "es"} found`
-                    : `No matches for "${trimmedQuery}"`}
-                </span>
-                {liveMatchTotal > 0 && (
-                  <span className="hidden sm:inline">Press Enter to view all</span>
-                )}
-              </div>
-
-              {liveMatches.length > 0 ? (
-                <>
-                  <ul className="divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60">
-                    {liveMatches.map((item, idx) => {
-                      const isActive = idx === clampedActiveIdx;
-                      return (
-                        <li key={item.id} role="option" aria-selected={isActive}>
-                          <Link
-                            href={`/bandish/${item.id}`}
-                            onClick={() => setIsSearchFocused(false)}
-                            className={`flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] transition-colors ${isActive
-                              ? "bg-m3-surface-container dark:bg-m3-surface-high-dark"
-                              : "hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/70"
-                              } ${FOCUS_RING}`}
-                          >
-                            <div className="min-w-0">
-                              <span className="block text-sm font-bold text-gray-900 dark:text-white truncate">
-                                {item.title}
-                              </span>
-                              <span className="block text-xs text-gray-600 dark:text-gray-400 truncate mt-0.5">
-                                {[
-                                  `Raag ${item.raag}`,
-                                  item.taal || null,
-                                  item.composer && item.composer.toLowerCase() !== "unknown"
-                                    ? item.composer
-                                    : null,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {item.hasAudio && (
-                                <span
-                                  className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark"
-                                  aria-label="Has audio recording"
-                                >
-                                  play_circle
-                                </span>
-                              )}
-                              <span
-                                className="material-symbols-rounded text-lg text-gray-500 dark:text-gray-400"
-                                aria-hidden="true"
-                              >
-                                arrow_forward
-                              </span>
-                            </div>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSearchFocused(false);
-                      onStartBrowsing();
-                    }}
-                    className={`w-full min-h-[44px] px-4 py-2.5 bg-m3-surface-container/60 dark:bg-m3-surface-high-dark/50 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark border-t border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-m3-primary dark:text-m3-primary-dark flex items-center justify-between cursor-pointer transition-colors ${FOCUS_RING}`}
-                  >
-                    <span>
-                      View all {liveMatchTotal} result{liveMatchTotal === 1 ? "" : "s"} in Archive
-                    </span>
-                    <span aria-hidden="true">→</span>
-                  </button>
-                </>
-              ) : (
-                <div className="p-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    Try searching a raag like Yaman, a taal like Tintaal, or a composer name.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      setIsSearchFocused(false);
-                      onStartBrowsing();
-                    }}
-                    className={`min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark text-xs font-bold text-gray-900 dark:text-white hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 hover:text-m3-primary dark:hover:text-m3-primary-dark cursor-pointer transition-colors ${FOCUS_RING}`}
-                  >
-                    Browse full archive
-                  </button>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Above-the-Fold Quiet Primary Actions, Favorites Recall & Starter Queries */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-          <button
-            type="button"
-            onClick={onStartBrowsing}
-            className={`group inline-flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-full bg-m3-primary/12 hover:bg-m3-primary dark:bg-m3-primary-dark/18 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-900 text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
-          >
-            <span className="material-symbols-rounded text-lg" aria-hidden="true">
-              library_music
-            </span>
-            <span>
-              {totalBandishes > 0
-                ? `Browse all ${totalBandishes.toLocaleString()} bandishes`
-                : "Browse full archive"}
-            </span>
-            <span
-              aria-hidden="true"
-              className="transition-transform duration-200 group-hover:translate-x-0.5"
-            >
-              →
-            </span>
-          </button>
-
-          {favoritesCount > 0 && onOpenFavorites && (
-            <button
-              type="button"
-              onClick={onOpenFavorites}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-white text-xs sm:text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
-            >
-              <span
-                className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark"
-                style={{ fontVariationSettings: '"FILL" 1' }}
-                aria-hidden="true"
-              >
-                favorite
-              </span>
-              <span className="tabular-nums">Saved Favorites ({favoritesCount})</span>
-            </button>
-          )}
-
-          {onOpenInfo && (
-            <button
-              type="button"
-              onClick={onOpenInfo}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 cursor-pointer ${FOCUS_RING}`}
-            >
-              <span className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
-                help
-              </span>
-              <span>How it works</span>
-            </button>
-          )}
-        </div>
-
-        {/* Starter Query Chips for First-Timers */}
-        {trimmedQuery.length === 0 && onQuickSearch && (
-          <div className="flex flex-wrap items-center justify-center gap-1.5 mb-3">
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-400 mr-0.5">
-              Try:
-            </span>
-            {STARTER_QUERIES.map((term) => (
-              <button
-                key={term}
-                type="button"
-                onClick={() => onQuickSearch(term)}
-                className={`inline-flex items-center min-h-[44px] px-4 py-1.5 rounded-full bg-m3-surface-container/80 dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-xs font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer ${FOCUS_RING}`}
-              >
-                {term}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Uniform Live Archive Ledger Strip */}
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-6 sm:mb-8 tabular-nums"
-        >
-          {archiveError ? (
-            <span className="text-m3-error dark:text-m3-error-dark font-medium">
-              Could not load the archive summary right now.
-            </span>
-          ) : isArchiveLoading ? (
-            <span className="text-gray-600 dark:text-gray-400">
-              Loading archive index...
-            </span>
-          ) : totalBandishes > 0 ? (
-            <>
-              <span>
-                <strong className="font-bold text-gray-900 dark:text-white">
-                  {totalBandishes.toLocaleString()}
-                </strong>{" "}
-                bandishes
-              </span>
-              <span>
-                <strong className="font-bold text-gray-900 dark:text-white">
-                  {totalRaags.toLocaleString()}
-                </strong>{" "}
-                raags
-              </span>
-              {audioCount > 0 && (
-                <span>
-                  <strong className="font-bold text-gray-900 dark:text-white">
-                    {audioCount.toLocaleString()}
-                  </strong>{" "}
-                  with recordings
-                </span>
-              )}
-              {bookCount > 0 && (
-                <span>
-                  <strong className="font-bold text-gray-900 dark:text-white">
-                    {bookCount}
-                  </strong>{" "}
-                  source books
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-gray-600 dark:text-gray-400">
-              Archive ready to browse.
-            </span>
-          )}
-        </div>
-
-        {/* Two-Tier Editorial Showcase (Mobile-First Single Flow + Balanced Utility Row) */}
-        <div className="flex flex-col gap-3 w-full text-left">
-          {/* Tier 1: Full-Width Featured Bandish Excerpt */}
-          <article className="w-full p-5 sm:p-7 bg-m3-surface-container/75 dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-            {archiveError ? (
-              <div role="alert" className="py-2 space-y-3">
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                  Featured bandish unavailable
-                </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
-                  We could not load today&apos;s featured bandish excerpt right now. You can retry or explore the raag directory directly.
-                </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  {onRetryArchive && (
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  role="combobox"
+                  aria-expanded={showLivePopover}
+                  aria-controls="welcome-live-results"
+                  aria-autocomplete="list"
+                  aria-activedescendant={activeOptionId}
+                  aria-label="Search by bandish, raag, taal, or composer"
+                  className="w-full bg-transparent text-gray-900 dark:text-white text-base sm:text-lg pl-3 pr-2 py-3.5 sm:py-4 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                  placeholder="Search bandish, raag..."
+                  value={query}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setIsSearchFocused(true);
+                    setActiveMatchIdx(-1);
+                  }}
+                  onKeyDown={handleInputKeyDown}
+                />
+                <div className="pr-2 sm:pr-2.5 flex items-center gap-1.5 shrink-0">
+                  {trimmedQuery.length > 0 ? (
                     <button
                       type="button"
-                      onClick={onRetryArchive}
-                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold cursor-pointer transition-opacity hover:opacity-90 ${FOCUS_RING}`}
+                      onClick={() => {
+                        setQuery("");
+                        setActiveMatchIdx(-1);
+                        searchInputRef.current?.focus();
+                      }}
+                      aria-label="Clear search query"
+                      className={`w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark active:scale-95 transition-all cursor-pointer ${FOCUS_RING}`}
                     >
-                      Try again
+                      <span className="material-symbols-rounded text-xl" aria-hidden="true">
+                        close
+                      </span>
                     </button>
+                  ) : (
+                    <kbd className="hidden [@media(hover:hover)_and_(pointer:fine)]:sm:flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-high/60 dark:bg-m3-surface-high-dark rounded-full pointer-events-none select-none mr-0.5">
+                      {isMac ? <span className="font-sans">⌘</span> : <span>Ctrl</span>}K
+                    </kbd>
                   )}
-                  <Link
-                    href="/raags"
-                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-white dark:bg-m3-surface-high-dark hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 text-xs font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors ${FOCUS_RING}`}
+                  <button
+                    type="submit"
+                    aria-label="Search archive"
+                    className={`bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center rounded-full ${SPRING_TRANSITION} hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
                   >
-                    Browse Raags
-                  </Link>
+                    <span className="material-symbols-rounded" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </button>
                 </div>
               </div>
-            ) : featuredSample ? (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-start">
-                {/* Primary Composition Header, Metadata & Verse */}
-                <div className="md:col-span-7 lg:col-span-8 min-w-0">
-                  <div className="mb-3.5">
-                    <h2
-                      className="text-xl sm:text-2xl md:text-[1.75rem] font-bold text-gray-900 dark:text-white tracking-tight leading-snug"
-                      style={{ fontVariationSettings: '"wght" 800, "wdth" 115, "ROND" 50' }}
-                    >
-                      {featuredSample.title || `Bandish in Raag ${featuredSample.raag}`}
-                    </h2>
-                    {!isSamayPaired && (
-                      <p className="text-xs text-gray-600 dark:text-gray-400 font-medium mt-0.5">
-                        Featured from the archive
-                      </p>
+            </form>
+
+            {/* Instant Live Search Popover */}
+            <AnimatePresence>
+              {showLivePopover && (
+                <motion.div
+                  key="welcome-popover"
+                  initial={{ opacity: 0, y: -6, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.99 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute left-0 right-0 mt-2 rounded-3xl bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden text-left z-30 origin-top"
+                >
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="px-4 py-2.5 border-b border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums"
+                  >
+                    <span>
+                      {isSearchPending
+                        ? `Searching "${trimmedQuery}"...`
+                        : liveMatchTotal > 0
+                          ? `${liveMatchTotal} match${liveMatchTotal === 1 ? "" : "es"} found`
+                          : `No matches for "${trimmedQuery}"`}
+                    </span>
+                    {!isSearchPending && liveMatchTotal > 0 && (
+                      <span className="hidden sm:inline">Press Enter to view all</span>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 mb-5">
-                    <Link
-                      href={`/raag/${featuredSampleRaagSlug}`}
-                      className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-bold bg-m3-primary/12 dark:bg-m3-primary-dark/18 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary hover:text-white dark:hover:bg-m3-primary-dark dark:hover:text-gray-900 transition-colors ${FOCUS_RING}`}
+                  {isSearchPending ? (
+                    <div
+                      id="welcome-live-results"
+                      className="p-4 text-xs text-gray-600 dark:text-gray-400"
                     >
-                      <span>Raag {featuredSample.raag}</span>
-                      <span aria-hidden="true" className="opacity-70">
-                        →
+                      Updating archive matches...
+                    </div>
+                  ) : liveMatches.length > 0 ? (
+                    <>
+                      <ul
+                        id="welcome-live-results"
+                        role="listbox"
+                        aria-label="Instant bandish search suggestions"
+                        className="max-h-[min(46dvh,22rem)] overflow-y-auto overscroll-contain m3-scrollbar divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60"
+                      >
+                        {liveMatches.map((item, idx) => {
+                          const isActive = idx === clampedActiveIdx;
+                          return (
+                            <motion.li
+                              key={item.id}
+                              id={`welcome-match-${item.id}`}
+                              role="option"
+                              aria-selected={isActive}
+                              initial={{ opacity: 0, y: 4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{
+                                duration: 0.16,
+                                delay: Math.min(idx * 0.022, 0.11),
+                                ease: [0.22, 1, 0.36, 1],
+                              }}
+                            >
+                              <Link
+                                href={`/bandish/${item.id}`}
+                                onClick={() => setIsSearchFocused(false)}
+                                className={`flex items-center justify-between gap-3 px-4 py-3 min-h-[48px] transition-colors ${isActive
+                                  ? "bg-m3-surface-container dark:bg-m3-surface-high-dark"
+                                  : "hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/70"
+                                  } ${FOCUS_RING}`}
+                              >
+                                <div className="min-w-0">
+                                  <span className="block text-sm font-bold text-gray-900 dark:text-white truncate">
+                                    {item.title}
+                                  </span>
+                                  <span className="block text-xs text-gray-600 dark:text-gray-400 truncate mt-0.5">
+                                    {[
+                                      `Raag ${item.raag}`,
+                                      item.taal || null,
+                                      item.composer && item.composer.toLowerCase() !== "unknown"
+                                        ? item.composer
+                                        : null,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {item.hasAudio && (
+                                    <>
+                                      <span
+                                        aria-hidden="true"
+                                        className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark"
+                                      >
+                                        headphones
+                                      </span>
+                                      <span className="sr-only">Has audio recording</span>
+                                    </>
+                                  )}
+                                  <span
+                                    className="material-symbols-rounded text-lg text-gray-500 dark:text-gray-400"
+                                    aria-hidden="true"
+                                  >
+                                    arrow_forward
+                                  </span>
+                                </div>
+                              </Link>
+                            </motion.li>
+                          );
+                        })}
+                      </ul>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSearchFocused(false);
+                          onStartBrowsing();
+                        }}
+                        className={`w-full min-h-[44px] px-4 py-2.5 bg-m3-surface-container/60 dark:bg-m3-surface-high-dark/50 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark border-t border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-m3-primary dark:text-m3-primary-dark flex items-center justify-between cursor-pointer active:scale-[0.99] transition-all ${FOCUS_RING}`}
+                      >
+                        <span>
+                          View all {liveMatchTotal} result{liveMatchTotal === 1 ? "" : "s"} in Archive
+                        </span>
+                        <span aria-hidden="true">→</span>
+                      </button>
+                    </>
+                  ) : (
+                    <div
+                      id="welcome-live-results"
+                      className="p-4 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <p className="text-xs text-gray-600 dark:text-gray-400">
+                        Try searching a raag like Yaman, a taal like Tintaal, or a composer name.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuery("");
+                          setIsSearchFocused(false);
+                          onStartBrowsing();
+                        }}
+                        className={`min-h-[44px] px-4 py-2 rounded-full bg-m3-surface-high/65 dark:bg-m3-surface-high-dark text-xs font-bold text-gray-900 dark:text-white hover:bg-m3-primary/15 dark:hover:bg-m3-primary-dark/20 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 cursor-pointer transition-all ${FOCUS_RING}`}
+                      >
+                        Browse full archive
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Unboxed Inline Starter Suggestions */}
+          {trimmedQuery.length === 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-7 sm:mb-9">
+              <span className="mr-1.5 font-medium">Try:</span>
+              {STARTER_QUERIES.map((starter, idx) => (
+                <span key={starter.term} className="inline-flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => handleStarterChipClick(starter.term)}
+                    className={`inline-flex items-center min-h-[44px] px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                  >
+                    {starter.label}
+                  </button>
+                  {idx < STARTER_QUERIES.length - 1 && (
+                    <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                      ·
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* One Clear Primary CTA + Quiet Borderless Secondary Links */}
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            {archiveError && onRetryArchive ? (
+              <button
+                type="button"
+                onClick={onRetryArchive}
+                className={`group inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-m3-error dark:bg-m3-error-dark text-white dark:text-gray-900 text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 cursor-pointer ${FOCUS_RING}`}
+              >
+                <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                  refresh
+                </span>
+                <span>Retry loading archive</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onStartBrowsing}
+                className={`group inline-flex items-center gap-2 min-h-[48px] px-6 py-2.5 rounded-full bg-m3-primary/14 hover:bg-m3-primary dark:bg-m3-primary-dark/18 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-900 text-sm font-bold ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 cursor-pointer ${FOCUS_RING}`}
+              >
+                <span className="material-symbols-rounded text-lg" aria-hidden="true">
+                  library_music
+                </span>
+                <span>
+                  {totalBandishes > 0
+                    ? `Browse all ${totalBandishes.toLocaleString()} bandishes`
+                    : "Browse full archive"}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  →
+                </span>
+              </button>
+            )}
+
+            {favoritesCount > 0 && onOpenFavorites && (
+              <button
+                type="button"
+                onClick={onOpenFavorites}
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-full text-sm font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-secondary dark:hover:text-m3-secondary-dark active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
+              >
+                <span
+                  className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark"
+                  style={{ fontVariationSettings: '"FILL" 1' }}
+                  aria-hidden="true"
+                >
+                  favorite
+                </span>
+                <span className="tabular-nums">Saved Favorites ({favoritesCount})</span>
+              </button>
+            )}
+
+            {onOpenInfo && (
+              <button
+                type="button"
+                onClick={onOpenInfo}
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-full text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
+              >
+                <span
+                  className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark"
+                  aria-hidden="true"
+                >
+                  help
+                </span>
+                <span>How it works</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Grounded Editorial Ledger Rule Anchoring the Bottom of Section 1 */}
+        <div className="w-full pt-7 mt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400 tabular-nums">
+          <div role="status" aria-live="polite" className="min-h-[1.5rem] flex flex-wrap items-center gap-x-3 gap-y-1">
+            {archiveError ? (
+              <span className="inline-flex items-center gap-2 text-m3-error dark:text-m3-error-dark font-medium">
+                <span>Could not load the archive summary right now.</span>
+                {onRetryArchive && (
+                  <button
+                    type="button"
+                    onClick={onRetryArchive}
+                    className={`inline-flex items-center min-h-[44px] px-3 py-1 rounded-full bg-m3-error/12 dark:bg-m3-error-dark/20 text-xs font-bold hover:bg-m3-error hover:text-white dark:hover:bg-m3-error-dark dark:hover:text-gray-900 active:scale-95 transition-all cursor-pointer ${FOCUS_RING}`}
+                  >
+                    Retry
+                  </button>
+                )}
+              </span>
+            ) : isArchiveLoading ? (
+              <span>Loading archive index...</span>
+            ) : totalBandishes > 0 ? (
+              <>
+                <span>
+                  <strong className="font-bold text-gray-900 dark:text-white">
+                    {totalBandishes.toLocaleString()}
+                  </strong>{" "}
+                  bandishes
+                </span>
+                {audioCount > 0 && (
+                  <>
+                    <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                      ·
+                    </span>
+                    <span>
+                      <strong className="font-bold text-gray-900 dark:text-white">
+                        {audioCount.toLocaleString()}
+                      </strong>{" "}
+                      with recordings
+                    </span>
+                  </>
+                )}
+              </>
+            ) : (
+              <span>Archive ready to browse.</span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={scrollToSpotlight}
+            className={`group/down inline-flex items-center gap-1.5 min-h-[44px] px-1 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+          >
+            <span>Today&apos;s featured bandish</span>
+            <span
+              aria-hidden="true"
+              className="transition-transform duration-200 group-hover/down:translate-y-0.5"
+            >
+              ↓
+            </span>
+          </button>
+        </div>
+        </section>
+      </div>
+
+      {/* =====================================================================
+          SECTION 2 — FULL-BLEED EDITORIAL FEATURED BANDISH BAND
+          Open tonal surface spanning viewport edge-to-edge (zero boxed cards)
+         ===================================================================== */}
+      <section
+        id="welcome-spotlight"
+        aria-label="Featured composition"
+        onPointerMove={handleFeaturedPointerMove}
+        onPointerLeave={handleFeaturedPointerLeave}
+        className="relative overflow-hidden w-full bg-m3-surface-container dark:bg-m3-surface-container-dark border-y border-m3-surface-high dark:border-m3-surface-high-dark"
+      >
+        {/* Subtle mouse-only tonal spotlight tracking pointer */}
+        <div
+          ref={featuredSheenRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+          style={{
+            opacity: 0,
+            background:
+              "radial-gradient(560px circle at var(--sx, 50%) var(--sy, 35%), color-mix(in srgb, var(--color-m3-primary) 7%, transparent), transparent 72%)",
+          }}
+        />
+
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-14 sm:py-20 lg:py-24 text-left">
+          {archiveError ? (
+            <div role="alert" className="max-w-xl space-y-4">
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+                Featured bandish unavailable
+              </h2>
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed">
+                We could not load today&apos;s featured bandish excerpt right now. You can retry or explore the raag directory directly.
+              </p>
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                {onRetryArchive && (
+                  <button
+                    type="button"
+                    onClick={onRetryArchive}
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-sm font-bold cursor-pointer active:scale-95 transition-all hover:opacity-90 ${FOCUS_RING}`}
+                  >
+                    Try again
+                  </button>
+                )}
+                <Link
+                  href="/raags"
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 text-sm font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-surface-high dark:decoration-m3-surface-high-dark underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+                >
+                  <span>Browse Raags</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </div>
+          ) : featuredSample ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+              {/* Primary Editorial Typography & Open Dual-Script Verse */}
+              <div className="lg:col-span-7 min-w-0">
+                <div className="mb-4">
+                  <h2
+                    className="text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.12] text-balance"
+                    style={{ fontVariationSettings: '"wght" 850, "wdth" 115, "ROND" 50' }}
+                  >
+                    {featuredSample.title || `Bandish in Raag ${featuredSample.raag}`}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium mt-2">
+                    {isSamayPaired && timeState
+                      ? `${timeState.label} spotlight · matched to current time of day`
+                      : "Featured multi-rendition composition from the archive"}
+                  </p>
+                </div>
+
+                {/* Unboxed Editorial Metadata & Inline Controls */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm mb-8 sm:mb-10">
+                  <Link
+                    href={featuredSampleRaagSlug ? `/raag/${featuredSampleRaagSlug}` : "/raags"}
+                    className={`inline-flex items-center gap-1 min-h-[44px] pr-2 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                  >
+                    <span>Raag {featuredSample.raag}</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                  {featuredSample.taal && (
+                    <>
+                      <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                        ·
                       </span>
-                    </Link>
-                    {featuredSample.taal &&
-                      (onFilterByTaal ? (
+                      {onFilterByTaal ? (
                         <button
                           type="button"
                           onClick={() => onFilterByTaal(featuredSample.taal!)}
-                          className={`inline-flex items-center gap-1 min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold bg-white dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer ${FOCUS_RING}`}
+                          title={`Filter archive by ${featuredSample.taal}`}
+                          className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                         >
+                          <span className="material-symbols-rounded text-base" aria-hidden="true">
+                            filter_list
+                          </span>
                           <span>{featuredSample.taal}</span>
                         </button>
                       ) : (
-                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 px-1">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300 px-2">
                           {featuredSample.taal}
                         </span>
-                      ))}
-                  </div>
+                      )}
+                    </>
+                  )}
+                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                    ·
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLanguage(isEnglishPrimary ? "devanagari" : "english")}
+                    aria-label={`Switch featured script to ${isEnglishPrimary ? "Devanagari first" : "Phonetic first"}`}
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                  >
+                    <span className="material-symbols-rounded text-base" aria-hidden="true">
+                      translate
+                    </span>
+                    <span>{isEnglishPrimary ? "Phonetic first" : "देवनागरी first"}</span>
+                  </button>
+                </div>
 
-                  {/* Dual-Script Verse Lines Respecting Global Reading Script Preference */}
-                  <div className="space-y-3 py-1">
-                    {isEnglishPrimary ? (
-                      <>
-                        <div className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-relaxed space-y-1">
-                          {featuredSample.englishLines.map((line, i) => (
-                            <p key={`eng-${i}`}>{line}</p>
-                          ))}
-                        </div>
-                        <div
-                          lang="hi"
-                          className="text-base sm:text-lg text-gray-700 dark:text-gray-300 leading-loose space-y-0.5"
+                {/* Open Unboxed Dual-Script Opening Lines with FLIP Swap */}
+                <div className="space-y-4">
+                  <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 tracking-wide">
+                    Opening lines (Sthayi)
+                  </p>
+                  <LayoutGroup id="featured-script-morph">
+                    <div className="flex flex-col gap-4">
+                      {(isEnglishPrimary
+                        ? (["eng", "dev"] as const)
+                        : (["dev", "eng"] as const)
+                      ).map((scriptKey) =>
+                        scriptKey === "eng" ? (
+                          <motion.div
+                            key="eng"
+                            layout
+                            transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                            className={
+                              isEnglishPrimary
+                                ? "text-xl sm:text-2xl font-bold text-gray-900 dark:text-white leading-relaxed space-y-1.5"
+                                : "text-base sm:text-lg text-gray-700 dark:text-gray-300 leading-relaxed italic space-y-1"
+                            }
+                          >
+                            {featuredSample.englishLines.map((line, i) => (
+                              <p key={`eng-${i}`}>{line}</p>
+                            ))}
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="dev"
+                            layout
+                            lang="hi"
+                            transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                            className={
+                              isEnglishPrimary
+                                ? "text-lg sm:text-xl text-gray-700 dark:text-gray-300 leading-loose space-y-1"
+                                : "text-2xl sm:text-[1.75rem] font-bold text-gray-900 dark:text-white leading-loose space-y-1.5"
+                            }
+                          >
+                            {featuredSample.devanagariLines.map((line, i) => (
+                              <p key={`dev-${i}`}>{line}</p>
+                            ))}
+                          </motion.div>
+                        )
+                      )}
+                    </div>
+                  </LayoutGroup>
+                </div>
+              </div>
+
+              {/* Open Companion Column (Hairline Rule Only, One Highlighted Listen CTA) */}
+              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-8 lg:gap-9 pt-8 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-surface-high dark:border-m3-surface-high-dark self-stretch">
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-gray-600 dark:text-gray-400">
+                    Attribution
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-gray-900 dark:text-gray-100 font-medium leading-snug">
+                    {featuredSampleComposer && (
+                      onQuickSearch ? (
+                        <button
+                          type="button"
+                          onClick={() => onQuickSearch(featuredSampleComposer)}
+                          className={`text-left hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 cursor-pointer rounded ${FOCUS_RING}`}
                         >
-                          {featuredSample.devanagariLines.map((line, i) => (
-                            <p key={`dev-${i}`}>{line}</p>
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div
-                          lang="hi"
-                          className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white leading-loose space-y-1"
+                          {featuredSampleComposer}
+                        </button>
+                      ) : (
+                        <span>{featuredSampleComposer}</span>
+                      )
+                    )}
+                    {featuredSampleComposer && featuredSampleBook && (
+                      <span aria-hidden="true" className="text-gray-500 dark:text-gray-400">
+                        ·
+                      </span>
+                    )}
+                    {featuredSampleBook && (
+                      featuredSampleBookSlug ? (
+                        <Link
+                          href={`/book/${featuredSampleBookSlug}`}
+                          className={`hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 rounded ${FOCUS_RING}`}
                         >
-                          {featuredSample.devanagariLines.map((line, i) => (
-                            <p key={`dev-${i}`}>{line}</p>
-                          ))}
-                        </div>
-                        <div className="text-sm sm:text-base text-gray-700 dark:text-gray-300 leading-relaxed italic space-y-0.5">
-                          {featuredSample.englishLines.map((line, i) => (
-                            <p key={`eng-${i}`}>{line}</p>
-                          ))}
-                        </div>
-                      </>
+                          {featuredSampleBook}
+                        </Link>
+                      ) : (
+                        <span>{featuredSampleBook}</span>
+                      )
+                    )}
+                    {!featuredSampleComposer && !featuredSampleBook && (
+                      <span>Traditional composition</span>
                     )}
                   </div>
                 </div>
 
-                {/* Companion Attribution & Playback Actions Column */}
-                <div className="md:col-span-5 lg:col-span-4 flex flex-col justify-between gap-4 pt-4 border-t md:pt-0 md:border-t-0 md:border-l md:pl-7 border-m3-surface-high dark:border-m3-surface-high-dark self-stretch">
-                  <div className="space-y-1">
-                    <p className="text-xs font-bold text-gray-600 dark:text-gray-400">
-                      Attribution
-                    </p>
-                    <p className="text-sm text-gray-800 dark:text-gray-200 font-medium leading-snug">
-                      {attributionText || "Traditional composition"}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5">
-                    {featuredRenditionCount > 0 && (
-                      <Link
-                        href={`/bandish/${featuredSample.id}#renditions`}
-                        aria-label={`Listen to ${featuredRenditionCount} recorded ${
-                          featuredRenditionCount === 1 ? "rendition" : "renditions"
-                        }${
-                          featuredArtists.length > 0
-                            ? ` featuring ${featuredArtists.slice(0, 4).join(", ")}`
-                            : ""
-                        }`}
-                        className={`group/listen flex items-center gap-3 min-h-[52px] px-5 py-2.5 rounded-full bg-m3-secondary/14 dark:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
-                      >
-                        <span
-                          className="material-symbols-rounded text-2xl shrink-0"
-                          style={{ fontVariationSettings: '"FILL" 1' }}
-                          aria-hidden="true"
-                        >
-                          play_circle
-                        </span>
-                        <span className="min-w-0 flex-1 flex flex-col text-left">
-                          <span className="text-xs sm:text-sm font-bold leading-tight tabular-nums">
-                            Listen to {featuredRenditionCount}{" "}
-                            {featuredRenditionCount === 1 ? "rendition" : "renditions"}
-                          </span>
-                          <span className="text-[11px] font-medium opacity-85 truncate leading-snug mt-0.5">
-                            {listenButtonDetail}
-                          </span>
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="text-xs font-bold shrink-0 opacity-75 transition-transform duration-200 group-hover/listen:translate-x-0.5"
-                        >
-                          →
-                        </span>
-                      </Link>
-                    )}
-
+                <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-start gap-4">
+                  {featuredRenditionCount > 0 ? (
                     <Link
-                      href={`/bandish/${featuredSample.id}`}
-                      className={`group/sample inline-flex items-center justify-between gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-white dark:bg-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark text-xs sm:text-sm font-bold hover:bg-m3-primary hover:text-white dark:hover:bg-m3-primary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                      href={`/bandish/${featuredSample.id}#renditions`}
+                      aria-label={`Open ${featuredRenditionCount} recorded ${
+                        featuredRenditionCount === 1 ? "rendition" : "renditions"
+                      }${
+                        featuredArtists.length > 0
+                          ? ` featuring ${featuredArtists.slice(0, 4).join(", ")}`
+                          : ""
+                      }`}
+                      className={`group/listen w-full sm:w-auto lg:w-full max-w-sm flex items-center gap-3.5 min-h-[56px] px-6 py-3 rounded-full bg-m3-secondary/14 dark:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                     >
-                      <span>Open full bandish</span>
+                      <span
+                        className="material-symbols-rounded text-2xl shrink-0"
+                        aria-hidden="true"
+                      >
+                        headphones
+                      </span>
+                      <span className="min-w-0 flex-1 flex flex-col text-left">
+                        <span className="text-sm font-bold leading-tight tabular-nums">
+                          Open {featuredRenditionCount}{" "}
+                          {featuredRenditionCount === 1 ? "rendition" : "renditions"}
+                        </span>
+                        <span className="text-xs font-medium leading-snug mt-0.5 line-clamp-2">
+                          {listenButtonDetail}
+                        </span>
+                      </span>
                       <span
                         aria-hidden="true"
-                        className="transition-transform duration-200 group-hover/sample:translate-x-0.5"
+                        className="text-sm font-bold shrink-0 transition-transform duration-200 group-hover/listen:translate-x-0.5"
                       >
                         →
                       </span>
                     </Link>
-                  </div>
-                </div>
-              </div>
-            ) : !isArchiveLoading && !raagsLoading ? (
-              <div className="py-2 space-y-3">
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                  Explore the archive
-                </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
-                  Browse compositions by raag, taal, composer, or source book to read Devanagari lyrics and listen to reference recordings.
-                </p>
-                <button
-                  type="button"
-                  onClick={onStartBrowsing}
-                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold cursor-pointer ${FOCUS_RING}`}
-                >
-                  Open Archive
-                </button>
-              </div>
-            ) : (
-              <div
-                aria-busy="true"
-                aria-live="polite"
-                className="animate-pulse grid grid-cols-1 md:grid-cols-12 gap-6 py-1"
-              >
-                <span className="sr-only">Loading featured bandish excerpt...</span>
-                <div className="md:col-span-8 space-y-4">
-                  <div className="h-7 w-2/3 rounded-full bg-m3-surface-high/80 dark:bg-m3-surface-high-dark" />
-                  <div className="flex items-center gap-2">
-                    <div className="h-9 w-28 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
-                    <div className="h-9 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70" />
-                  </div>
-                  <div className="space-y-2.5 pt-2">
-                    <div className="h-6 w-4/5 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
-                    <div className="h-6 w-3/5 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark/80" />
-                  </div>
-                </div>
-                <div className="md:col-span-4 space-y-3 pt-2">
-                  <div className="h-12 w-full rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark" />
-                  <div className="h-11 w-full rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
-                </div>
-              </div>
-            )}
-          </article>
+                  ) : (
+                    <Link
+                      href={`/bandish/${featuredSample.id}#renditions`}
+                      className={`inline-flex items-center gap-2 min-h-[44px] text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-full ${FOCUS_RING}`}
+                    >
+                      <span>No recordings linked yet</span>
+                      <span aria-hidden="true">→</span>
+                    </Link>
+                  )}
 
-          {/* Tier 2: Balanced 3-Column Utility Discovery Strip */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 w-full">
-            {/* Samay-Matched Time-of-Day Raag */}
-            {!isMounted || !timeState || raagsLoading || isArchiveLoading ? (
-              <div
-                aria-busy="true"
-                aria-live="polite"
-                className="flex items-center gap-3.5 px-5 py-4 bg-white dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse"
-              >
-                <span className="sr-only">Loading time-of-day raag...</span>
-                <div className="w-10 h-10 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark shrink-0" />
-                <div className="space-y-2 flex-1 min-w-0">
-                  <div className="h-4 w-32 bg-m3-surface-high/70 dark:bg-m3-surface-high-dark rounded-full" />
-                  <div className="h-3 w-40 bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70 rounded-full" />
+                  <Link
+                    href={`/bandish/${featuredSample.id}`}
+                    className={`group/sample inline-flex items-center gap-2 min-h-[44px] px-1 text-sm sm:text-base font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                  >
+                    <span>Open full bandish</span>
+                    <span
+                      aria-hidden="true"
+                      className="transition-transform duration-200 group-hover/sample:translate-x-1"
+                    >
+                      →
+                    </span>
+                  </Link>
                 </div>
+              </div>
+            </div>
+          ) : !isArchiveLoading && !raagsLoading ? (
+            <div className="max-w-xl space-y-4">
+              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+                Explore the archive
+              </h2>
+              <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed">
+                Browse compositions by raag, taal, composer, or source book to read Devanagari lyrics and listen to reference recordings.
+              </p>
+              <button
+                type="button"
+                onClick={onStartBrowsing}
+                className={`inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-sm font-bold active:scale-95 transition-transform cursor-pointer ${FOCUS_RING}`}
+              >
+                Open Archive
+              </button>
+            </div>
+          ) : (
+            <div
+              aria-busy="true"
+              aria-live="polite"
+              className="animate-pulse grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 py-2"
+            >
+              <span className="sr-only">Loading featured bandish excerpt...</span>
+              <div className="lg:col-span-7 space-y-5">
+                <div className="space-y-2.5">
+                  <div className="h-9 w-3/4 rounded-full bg-m3-surface-high/80 dark:bg-m3-surface-high-dark" />
+                  <div className="h-4 w-1/2 rounded-full bg-m3-surface-high/55 dark:bg-m3-surface-high-dark/70" />
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="h-5 w-24 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
+                  <div className="h-5 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70" />
+                  <div className="h-5 w-28 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
+                </div>
+                <div className="space-y-3 pt-4">
+                  <div className="h-7 w-5/6 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark" />
+                  <div className="h-7 w-3/4 rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark/80" />
+                  <div className="h-6 w-4/5 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
+                  <div className="h-6 w-2/3 rounded-full bg-m3-surface-high/40 dark:bg-m3-surface-high-dark/50" />
+                </div>
+              </div>
+              <div className="lg:col-span-5 space-y-6 pt-2 lg:pl-12 lg:border-l border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col justify-between">
+                <div className="space-y-2">
+                  <div className="h-3.5 w-20 rounded-full bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/60" />
+                  <div className="h-5 w-48 rounded-full bg-m3-surface-high/65 dark:bg-m3-surface-high-dark" />
+                </div>
+                <div className="space-y-3 max-w-sm">
+                  <div className="h-14 w-full rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark" />
+                  <div className="h-6 w-36 rounded-full bg-m3-surface-high/45 dark:bg-m3-surface-high-dark/60" />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* =====================================================================
+          SECTION 3 — OPEN EDITORIAL DIRECTORY & POPULAR RAAGS CLOSE
+          Hairline-divided architectural columns (zero card containers)
+         ===================================================================== */}
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-14 sm:pt-20 pb-8 sm:pb-12 text-left">
+        {/* Three Open Hairline-Divided Pillars */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+          {/* Pillar 1: Samay-Matched Time-of-Day Raag */}
+          <div className="sm:col-span-2 lg:col-span-1 pb-7 sm:pb-10 lg:pb-0 lg:pr-10">
+            {!isMounted || !timeState || raagsLoading || isArchiveLoading ? (
+              <div aria-busy="true" aria-live="polite" className="animate-pulse space-y-2.5 py-1">
+                <span className="sr-only">Loading time-of-day raag...</span>
+                <div className="h-6 w-40 bg-m3-surface-high/70 dark:bg-m3-surface-high-dark rounded-full" />
+                <div className="h-4 w-52 bg-m3-surface-high/50 dark:bg-m3-surface-high-dark/70 rounded-full" />
               </div>
             ) : raagsError ? (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-3 px-5 py-4 bg-m3-error/5 dark:bg-m3-error-dark/10 rounded-3xl border border-m3-error/25 dark:border-m3-error-dark/30"
-              >
-                <div className="min-w-0">
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                    {timeState.label} unavailable
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-2 mt-2">
-                    <button
-                      type="button"
-                      onClick={handleRetryRaags}
-                      className={`inline-flex items-center min-h-[36px] px-3.5 py-1 rounded-full bg-white dark:bg-m3-surface-high-dark text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/20 cursor-pointer ${FOCUS_RING}`}
-                    >
-                      Try again
-                    </button>
-                  </div>
-                </div>
-                <span
-                  className="material-symbols-rounded text-lg text-m3-error dark:text-m3-error-dark shrink-0"
-                  aria-hidden="true"
+              <div role="alert" className="space-y-2.5">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white leading-snug">
+                  {timeState.label} unavailable
+                </h2>
+                <button
+                  type="button"
+                  onClick={handleRetryRaags}
+                  className={`inline-flex items-center min-h-[44px] px-4 py-2 rounded-full bg-m3-error/10 dark:bg-m3-error-dark/15 text-xs font-bold text-m3-error dark:text-m3-error-dark hover:bg-m3-error hover:text-white dark:hover:bg-m3-error-dark dark:hover:text-gray-900 active:scale-95 transition-all cursor-pointer ${FOCUS_RING}`}
                 >
-                  sync_problem
-                </span>
+                  Try again
+                </button>
               </div>
             ) : featuredRaag ? (
               <Link
@@ -984,163 +1249,170 @@ export default function WelcomeScreen({
                     ? `/raag/${featuredRaag.slug}`
                     : `/raag/${slugifyRaagFallback(featuredRaag.name)}`
                 }
-                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                className={`group block min-h-[44px] py-1 rounded-xl ${FOCUS_RING}`}
               >
-                <div className="w-10 h-10 rounded-full bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 flex items-center justify-center text-m3-secondary dark:text-m3-secondary-dark shrink-0">
-                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                    {timeState.icon}
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-colors tracking-tight">
                     Raag {featuredRaag.name}
                   </h2>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium mt-0.5 truncate tabular-nums">
+                  <span
+                    aria-hidden="true"
+                    className="text-lg font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-transform duration-200 group-hover:translate-x-1 shrink-0"
+                  >
+                    →
+                  </span>
+                </div>
+                <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 font-medium mt-2 leading-relaxed tabular-nums">
+                  <span
+                    className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  >
+                    {timeState.icon}
+                  </span>
+                  <span>
                     {[
                       timeState.label,
-                      featuredRaag.thaat && `${featuredRaag.thaat} thaat`,
+                      featuredRaag.thaat && `${featuredRaag.thaat}\u00A0thaat`,
                       featuredRaag.bandishCount != null &&
-                        `${featuredRaag.bandishCount} bandish${
+                        `${featuredRaag.bandishCount}\u00A0bandish${
                           featuredRaag.bandishCount !== 1 ? "es" : ""
                         }`,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
-                  </p>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
-                >
-                  →
-                </span>
+                  </span>
+                </p>
               </Link>
             ) : (
               <Link
                 href="/raags"
-                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                className={`group block min-h-[44px] py-1 rounded-xl ${FOCUS_RING}`}
               >
-                <div className="w-10 h-10 rounded-full bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 flex items-center justify-center text-m3-secondary dark:text-m3-secondary-dark shrink-0">
-                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                    queue_music
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-colors tracking-tight">
                     Raag Directory
                   </h2>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate">
-                    Explore by scale &amp; thaat
-                  </p>
+                  <span
+                    aria-hidden="true"
+                    className="text-lg font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-transform duration-200 group-hover:translate-x-1 shrink-0"
+                  >
+                    →
+                  </span>
                 </div>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                  Explore by scale &amp; thaat
+                </p>
+              </Link>
+            )}
+          </div>
+
+          {/* Pillar 2: Canonical Source Books */}
+          <div className="pt-7 pb-7 border-t sm:pt-10 sm:pb-0 sm:pr-8 lg:pt-0 lg:border-t-0 lg:border-l lg:px-10 border-m3-surface-high dark:border-m3-surface-high-dark">
+            <Link
+              href="/books"
+              className={`group block min-h-[44px] py-1 rounded-xl ${FOCUS_RING}`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors tracking-tight">
+                  Source Books
+                </h2>
                 <span
                   aria-hidden="true"
-                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-secondary dark:group-hover:text-m3-secondary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
+                  className="text-lg font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-1 shrink-0"
                 >
                   →
                 </span>
-              </Link>
-            )}
-
-            {/* Canonical Source Books */}
-            <Link
-              href="/books"
-              className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
-            >
-              <div className="w-10 h-10 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 flex items-center justify-center text-m3-primary dark:text-m3-primary-dark shrink-0">
-                <span className="material-symbols-rounded text-lg" aria-hidden="true">
+              </div>
+              <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed tabular-nums">
+                <span
+                  className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark shrink-0 mt-0.5"
+                  aria-hidden="true"
+                >
                   auto_stories
                 </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
-                  Source Books
-                </h2>
-                <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate tabular-nums">
+                <span>
                   {bookCount > 0
                     ? `${bookCount} classical reference books`
                     : "Classical reference books"}
-                </p>
-              </div>
-              <span
-                aria-hidden="true"
-                className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
-              >
-                →
-              </span>
+                </span>
+              </p>
             </Link>
+          </div>
 
-            {/* Open Wiki Contribution */}
+          {/* Pillar 3: Open Wiki Contribution */}
+          <div className="pt-7 border-t sm:pt-10 sm:pl-8 sm:border-l lg:pt-0 lg:border-t-0 lg:pl-10 border-m3-surface-high dark:border-m3-surface-high-dark">
             {onOpenSubmit ? (
               <button
                 type="button"
                 onClick={onOpenSubmit}
-                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-tertiary/50 dark:hover:border-m3-tertiary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 text-left cursor-pointer ${FOCUS_RING}`}
+                className={`group w-full text-left min-h-[44px] py-1 cursor-pointer rounded-xl ${FOCUS_RING}`}
               >
-                <div className="w-10 h-10 rounded-full bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 flex items-center justify-center text-m3-tertiary dark:text-m3-tertiary-dark shrink-0">
-                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                    edit_note
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-colors tracking-tight">
                     Contribute
                   </h2>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate">
-                    Submit a bandish to the archive
-                  </p>
+                  <span
+                    aria-hidden="true"
+                    className="text-lg font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-transform duration-200 group-hover:translate-x-1 shrink-0"
+                  >
+                    →
+                  </span>
                 </div>
-                <span
-                  aria-hidden="true"
-                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
-                >
-                  →
-                </span>
+                <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                  <span
+                    className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  >
+                    edit_note
+                  </span>
+                  <span>Submit a bandish for review</span>
+                </p>
               </button>
             ) : (
               <Link
-                href="/raags"
-                className={`group flex items-center gap-3.5 px-5 py-4 min-h-[76px] bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
+                href="/login"
+                className={`group block min-h-[44px] py-1 rounded-xl ${FOCUS_RING}`}
               >
-                <div className="w-10 h-10 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 flex items-center justify-center text-m3-primary dark:text-m3-primary-dark shrink-0">
-                  <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                    queue_music
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-colors tracking-tight">
+                    Contribute
+                  </h2>
+                  <span
+                    aria-hidden="true"
+                    className="text-lg font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-tertiary dark:group-hover:text-m3-tertiary-dark transition-transform duration-200 group-hover:translate-x-1 shrink-0"
+                  >
+                    →
                   </span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white truncate">
-                    Raag Directory
-                  </h2>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 truncate">
-                    Explore by scale &amp; thaat
-                  </p>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className="text-sm font-bold text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5 shrink-0"
-                >
-                  →
-                </span>
+                <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                  <span
+                    className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  >
+                    edit_note
+                  </span>
+                  <span>Sign in to submit bandishes</span>
+                </p>
               </Link>
             )}
           </div>
         </div>
 
-        {/* Distilled Popular Raags Hub (Top 6 + Progressive Disclosure) */}
+        {/* Distilled Popular Raags Index (Unboxed Editorial Close) */}
         <section
           aria-labelledby="popular-raags-heading"
-          className="w-full mt-10 pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark text-left"
+          className="w-full mt-12 sm:mt-16 pt-10 border-t border-m3-surface-high dark:border-m3-surface-high-dark text-left"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-4 mb-5">
             <h2
               id="popular-raags-heading"
-              className="text-sm font-bold text-gray-900 dark:text-white tracking-tight"
+              className="text-base sm:text-lg font-bold text-gray-900 dark:text-white tracking-tight"
             >
               Explore Popular Raags
             </h2>
             <Link
               href="/raags"
-              className={`group/raags inline-flex items-center gap-1 min-h-[44px] px-3.5 py-2 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 transition-colors ${FOCUS_RING}`}
+              className={`group/raags inline-flex items-center gap-1.5 min-h-[44px] text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
             >
               <span>
                 {totalRaags > 0
@@ -1155,22 +1427,30 @@ export default function WelcomeScreen({
               </span>
             </Link>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {popularRaags.map((raag) => (
-              <Link
-                key={raag.slug}
-                href={`/raag/${raag.slug}`}
-                className={`inline-flex items-center gap-2 min-h-[44px] bg-m3-surface-container dark:bg-m3-surface-container-dark hover:bg-m3-primary/12 dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark px-4 py-2 rounded-full text-xs sm:text-sm font-bold tracking-wide ${SPRING_TRANSITION} hover:-translate-y-0.5 ${FOCUS_RING}`}
-              >
-                <span>Raag {raag.name}</span>
-                {typeof raag.count === "number" && (
-                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums">
-                    {raag.count}
+          {archiveError ? (
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Popular raags will appear once the archive loads.
+            </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+              {popularRaags.map((raag) => (
+                <Link
+                  key={raag.slug}
+                  href={`/raag/${raag.slug}`}
+                  className={`group/raag inline-flex items-baseline gap-2 min-h-[44px] py-2 text-base sm:text-lg font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
+                >
+                  <span className="group-hover/raag:underline underline-offset-4 decoration-m3-primary/50 dark:decoration-m3-primary-dark/50">
+                    Raag {raag.name}
                   </span>
-                )}
-              </Link>
-            ))}
-          </div>
+                  {typeof raag.count === "number" && (
+                    <span className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 tabular-nums">
+                      {raag.count}
+                    </span>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>
