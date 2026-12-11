@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getUserRole, getStagingBandishes } from "@/app/actions";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import VerifyQueueClient from "./VerifyQueueClient";
+import VerifyQueueSkeleton from "./VerifyQueueSkeleton";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +19,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function VerifyQueuePage() {
-  const role = await getUserRole();
-  if (role !== "admin") {
-    redirect("/editor");
-  }
-
+async function VerifyQueueDataLoader() {
   const supabase = await createClient();
 
   const [stagingRes, existingBandishes, raagsRes] = await Promise.all([
@@ -35,6 +32,7 @@ export default async function VerifyQueuePage() {
           countExact ? { count: "exact" } : undefined
         )
         .order("title", { ascending: true })
+        .order("id", { ascending: true })
         .range(from, to)
     ),
     supabase.from("raags").select("name").order("name", { ascending: true }),
@@ -44,13 +42,26 @@ export default async function VerifyQueuePage() {
   const canonicalRaags = (raagsRes.data || []).map((r: { name: string }) => r.name);
 
   return (
-    <main className="min-h-screen bg-transparent relative transition-colors duration-500">
-      <div className="max-w-[1520px] mx-auto px-3 sm:px-5 lg:px-6 pt-2 pb-10 relative z-10">
-        <VerifyQueueClient
-          initialItems={stagingItems}
-          existingBandishes={existingBandishes || []}
-          canonicalRaags={canonicalRaags}
-        />
+    <VerifyQueueClient
+      initialItems={stagingItems}
+      existingBandishes={existingBandishes || []}
+      canonicalRaags={canonicalRaags}
+    />
+  );
+}
+
+export default async function VerifyQueuePage() {
+  const role = await getUserRole();
+  if (role !== "admin") {
+    redirect("/editor");
+  }
+
+  return (
+    <main className="min-h-[calc(100dvh-3.5rem)] verify-studio-shell bg-transparent relative transition-colors duration-500 flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col max-w-[1600px] w-full mx-auto px-3 sm:px-4 lg:px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-4 relative z-10">
+        <Suspense fallback={<VerifyQueueSkeleton />}>
+          <VerifyQueueDataLoader />
+        </Suspense>
       </div>
     </main>
   );

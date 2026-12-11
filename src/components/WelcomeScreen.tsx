@@ -363,9 +363,12 @@ export default function WelcomeScreen({
       return featuredArtists[0];
     }
     if (featuredArtists.length === 2) {
-      return featuredArtists.join(" · ");
+      return `${featuredArtists[0]} & ${featuredArtists[1]}`;
     }
-    return `${featuredArtists[0]} & ${featuredArtists.length - 1} more`;
+    const otherCount = featuredArtists.length - 1;
+    return `${featuredArtists[0]} & ${otherCount} other ${
+      otherCount === 1 ? "artist" : "artists"
+    }`;
   }, [featuredArtists]);
 
   const featuredSampleRaagSlug = featuredSample
@@ -1103,14 +1106,14 @@ export default function WelcomeScreen({
                   {featuredRenditionCount > 0 ? (
                     <Link
                       href={`/bandish/${featuredSample.id}#renditions`}
-                      aria-label={`Open ${featuredRenditionCount} recorded ${
+                      aria-label={`Listen to ${featuredRenditionCount} recorded ${
                         featuredRenditionCount === 1 ? "rendition" : "renditions"
                       }${
                         featuredArtists.length > 0
                           ? ` featuring ${featuredArtists.slice(0, 4).join(", ")}`
                           : ""
                       }`}
-                      className={`group/listen w-full sm:w-auto lg:w-full max-w-sm flex items-center gap-3.5 min-h-[56px] px-6 py-3 rounded-full bg-m3-surface/85 dark:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
+                      className={`group/listen w-full sm:w-auto max-w-full inline-flex items-center justify-between sm:justify-start gap-3.5 min-h-[54px] px-5 py-2.5 rounded-full bg-m3-surface/90 dark:bg-m3-secondary-dark/18 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                     >
                       <span
                         className="material-symbols-rounded text-2xl shrink-0"
@@ -1118,18 +1121,18 @@ export default function WelcomeScreen({
                       >
                         headphones
                       </span>
-                      <span className="min-w-0 flex-1 flex flex-col text-left">
+                      <span className="min-w-0 flex flex-col text-left">
                         <span className="text-sm font-bold leading-tight tabular-nums">
-                          Open {featuredRenditionCount}{" "}
+                          Listen to {featuredRenditionCount}{" "}
                           {featuredRenditionCount === 1 ? "rendition" : "renditions"}
                         </span>
-                        <span className="text-xs font-medium leading-snug mt-0.5 line-clamp-2">
+                        <span className="text-xs font-medium opacity-85 leading-snug mt-0.5 truncate">
                           {listenButtonDetail}
                         </span>
                       </span>
                       <span
                         aria-hidden="true"
-                        className="text-sm font-bold shrink-0 transition-transform duration-200 group-hover/listen:translate-x-0.5"
+                        className="text-sm font-bold shrink-0 pl-1 transition-transform duration-200 group-hover/listen:translate-x-0.5"
                       >
                         →
                       </span>

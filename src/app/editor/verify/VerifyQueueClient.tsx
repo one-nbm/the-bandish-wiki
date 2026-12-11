@@ -1,37 +1,53 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useCallback,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import {
   StagingBandishRecord,
+  BandishOverwriteSnapshot,
   approveStagingBandish,
   updateStagingBandish,
   markStagingBandishStatus,
   deleteStagingBandish,
   undoApproveStagingBandish,
+  undoAddLyricVersionStagingBandish,
+  undoOverwriteStagingBandish,
   dismissAllDuplicateStagingBandishes,
+  undoBulkDismissDuplicateStagingBandishes,
   approveAllStagingBandishes,
+  undoBulkApproveStagingBandishes,
 } from "@/app/actions";
 import {
   transliterateDevanagari,
   deriveTitleFromDevanagari,
   cleanDevanagariLyrics,
   computeWordDiff,
-  DiffChunk,
 } from "@/utils/devanagariTransliterator";
-
-interface ExistingBandishRef {
-  id: string;
-  title: string;
-  raag: string;
-  taal: string;
-  book?: string | null;
-  lyrics?: { devanagari?: string; english?: string } | null;
-  is_published?: boolean;
-}
+import ScanAuditPane, {
+  ZoomMode,
+  VERIFY_SPRING_PILL,
+} from "./ScanAuditPane";
+import {
+  ExistingBandishRef,
+  LAY_OPTIONS,
+  COMMON_TAALS,
+  formatCanonicalStatus,
+  formatPageCitation,
+  applyIndexedWordReplacement,
+  checkCanonicalTerm,
+  findMatchedExistingBandish,
+} from "./verifyHelpers";
 
 interface VerifyQueueClientProps {
   initialItems: StagingBandishRecord[];
@@ -42,166 +58,23 @@ interface VerifyQueueClientProps {
 interface ToastPayload {
   type: "success" | "error" | "info";
   text: string;
-  undoLabel?: string;
-  onUndo?: () => Promise<void>;
+  actionLabel?: string;
+  onAction?: () => Promise<void>;
 }
 
-const LAY_OPTIONS = ["Vilambit", "Madhyalay", "Drut"] as const;
-const COMMON_TAALS = [
-  "Tintaal",
-  "Ektaal",
-  "Jhaptaal",
-  "Rupak",
-  "Ada Chautaal",
-  "Chautaal",
-  "Tilwada",
-  "Jhoomra",
-  "Dhamar",
-  "Dadra",
-  "Keherwa",
-  "Deepchandi",
-  "Sooltaal",
-  "Teevra",
-];
+type PrimaryBucket = "needs_review" | "pending" | "duplicates" | "archive";
+type ArchiveSubFilter = "approved" | "dismissed" | "all";
+type QueueSort = "page" | "lowest_match" | "raag";
+type MobilePaneMode = "split" | "scan" | "edit";
 
-type StatusFilter =
-  | "needs_review"
-  | "pending"
-  | "duplicates"
-  | "actionable"
-  | "approved"
-  | "dismissed"
-  | "all";
-
-type ZoomMode = "fit" | "100" | "150" | "200";
-
-const SPRING_PILL =
-  "rounded-full transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark focus-visible:outline-offset-2";
-
-const INPUT_CLASS =
-  "w-full px-3.5 py-2.5 rounded-2xl text-sm bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark focus-visible:outline-offset-2 focus:border-m3-primary dark:focus:border-m3-primary-dark";
-
-function formatCanonicalStatus(status: StagingBandishRecord["status"]): string {
-  switch (status) {
-    case "needs_review":
-      return "Needs Review";
-    case "pending":
-      return "Ready";
-    case "approved":
-      return "Verified";
-    case "duplicate":
-      return "Duplicate";
-    case "rejected":
-      return "Dismissed";
-  }
-}
-
-/**
- * Replaces the exact occurrence of `oldToken` corresponding to `chunkIndex`
- * inside `currentText` (counting prior occurrences in earlier chunks so repeated
- * mukhra words are never corrupted). Handles pure insertions and deletions cleanly.
- */
-function applyIndexedWordReplacement(
-  currentText: string,
-  chunks: DiffChunk[],
-  chunkIndex: number,
-  oldToken: string,
-  newToken: string
-): string {
-  const cleanOld = oldToken.trim();
-  const cleanNew = newToken.trim();
-
-  // Pure deletion (e.g. clicking "Remove" when the chosen pass omits an extra OCR word)
-  if (!cleanNew && cleanOld) {
-    let priorOccurrences = 0;
-    for (let i = 0; i < chunkIndex; i++) {
-      const seg = chunks[i].textA || chunks[i].textB;
-      if (seg) {
-        const matches = seg.split(cleanOld).length - 1;
-        priorOccurrences += matches;
-      }
-    }
-    let searchFrom = 0;
-    let foundIdx = -1;
-    for (let occ = 0; occ <= priorOccurrences; occ++) {
-      foundIdx = currentText.indexOf(cleanOld, searchFrom);
-      if (foundIdx === -1) break;
-      searchFrom = foundIdx + cleanOld.length;
-    }
-    if (foundIdx === -1) return currentText;
-    const before = currentText.slice(0, foundIdx);
-    const after = currentText.slice(foundIdx + cleanOld.length);
-    return `${before}${after}`.replace(/[ \t]{2,}/g, " ").replace(/ \n/g, "\n").trim();
-  }
-
-  // Pure insertion (chosen pass has a word omitted by the other pass): insert right after the preceding equal anchor
-  if (!cleanOld && cleanNew) {
-    const prevChunk = chunkIndex > 0 ? chunks[chunkIndex - 1] : null;
-    const anchorWords = prevChunk?.textA?.trim().split(/\s+/).filter(Boolean) || [];
-    const anchor = anchorWords.slice(-2).join(" ");
-    if (anchor) {
-      const idx = currentText.indexOf(anchor);
-      if (idx !== -1) {
-        const insertAt = idx + anchor.length;
-        return `${currentText.slice(0, insertAt)} ${cleanNew}${currentText.slice(insertAt)}`;
-      }
-    }
-    return `${currentText} ${cleanNew}`.trim();
-  }
-
-  // Exact nth-occurrence substitution
-  let priorOccurrences = 0;
-  for (let i = 0; i < chunkIndex; i++) {
-    const seg = chunks[i].textA || "";
-    if (seg) {
-      priorOccurrences += seg.split(cleanOld).length - 1;
-    }
-  }
-
-  let searchFrom = 0;
-  let foundIdx = -1;
-  for (let occ = 0; occ <= priorOccurrences; occ++) {
-    foundIdx = currentText.indexOf(cleanOld, searchFrom);
-    if (foundIdx === -1) break;
-    searchFrom = foundIdx + cleanOld.length;
-  }
-
-  // Fallback to first match if user edited surrounding words
-  if (foundIdx === -1) {
-    foundIdx = currentText.indexOf(cleanOld);
-  }
-  if (foundIdx === -1) return currentText;
-
-  return (
-    currentText.slice(0, foundIdx) +
-    cleanNew +
-    currentText.slice(foundIdx + cleanOld.length)
-  );
-}
-
-interface BandishReviewPaneProps {
-  item: StagingBandishRecord;
-  matchedExisting: ExistingBandishRef | null;
-  existingBandishes: ExistingBandishRef[];
-  canonicalRaags: string[];
-  isBusy: boolean;
-  hasOpenOverlay: boolean;
-  onDirtyChange: (dirty: boolean) => void;
-  onSaveProgress: (payload: ReviewFormData) => Promise<boolean>;
-  onApprove: (
-    payload: ReviewFormData,
-    mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version",
-    targetBandishIdOverride?: string | null
-  ) => Promise<void>;
-  onMarkStatus: (
-    status: "duplicate" | "rejected" | "needs_review" | "pending",
-    notes: string | null
-  ) => Promise<void>;
-  onDelete: () => Promise<void>;
-  onNavigateRelative: (delta: number) => void;
-  onShowToast: (toast: ToastPayload) => void;
-  registerSaveHandler: (fn: (() => Promise<boolean>) | null) => void;
-}
+type ActiveAction =
+  | "idle"
+  | "save"
+  | "publish"
+  | "private_draft"
+  | "update_matched"
+  | "add_lyric_version"
+  | "delete";
 
 interface ReviewFormData {
   title: string;
@@ -215,6 +88,153 @@ interface ReviewFormData {
   reviewer_notes: string | null;
 }
 
+const emptySubscribe = () => () => {};
+
+function subscribeCompactPhone(listener: () => void) {
+  const mql = window.matchMedia("(max-width: 767px)");
+  mql.addEventListener("change", listener);
+  return () => mql.removeEventListener("change", listener);
+}
+
+function getCompactPhoneSnapshot(): boolean {
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+function subscribeNarrowSheet(listener: () => void) {
+  const mql = window.matchMedia("(max-width: 639px)");
+  mql.addEventListener("change", listener);
+  return () => mql.removeEventListener("change", listener);
+}
+
+function getNarrowSheetSnapshot(): boolean {
+  return window.matchMedia("(max-width: 639px)").matches;
+}
+
+const VIEWER_PREFS_KEY = "bandish_verify_viewer_prefs_v1";
+
+interface ViewerPrefs {
+  zoomMode: ZoomMode;
+  invertScan: boolean;
+  highContrast: boolean;
+  showSecondaryMeta: boolean;
+}
+
+const DEFAULT_VIEWER_PREFS: ViewerPrefs = {
+  zoomMode: "fit",
+  invertScan: false,
+  highContrast: false,
+  showSecondaryMeta: false,
+};
+
+let cachedViewerPrefsRaw: string | null = null;
+let cachedViewerPrefsSnapshot: ViewerPrefs = DEFAULT_VIEWER_PREFS;
+const viewerPrefsListeners = new Set<() => void>();
+
+function subscribeViewerPrefs(listener: () => void) {
+  viewerPrefsListeners.add(listener);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === VIEWER_PREFS_KEY) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    viewerPrefsListeners.delete(listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getViewerPrefsSnapshot(): ViewerPrefs {
+  try {
+    const raw = window.localStorage.getItem(VIEWER_PREFS_KEY);
+    if (raw === cachedViewerPrefsRaw) return cachedViewerPrefsSnapshot;
+    cachedViewerPrefsRaw = raw;
+    if (!raw) {
+      cachedViewerPrefsSnapshot = DEFAULT_VIEWER_PREFS;
+      return cachedViewerPrefsSnapshot;
+    }
+    const parsed = JSON.parse(raw) as Partial<ViewerPrefs>;
+    cachedViewerPrefsSnapshot = {
+      zoomMode:
+        parsed.zoomMode && ZOOM_STEPS.includes(parsed.zoomMode)
+          ? parsed.zoomMode
+          : "fit",
+      invertScan:
+        typeof parsed.invertScan === "boolean" ? parsed.invertScan : false,
+      highContrast:
+        typeof parsed.highContrast === "boolean" ? parsed.highContrast : false,
+      showSecondaryMeta:
+        typeof parsed.showSecondaryMeta === "boolean"
+          ? parsed.showSecondaryMeta
+          : false,
+    };
+    return cachedViewerPrefsSnapshot;
+  } catch {
+    return DEFAULT_VIEWER_PREFS;
+  }
+}
+
+function getServerViewerPrefsSnapshot(): ViewerPrefs {
+  return DEFAULT_VIEWER_PREFS;
+}
+
+function updateViewerPrefs(updater: (prev: ViewerPrefs) => ViewerPrefs) {
+  const next = updater(getViewerPrefsSnapshot());
+  try {
+    const raw = JSON.stringify(next);
+    window.localStorage.setItem(VIEWER_PREFS_KEY, raw);
+    cachedViewerPrefsRaw = raw;
+    cachedViewerPrefsSnapshot = next;
+  } catch {
+    cachedViewerPrefsSnapshot = next;
+  }
+  viewerPrefsListeners.forEach((listener) => listener());
+}
+
+const INPUT_CLASS =
+  "w-full px-3.5 py-2 rounded-2xl text-base sm:text-sm bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-surface-high/80 dark:border-m3-surface-high-dark/80 text-gray-900 dark:text-white placeholder:text-gray-600 dark:placeholder:text-gray-400 focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark focus-visible:outline-offset-2 focus:border-m3-primary dark:focus:border-m3-primary-dark";
+
+const INPUT_ERROR_CLASS =
+  "border-m3-error dark:border-m3-error-dark focus:border-m3-error dark:focus:border-m3-error-dark";
+
+const DEVANAGARI_FONT_CLASS = "font-[family-name:var(--font-devanagari)]";
+
+const ZOOM_STEPS: ZoomMode[] = ["fit", "100", "150", "200"];
+
+interface BandishReviewPaneProps {
+  item: StagingBandishRecord;
+  matchedExisting: ExistingBandishRef | null;
+  existingBandishes: ExistingBandishRef[];
+  canonicalRaags: string[];
+  isBusy: boolean;
+  hasOpenOverlay: boolean;
+  zoomMode: ZoomMode;
+  onZoomChange: (mode: ZoomMode) => void;
+  invertScan: boolean;
+  onToggleInvert: () => void;
+  highContrast: boolean;
+  onToggleContrast: () => void;
+  showSecondaryMeta: boolean;
+  onToggleSecondaryMeta: () => void;
+  mobilePane: MobilePaneMode;
+  onChangeMobilePane: (mode: MobilePaneMode) => void;
+  onDirtyChange: (dirty: boolean) => void;
+  onSaveProgress: (payload: ReviewFormData) => Promise<boolean>;
+  onApprove: (
+    payload: ReviewFormData,
+    mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version",
+    targetBandishIdOverride?: string | null
+  ) => Promise<boolean>;
+  onMarkStatus: (
+    status: "duplicate" | "rejected" | "needs_review" | "pending",
+    notes: string | null
+  ) => Promise<void>;
+  onDelete: () => Promise<boolean>;
+  onNavigateRelative: (delta: number) => void;
+  onOpenQueueSearch: () => void;
+  onToggleHelp: () => void;
+  onShowToast: (toast: ToastPayload) => void;
+  registerSaveHandler: (fn: (() => Promise<boolean>) | null) => void;
+}
+
 function BandishReviewPane({
   item,
   matchedExisting,
@@ -222,16 +242,38 @@ function BandishReviewPane({
   canonicalRaags,
   isBusy,
   hasOpenOverlay,
+  zoomMode,
+  onZoomChange,
+  invertScan,
+  onToggleInvert,
+  highContrast,
+  onToggleContrast,
+  showSecondaryMeta,
+  onToggleSecondaryMeta,
+  mobilePane,
+  onChangeMobilePane,
   onDirtyChange,
   onSaveProgress,
   onApprove,
   onMarkStatus,
   onDelete,
   onNavigateRelative,
+  onOpenQueueSearch,
+  onToggleHelp,
   onShowToast,
   registerSaveHandler,
 }: BandishReviewPaneProps) {
-  // Initialized directly from `item` (component is keyed by `item.id` -> zero useEffect setState cascade)
+  const isMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const isNarrowSheet = useSyncExternalStore(
+    subscribeNarrowSheet,
+    getNarrowSheetSnapshot,
+    () => false
+  );
+
   const initialLayKey =
     Array.isArray(item.lay) && item.lay.length > 0 ? item.lay.join("|") : "Madhyalay";
 
@@ -246,24 +288,29 @@ function BandishReviewPane({
   const [english, setEnglish] = useState(item.lyrics?.english || "");
   const [reviewerNotes, setReviewerNotes] = useState(item.reviewer_notes || "");
 
-  // Scan viewer controls
-  const [zoomMode, setZoomMode] = useState<ZoomMode>("fit");
-  const [invertScan, setInvertScan] = useState(false);
-  const [highContrast, setHighContrast] = useState(false);
+  // Honest English divergence tracking (never silently clobbers manual English edits)
+  const [lastSyncedDev, setLastSyncedDev] = useState(item.lyrics?.devanagari || "");
+  const isEnglishOutOfSync = devanagari.trim() !== lastSyncedDev.trim();
 
-  // Proofreading helpers & drawers
-  const [autoSyncEnglish, setAutoSyncEnglish] = useState(false);
   const [resolvedDiffs, setResolvedDiffs] = useState<Record<number, "a" | "b">>({});
-  const [showSecondaryMeta, setShowSecondaryMeta] = useState(false);
   const [showCompareDuplicate, setShowCompareDuplicate] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [moreMenuPos, setMoreMenuPos] = useState<{ bottom: number; right: number } | null>(null);
   const [confirmAction, setConfirmAction] = useState<
-    "none" | "overwrite" | "delete" | "pick_target_version"
+    "none" | "add_version" | "overwrite" | "delete" | "pick_target_version"
   >("none");
   const [targetVersionQuery, setTargetVersionQuery] = useState("");
   const [sameRaagOnly, setSameRaagOnly] = useState(true);
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
-  const [activeActionLabel, setActiveActionLabel] = useState<string | null>(null);
+  const [activeAction, setActiveAction] = useState<ActiveAction>("idle");
+
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const raagInputRef = useRef<HTMLInputElement | null>(null);
+  const taalInputRef = useRef<HTMLInputElement | null>(null);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const devTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const engTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const isDirty = useMemo(() => {
     return (
@@ -307,22 +354,57 @@ function BandishReviewPane({
     [diffChunks]
   );
 
-  // Validation guards for live publishing
-  const validationIssues = useMemo(() => {
-    const issues: string[] = [];
-    if (!title.trim()) issues.push("Title is empty.");
-    if (!raag.trim()) issues.push("Raag is empty.");
-    if (!taal.trim()) issues.push("Taal is empty.");
-    if (!devanagari.trim()) issues.push("Devanagari lyrics are empty.");
-    if (!english.trim()) issues.push("English transliteration is empty.");
-    if (devanagari.includes("[?]")) {
-      issues.push("Unresolved [?] OCR uncertainty marker remains in Devanagari lyrics.");
-    }
-    return issues;
-  }, [title, raag, taal, devanagari, english]);
+  // Canonical Raag & Taal advisory checks (catches OCR typos like "Shuddha Kalyaan", "Jhapa Taala")
+  const raagCheck = useMemo(
+    () => checkCanonicalTerm(raag, canonicalRaags),
+    [raag, canonicalRaags]
+  );
+  const taalCheck = useMemo(
+    () => checkCanonicalTerm(taal, COMMON_TAALS),
+    [taal]
+  );
+
+  // Field-level validation guards
+  const fieldErrors = useMemo(() => {
+    return {
+      raag: !raag.trim() ? "Raag is required." : null,
+      taal: !taal.trim() ? "Taal is required." : null,
+      title: !title.trim() ? "Title is required." : null,
+      devanagari: !devanagari.trim()
+        ? "Devanagari lyrics are required."
+        : devanagari.includes("[?]")
+        ? "Resolve [?] OCR uncertainty markers in Devanagari before approving."
+        : null,
+      english: !english.trim() ? "English transliteration is required." : null,
+    };
+  }, [raag, taal, title, devanagari, english]);
+
+  const validationIssues = useMemo(
+    () => Object.values(fieldErrors).filter((msg): msg is string => Boolean(msg)),
+    [fieldErrors]
+  );
 
   const hasUncertainMarker = devanagari.includes("[?]");
   const canSubmit = validationIssues.length === 0;
+
+  const focusFirstInvalidField = useCallback(() => {
+    if (fieldErrors.raag) {
+      raagInputRef.current?.focus();
+      raagInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (fieldErrors.taal) {
+      taalInputRef.current?.focus();
+      taalInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (fieldErrors.title) {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (fieldErrors.devanagari) {
+      devTextareaRef.current?.focus();
+      devTextareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else if (fieldErrors.english) {
+      engTextareaRef.current?.focus();
+      engTextareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [fieldErrors]);
 
   const buildPayload = useCallback(
     (): ReviewFormData => ({
@@ -343,11 +425,11 @@ function BandishReviewPane({
   );
 
   const handleSave = useCallback(async () => {
-    setActiveActionLabel("Saving...");
+    setActiveAction("save");
     try {
       return await onSaveProgress(buildPayload());
     } finally {
-      setActiveActionLabel(null);
+      setActiveAction("idle");
     }
   }, [buildPayload, onSaveProgress]);
 
@@ -391,41 +473,159 @@ function BandishReviewPane({
       targetBandishIdOverride?: string | null
     ) => {
       if (!canSubmit) {
+        focusFirstInvalidField();
         onShowToast({
           type: "error",
-          text: `Cannot approve yet: ${validationIssues[0]}`,
+          text: `Resolve before approving: ${validationIssues[0]}`,
         });
         return;
       }
-      setActiveActionLabel(
-        mode === "publish"
-          ? "Publishing..."
-          : mode === "update_matched"
-          ? "Updating..."
-          : mode === "add_lyric_version"
-          ? "Adding Version..."
-          : "Saving Private..."
-      );
+      setActiveAction(mode);
       try {
-        await onApprove(buildPayload(), mode, targetBandishIdOverride);
-        setConfirmAction("none");
+        const ok = await onApprove(buildPayload(), mode, targetBandishIdOverride);
+        if (ok) {
+          setConfirmAction("none");
+        }
       } finally {
-        setActiveActionLabel(null);
+        setActiveAction("idle");
       }
     },
-    [canSubmit, validationIssues, onShowToast, onApprove, buildPayload]
+    [canSubmit, focusFirstInvalidField, validationIssues, onShowToast, onApprove, buildPayload]
   );
 
-  // Scoped keyboard shortcuts (safe inside inputs/textareas and confirmation drawers)
+  const handleConfirmDelete = useCallback(async () => {
+    setActiveAction("delete");
+    try {
+      const ok = await onDelete();
+      if (ok) {
+        setConfirmAction("none");
+      }
+    } finally {
+      setActiveAction("idle");
+    }
+  }, [onDelete]);
+
+  // Portaled More menu positioning + outside-click dismiss + ARIA roving keyboard navigation
+  const openMoreMenu = useCallback(() => {
+    const btn = moreBtnRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = 248;
+    const clampedRight = Math.max(
+      12,
+      Math.min(window.innerWidth - rect.right, window.innerWidth - menuWidth - 12)
+    );
+    const bottomOffset = Math.max(12, window.innerHeight - rect.top + 8);
+    setMoreMenuPos({ bottom: bottomOffset, right: clampedRight });
+    setShowMoreMenu(true);
+  }, []);
+
+  const closeMoreMenu = useCallback((returnFocus = false) => {
+    setShowMoreMenu(false);
+    if (returnFocus) {
+      requestAnimationFrame(() => moreBtnRef.current?.focus());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!showMoreMenu) return;
+
+    // Focus first enabled menuitem
+    requestAnimationFrame(() => {
+      const firstItem = moreMenuRef.current?.querySelector<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)'
+      );
+      firstItem?.focus();
+    });
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        moreMenuRef.current?.contains(target) ||
+        moreBtnRef.current?.contains(target)
+      ) {
+        return;
+      }
+      closeMoreMenu(false);
+    };
+
+    const handleReposition = () => closeMoreMenu(false);
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("resize", handleReposition);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("resize", handleReposition);
+    };
+  }, [showMoreMenu, closeMoreMenu]);
+
+  const handleMoreMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      moreMenuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)'
+      ) || []
+    );
+    if (items.length === 0) return;
+    const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      items[(currentIdx + 1) % items.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(currentIdx - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeMoreMenu(true);
+    } else if (e.key === "Tab") {
+      closeMoreMenu(false);
+    }
+  };
+
+  const handleSyncEnglish = useCallback(() => {
+    const cleaned = cleanDevanagariLyrics(devanagari);
+    setDevanagari(cleaned);
+    setEnglish(transliterateDevanagari(cleaned));
+    setLastSyncedDev(cleaned);
+    onShowToast({ type: "info", text: "Synced English transliteration from Devanagari." });
+  }, [devanagari, onShowToast]);
+
+  const handleFormatDandas = useCallback(() => {
+    const cleaned = cleanDevanagariLyrics(devanagari);
+    if (cleaned === devanagari) {
+      onShowToast({ type: "info", text: "Devanagari spacing and dandas are already clean." });
+      return;
+    }
+    setDevanagari(cleaned);
+    onShowToast({ type: "info", text: "Formatted Devanagari spacing and । / ॥ bars." });
+  }, [devanagari, onShowToast]);
+
+  const handleSyncTitle = useCallback(() => {
+    const derived = deriveTitleFromDevanagari(devanagari, 5);
+    if (derived) {
+      setTitle(derived);
+      onShowToast({ type: "info", text: `Updated title to "${derived}".` });
+    }
+  }, [devanagari, onShowToast]);
+
+  // Safe cross-platform keyboard shortcuts (replaces Windows Browser-Back Alt+Left)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (confirmAction !== "none") {
-          setConfirmAction("none");
+        if (showMoreMenu) {
+          e.preventDefault();
+          closeMoreMenu(true);
           return;
         }
-        if (showMoreMenu) {
-          setShowMoreMenu(false);
+        if (confirmAction !== "none") {
+          e.preventDefault();
+          setConfirmAction("none");
           return;
         }
         return;
@@ -437,7 +637,52 @@ function BandishReviewPane({
         return;
       }
 
-      if (hasOpenOverlay || confirmAction !== "none") return;
+      if (hasOpenOverlay || confirmAction !== "none" || showMoreMenu) return;
+
+      // Safe Prev / Next everywhere: Ctrl+Shift+ArrowLeft / ArrowRight
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+        e.preventDefault();
+        onNavigateRelative(e.key === "ArrowRight" ? 1 : -1);
+        return;
+      }
+
+      // Sync English: Ctrl+Shift+E
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "e") {
+        e.preventDefault();
+        handleSyncEnglish();
+        return;
+      }
+
+      // Mark Duplicate: Ctrl+Shift+D
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        if (!isBusy) void onMarkStatus("duplicate", reviewerNotes || null);
+        return;
+      }
+
+      // Primary action / Private draft: Ctrl+Enter / Ctrl+Shift+Enter
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (isBusy) return;
+        if (e.shiftKey) {
+          void triggerApprove("private_draft");
+          return;
+        }
+        if (matchedExisting) {
+          if (!canSubmit) {
+            focusFirstInvalidField();
+            onShowToast({
+              type: "error",
+              text: `Resolve before approving: ${validationIssues[0]}`,
+            });
+            return;
+          }
+          setConfirmAction("add_version");
+          return;
+        }
+        void triggerApprove("publish");
+        return;
+      }
 
       const target = e.target as HTMLElement | null;
       const isTextControl =
@@ -446,26 +691,28 @@ function BandishReviewPane({
         target?.tagName === "SELECT" ||
         target?.isContentEditable;
 
-      if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
-        // Never hijack Option/Alt+Arrow word movement while editing text
-        if (isTextControl) return;
-        e.preventDefault();
-        onNavigateRelative(e.key === "ArrowRight" ? 1 : -1);
-        return;
-      }
+      if (isTextControl) return;
 
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (e.key === "[") {
         e.preventDefault();
-        if (isBusy) return;
-        if (matchedExisting && !e.shiftKey) {
-          setConfirmAction("overwrite");
-          onShowToast({
-            type: "info",
-            text: "Matched duplicate detected — confirm overwrite or mark as Duplicate.",
-          });
-          return;
-        }
-        void triggerApprove(e.shiftKey ? "private_draft" : "publish");
+        onNavigateRelative(-1);
+      } else if (e.key === "]") {
+        e.preventDefault();
+        onNavigateRelative(1);
+      } else if (e.key === "/") {
+        e.preventDefault();
+        onOpenQueueSearch();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        onToggleHelp();
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        const idx = ZOOM_STEPS.indexOf(zoomMode);
+        if (idx < ZOOM_STEPS.length - 1) onZoomChange(ZOOM_STEPS[idx + 1]);
+      } else if (e.key === "-") {
+        e.preventDefault();
+        const idx = ZOOM_STEPS.indexOf(zoomMode);
+        if (idx > 0) onZoomChange(ZOOM_STEPS[idx - 1]);
       }
     };
 
@@ -474,13 +721,24 @@ function BandishReviewPane({
   }, [
     confirmAction,
     showMoreMenu,
+    closeMoreMenu,
     hasOpenOverlay,
     isBusy,
     matchedExisting,
+    canSubmit,
+    focusFirstInvalidField,
+    validationIssues,
     handleSave,
+    handleSyncEnglish,
+    onMarkStatus,
+    reviewerNotes,
     onNavigateRelative,
+    onOpenQueueSearch,
+    onToggleHelp,
     onShowToast,
     triggerApprove,
+    zoomMode,
+    onZoomChange,
   ]);
 
   const toggleLay = (option: string) => {
@@ -493,29 +751,11 @@ function BandishReviewPane({
     });
   };
 
-  const handleSyncEnglish = () => {
-    const cleaned = cleanDevanagariLyrics(devanagari);
-    setDevanagari(cleaned);
-    setEnglish(transliterateDevanagari(cleaned));
-    onShowToast({ type: "info", text: "Synced English transliteration from Devanagari." });
-  };
-
-  const handleSyncTitle = () => {
-    const derived = deriveTitleFromDevanagari(devanagari, 5);
-    if (derived) {
-      setTitle(derived);
-      onShowToast({ type: "info", text: `Updated title to "${derived}".` });
-    }
-  };
-
   const handleLoadPass = (which: "a" | "b") => {
     const raw = which === "a" ? item.ocr_pass_a : item.ocr_pass_b;
     if (!raw) return;
     const cleaned = cleanDevanagariLyrics(raw);
     setDevanagari(cleaned);
-    if (autoSyncEnglish) {
-      setEnglish(transliterateDevanagari(cleaned));
-    }
     const resolvedAll: Record<number, "a" | "b"> = {};
     diffChunks.forEach((c, idx) => {
       if (c.type === "diff") resolvedAll[idx] = which;
@@ -523,7 +763,7 @@ function BandishReviewPane({
     setResolvedDiffs(resolvedAll);
     onShowToast({
       type: "info",
-      text: `Loaded OCR Pass ${which.toUpperCase()}${autoSyncEnglish ? " and synced English" : ""}.`,
+      text: `Loaded OCR Pass ${which.toUpperCase()} into Devanagari. Click "Sync English" when ready.`,
     });
   };
 
@@ -540,7 +780,7 @@ function BandishReviewPane({
       return;
     }
 
-    const updatedDev = applyIndexedWordReplacement(
+    const { text: updatedDev, applied } = applyIndexedWordReplacement(
       devanagari,
       diffChunks,
       chunkIndex,
@@ -548,336 +788,150 @@ function BandishReviewPane({
       newToken
     );
 
-    setDevanagari(updatedDev);
-    if (autoSyncEnglish) {
-      setEnglish(transliterateDevanagari(updatedDev));
+    if (!applied) {
+      onShowToast({
+        type: "info",
+        text: "Could not match that phrase in the editor (it may already have been edited manually).",
+      });
+      return;
     }
+
+    setDevanagari(updatedDev);
     setResolvedDiffs((prev) => ({ ...prev, [chunkIndex]: choice }));
   };
 
-  const agreementPct = Math.round((item.diff_summary?.agreement_ratio ?? 1) * 100);
-  const pageCitation = item.book_page
-    ? `p. ${item.book_page}`
-    : item.pdf_page
-    ? `PDF p. ${item.pdf_page}`
-    : "Source Scan";
-  const scanAlt = `${item.book}${
-    item.book_page ? `, book page ${item.book_page}` : item.pdf_page ? `, PDF page ${item.pdf_page}` : ""
-  } — ${item.title}`;
+  const hideScanOnMobile = mobilePane === "edit";
+  const hideEditOnMobile = mobilePane === "scan";
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:h-[calc(100vh-10.25rem)] lg:min-h-[580px]">
-      {/* LEFT PANE: Source Scan + Synchronized Dual-OCR Audit */}
-      <section
-        aria-label="Source scan and dual-OCR audit"
-        className="lg:col-span-6 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden flex flex-col min-h-[420px] lg:min-h-0"
-      >
-        {/* Scan Header Toolbar */}
-        <div className="px-4 py-3 border-b border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              aria-hidden="true"
-              className="material-symbols-rounded text-lg text-m3-primary dark:text-m3-primary-dark shrink-0"
-            >
-              menu_book
-            </span>
-            <h2 className="text-xs font-bold text-gray-900 dark:text-white truncate">
-              {item.book}
-            </h2>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-m3-secondary/10 text-m3-secondary dark:bg-m3-secondary-dark/15 dark:text-m3-secondary-dark shrink-0">
-              {pageCitation}
-            </span>
-          </div>
+    <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-stretch">
+      {/* LEFT PANE: Source Scan + Collapsible Dual-OCR Audit */}
+      <ScanAuditPane
+        item={item}
+        diffChunks={diffChunks}
+        totalDiffCount={totalDiffCount}
+        resolvedDiffs={resolvedDiffs}
+        hasUncertainMarker={hasUncertainMarker}
+        zoomMode={zoomMode}
+        onZoomChange={onZoomChange}
+        invertScan={invertScan}
+        onToggleInvert={onToggleInvert}
+        highContrast={highContrast}
+        onToggleContrast={onToggleContrast}
+        onLoadPass={handleLoadPass}
+        onApplyDiffChunk={handleApplyDiffChunk}
+        compactSplitHeight={mobilePane === "split"}
+        className={`lg:col-span-6 ${hideScanOnMobile ? "hidden lg:flex" : "flex"}`}
+      />
 
-          {/* Zoom & Reading Aids */}
-          <div
-            role="group"
-            aria-label="Scan zoom and contrast controls"
-            className="flex flex-wrap items-center gap-1.5"
+      {/* MOBILE SCAN-ONLY STICKY THUMB BAR (< lg when viewing Scan alone) */}
+      {hideEditOnMobile && (
+        <div className="lg:hidden sticky bottom-0 z-20 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] rounded-full bg-white/95 dark:bg-m3-surface-container-dark/95 backdrop-blur-md border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeMobilePane("edit")}
+            className={`flex-1 min-h-11 px-4 py-2 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer ${VERIFY_SPRING_PILL}`}
           >
-            <SegmentedControl<ZoomMode>
-              ariaLabel="Scan zoom level"
-              size="xs"
-              surface="container"
-              buttonClassName="px-2.5 py-1 text-[11px]"
-              value={zoomMode}
-              onChange={setZoomMode}
-              options={[
-                { value: "fit", label: "Fit" },
-                { value: "100", label: "100%" },
-                { value: "150", label: "150%" },
-                { value: "200", label: "200%" },
-              ]}
-            />
-            <button
-              type="button"
-              aria-label="Toggle high contrast scan"
-              aria-pressed={highContrast}
-              onClick={() => setHighContrast((v) => !v)}
-              title="High contrast"
-              className={`p-1.5 border ${SPRING_PILL} ${
-                highContrast
-                  ? "bg-m3-primary/15 border-m3-primary dark:border-m3-primary-dark text-m3-primary dark:text-m3-primary-dark"
-                  : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300 hover:border-m3-primary dark:hover:border-m3-primary-dark"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-rounded text-sm block">
-                contrast
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label="Invert scan colors for dark mode"
-              aria-pressed={invertScan}
-              onClick={() => setInvertScan((v) => !v)}
-              title="Invert scan colors"
-              className={`p-1.5 border ${SPRING_PILL} ${
-                invertScan
-                  ? "bg-m3-primary/15 border-m3-primary dark:border-m3-primary-dark text-m3-primary dark:text-m3-primary-dark"
-                  : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300 hover:border-m3-primary dark:hover:border-m3-primary-dark"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-rounded text-sm block">
-                invert_colors
-              </span>
-            </button>
-            {item.scan_image_url && (
-              <a
-                href={item.scan_image_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Open full-resolution book scan in a new tab"
-                title="Open original scan"
-                className={`p-1.5 border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300 hover:border-m3-primary dark:hover:border-m3-primary-dark ${SPRING_PILL}`}
-              >
-                <span aria-hidden="true" className="material-symbols-rounded text-sm block">
-                  open_in_new
-                </span>
-              </a>
-            )}
-          </div>
+            <span aria-hidden="true" className="material-symbols-rounded text-base">
+              edit_note
+            </span>
+            <span>Flip to Editor</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeMobilePane("split")}
+            className={`min-h-11 px-3.5 py-2 border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer ${VERIFY_SPRING_PILL}`}
+          >
+            <span aria-hidden="true" className="material-symbols-rounded text-base">
+              view_agenda
+            </span>
+            <span>Split</span>
+          </button>
         </div>
+      )}
 
-        {/* Scrollable 300 DPI Scan Canvas (Lenis-safe) */}
-        <div
-          data-lenis-prevent="true"
-          className="flex-1 min-h-[240px] p-4 bg-m3-surface-container/60 dark:bg-m3-surface-dark overflow-auto m3-scrollbar overscroll-contain"
-        >
-          {item.scan_image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={item.scan_image_url}
-              alt={scanAlt}
-              style={{
-                width:
-                  zoomMode === "fit"
-                    ? "100%"
-                    : zoomMode === "100"
-                    ? "auto"
-                    : `${zoomMode}%`,
-                maxWidth: zoomMode === "fit" ? "100%" : "none",
-                filter:
-                  `${invertScan ? "invert(1) hue-rotate(180deg) " : ""}${
-                    highContrast ? "contrast(1.45) brightness(1.05)" : ""
-                  }`.trim() || undefined,
-              }}
-              className="rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark block mx-auto bg-white"
-            />
-          ) : (
-            <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-sm text-gray-600 dark:text-gray-400 gap-2">
-              <span aria-hidden="true" className="material-symbols-rounded text-3xl opacity-50">
-                image_not_supported
-              </span>
-              <span>No book scan attached to this entry.</span>
-            </div>
-          )}
-        </div>
-
-        {/* Dual-OCR Audit Strip */}
-        <div className="p-4 border-t border-m3-surface-high dark:border-m3-surface-high-dark space-y-2.5 shrink-0 max-h-[34%] overflow-y-auto m3-scrollbar" data-lenis-prevent="true">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
-                OCR Cross-Check
-              </h2>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                  agreementPct >= 97 && !hasUncertainMarker
-                    ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
-                    : "bg-m3-tertiary/10 text-m3-tertiary dark:bg-m3-tertiary-dark/15 dark:text-m3-tertiary-dark border-m3-tertiary/30 dark:border-m3-tertiary-dark/30"
-                }`}
-              >
-                {agreementPct}% match
-              </span>
-              {totalDiffCount > 0 && (
-                <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-400">
-                  {Object.keys(resolvedDiffs).length}/{totalDiffCount} resolved
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {item.ocr_pass_a && (
-                <button
-                  type="button"
-                  onClick={() => handleLoadPass("a")}
-                  className={`px-2.5 py-1 text-[11px] font-bold border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-700 dark:text-gray-200 ${SPRING_PILL}`}
-                >
-                  Load Pass A
-                </button>
-              )}
-              {item.ocr_pass_b && (
-                <button
-                  type="button"
-                  onClick={() => handleLoadPass("b")}
-                  className={`px-2.5 py-1 text-[11px] font-bold border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-700 dark:text-gray-200 ${SPRING_PILL}`}
-                >
-                  Load Pass B
-                </button>
-              )}
-            </div>
-          </div>
-
-          {totalDiffCount > 0 ? (
-            <div className="p-3 rounded-2xl bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-sm leading-relaxed flex flex-wrap gap-1.5 items-center">
-              {diffChunks.map((chunk, idx) => {
-                if (chunk.type === "equal") {
-                  return (
-                    <span key={idx} className="text-gray-600 dark:text-gray-400">
-                      {chunk.textA}
-                    </span>
-                  );
-                }
-                const resolved = resolvedDiffs[idx];
-                const isResolved = Boolean(resolved);
-                return (
-                  <span
-                    key={idx}
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-xs font-semibold ${
-                      isResolved
-                        ? "bg-emerald-500/10 border-emerald-500/30"
-                        : "bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 border-m3-tertiary/35 dark:border-m3-tertiary-dark/35"
-                    }`}
-                  >
-                    {isResolved && (
-                      <span
-                        aria-hidden="true"
-                        className="material-symbols-rounded text-xs text-emerald-700 dark:text-emerald-300"
-                      >
-                        check
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      aria-pressed={resolved === "a"}
-                      onClick={() => handleApplyDiffChunk(idx, "a")}
-                      className={`min-h-7 px-2 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-m3-primary ${
-                        resolved === "a"
-                          ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
-                          : "text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10"
-                      }`}
-                    >
-                      A: {chunk.textA || "Remove"}
-                    </button>
-                    <span aria-hidden="true" className="opacity-35">
-                      /
-                    </span>
-                    <button
-                      type="button"
-                      aria-pressed={resolved === "b"}
-                      onClick={() => handleApplyDiffChunk(idx, "b")}
-                      className={`min-h-7 px-2 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-m3-primary ${
-                        resolved === "b"
-                          ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
-                          : "text-m3-tertiary dark:text-m3-tertiary-dark hover:bg-m3-tertiary/15"
-                      }`}
-                    >
-                      B: {chunk.textB || "Remove"}
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">
-              Both OCR engines produced identical Devanagari text — confirm visually against the scan above.
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* RIGHT PANE: Keyed Bandish Proofreading Editor + Sticky Footer */}
+      {/* RIGHT PANE: Scan-Ordered Bandish Proofreading Editor + Sticky Thumb-Zone Footer */}
       <section
         aria-label="Bandish editor"
-        className="lg:col-span-6 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden flex flex-col lg:min-h-0"
+        className={`lg:col-span-6 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] overflow-x-clip lg:overflow-hidden flex-col lg:min-h-0 ${
+          hideEditOnMobile ? "hidden lg:flex" : "flex"
+        }`}
       >
         {/* Editor Scrollable Body */}
         <div
           data-lenis-prevent="true"
-          className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 m3-scrollbar overscroll-contain"
+          className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 m3-scrollbar overscroll-contain"
         >
-          {/* Compact Status + Dirty Indicator Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="sr-only">Bandish Details and Lyrics</h2>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                  item.status === "approved"
-                    ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
-                    : item.status === "needs_review"
-                    ? "bg-m3-tertiary/10 text-m3-tertiary dark:bg-m3-tertiary-dark/15 dark:text-m3-tertiary-dark border-m3-tertiary/30"
-                    : item.status === "duplicate" || item.status === "rejected"
-                    ? "bg-m3-surface-container dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border-m3-surface-high dark:border-m3-surface-high-dark"
-                    : "bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark border-m3-primary/25"
-                }`}
-              >
-                {formatCanonicalStatus(item.status)}
-              </span>
+          <h2 className="sr-only">Bandish Details and Lyrics</h2>
 
-              {isDirty && (
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-m3-secondary/10 text-m3-secondary dark:bg-m3-secondary-dark/15 dark:text-m3-secondary-dark border border-m3-secondary/25">
-                  Unsaved edits
-                </span>
-              )}
-
-              {item.approved_bandish_id && (
-                <Link
-                  href={`/bandish/${item.approved_bandish_id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline inline-flex items-center gap-1"
-                >
-                  <span>View Live Entry</span>
-                  <span aria-hidden="true" className="material-symbols-rounded text-sm">
-                    open_in_new
+          {/* Only render a lean inline status line when actionable or archived — no redundant bucket pill */}
+          {(isDirty ||
+            Boolean(item.approved_bandish_id) ||
+            isEnglishOutOfSync ||
+            item.status === "approved" ||
+            item.status === "rejected" ||
+            item.status === "duplicate") && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-m3-surface-high/70 dark:border-m3-surface-high-dark/70 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {(item.status === "approved" ||
+                  item.status === "rejected" ||
+                  item.status === "duplicate") && (
+                  <span
+                    className={`font-bold ${
+                      item.status === "approved"
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-gray-600 dark:text-gray-300"
+                    }`}
+                  >
+                    {formatCanonicalStatus(item.status)}
                   </span>
-                </Link>
+                )}
+
+                {isDirty && (
+                  <span className="font-semibold text-m3-secondary dark:text-m3-secondary-dark inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-m3-secondary dark:bg-m3-secondary-dark"
+                    />
+                    Unsaved edits
+                  </span>
+                )}
+
+                {item.approved_bandish_id && (
+                  <Link
+                    href={`/bandish/${item.approved_bandish_id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-m3-primary dark:text-m3-primary-dark hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>View Live Entry</span>
+                    <span aria-hidden="true" className="material-symbols-rounded text-sm">
+                      open_in_new
+                    </span>
+                  </Link>
+                )}
+              </div>
+
+              {isEnglishOutOfSync && (
+                <button
+                  type="button"
+                  onClick={handleSyncEnglish}
+                  className="inline-flex items-center gap-1 font-semibold text-m3-secondary dark:text-m3-secondary-dark hover:underline cursor-pointer"
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-sm">
+                    sync_problem
+                  </span>
+                  <span>English out of sync · Sync</span>
+                </button>
               )}
             </div>
+          )}
 
-            <button
-              type="button"
-              aria-pressed={autoSyncEnglish}
-              onClick={() => setAutoSyncEnglish((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-bold border ${SPRING_PILL} ${
-                autoSyncEnglish
-                  ? "bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/15 dark:text-m3-primary-dark border-m3-primary/30"
-                  : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-300"
-              }`}
-              title="Automatically update English when clicking OCR diff chips"
-            >
-              <span aria-hidden="true" className="material-symbols-rounded text-sm">
-                {autoSyncEnglish ? "sync" : "sync_disabled"}
-              </span>
-              <span>Auto-sync English</span>
-            </button>
-          </div>
-
-          {/* Duplicate Alert with Side-by-Side Lyrics Compare */}
+          {/* Duplicate Alert with Side-by-Side Lyrics Compare (Neutral Mark Duplicate avoids Overwrite amber collision) */}
           {matchedExisting && (
             <div className="p-4 rounded-3xl bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 border border-m3-tertiary/30 dark:border-m3-tertiary-dark/30 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-start gap-2 min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2 min-w-0 flex-1">
                   <span
                     aria-hidden="true"
                     className="material-symbols-rounded text-m3-tertiary dark:text-m3-tertiary-dark text-xl mt-0.5 shrink-0"
@@ -897,18 +951,18 @@ function BandishReviewPane({
                       </Link>{" "}
                       ({matchedExisting.raag}, {matchedExisting.taal})
                     </p>
-                    <p className="text-[11px] text-gray-700 dark:text-gray-300 mt-0.5">
-                      Compare lyrics below before marking Duplicate or overwriting the live entry.
+                    <p className="text-xs text-gray-700 dark:text-gray-300 mt-0.5">
+                      Compare lyrics to attach as a Lyric Version, dismiss as Duplicate, or overwrite the live entry via More.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {matchedExisting.lyrics?.devanagari && (
                     <button
                       type="button"
                       aria-expanded={showCompareDuplicate}
                       onClick={() => setShowCompareDuplicate((v) => !v)}
-                      className={`px-3 py-1.5 text-xs font-bold border border-m3-tertiary/35 dark:border-m3-tertiary-dark/35 text-m3-tertiary dark:text-m3-tertiary-dark ${SPRING_PILL}`}
+                      className={`min-h-9 px-3 py-1.5 text-xs font-bold border border-m3-tertiary/35 dark:border-m3-tertiary-dark/35 text-m3-tertiary dark:text-m3-tertiary-dark cursor-pointer ${VERIFY_SPRING_PILL}`}
                     >
                       {showCompareDuplicate ? "Hide Diff" : "Compare Lyrics"}
                     </button>
@@ -917,7 +971,7 @@ function BandishReviewPane({
                     type="button"
                     disabled={isBusy}
                     onClick={() => void onMarkStatus("duplicate", reviewerNotes || null)}
-                    className={`px-3.5 py-1.5 text-xs font-bold bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 disabled:opacity-50 ${SPRING_PILL}`}
+                    className={`min-h-9 px-3.5 py-1.5 text-xs font-bold bg-white dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-900 dark:text-white disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL}`}
                   >
                     Mark Duplicate
                   </button>
@@ -926,19 +980,25 @@ function BandishReviewPane({
 
               {showCompareDuplicate && matchedExisting.lyrics?.devanagari && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="p-3 rounded-2xl bg-white/85 dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block mb-1.5">
+                  <div className="p-3 rounded-2xl bg-white/90 dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 block mb-1.5">
                       Existing Live Bandish
                     </span>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900 dark:text-gray-100">
+                    <p
+                      lang="hi"
+                      className={`whitespace-pre-wrap text-sm leading-[1.85] text-gray-900 dark:text-gray-100 ${DEVANAGARI_FONT_CLASS}`}
+                    >
                       {matchedExisting.lyrics.devanagari}
                     </p>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/85 dark:bg-m3-surface-dark border border-m3-primary/35">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-m3-primary dark:text-m3-primary-dark block mb-1.5">
+                  <div className="p-3 rounded-2xl bg-white/90 dark:bg-m3-surface-dark border border-m3-primary/35 dark:border-m3-primary-dark/35">
+                    <span className="text-xs font-bold uppercase tracking-wider text-m3-primary dark:text-m3-primary-dark block mb-1.5">
                       New OCR Scan
                     </span>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-900 dark:text-gray-100">
+                    <p
+                      lang="hi"
+                      className={`whitespace-pre-wrap text-sm leading-[1.85] text-gray-900 dark:text-gray-100 ${DEVANAGARI_FONT_CLASS}`}
+                    >
                       {devanagari}
                     </p>
                   </div>
@@ -947,198 +1007,257 @@ function BandishReviewPane({
             </div>
           )}
 
-          {/* Validation Guard Banner */}
-          {validationIssues.length > 0 && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-2xl bg-m3-error/10 border border-m3-error/30 text-xs font-semibold text-m3-error dark:text-m3-error-dark flex items-start gap-2"
-            >
-              <span aria-hidden="true" className="material-symbols-rounded text-base mt-0.5 shrink-0">
-                error
-              </span>
-              <div className="space-y-0.5">
-                <p className="font-bold">Resolve before approving:</p>
-                <ul className="list-disc pl-4 space-y-0.5">
-                  {validationIssues.map((msg) => (
-                    <li key={msg}>{msg}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {/* Devanagari Lyrics (Primary Source of Truth) */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="verify-devanagari"
-                className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200"
-              >
-                Devanagari Lyrics
-              </label>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleSyncEnglish}
-                  className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-bold bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/25 ${SPRING_PILL}`}
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-sm">
-                    sync
-                  </span>
-                  <span>Sync English</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSyncTitle}
-                  className={`inline-flex items-center gap-1 px-3 py-1 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-700 dark:text-gray-200 ${SPRING_PILL}`}
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-sm">
-                    title
-                  </span>
-                  <span>Sync Title</span>
-                </button>
-              </div>
-            </div>
-            <textarea
-              id="verify-devanagari"
-              value={devanagari}
-              onChange={(e) => setDevanagari(e.target.value)}
-              onBlur={() => {
-                if (/\n\s*\n/.test(devanagari)) {
-                  const formatted = cleanDevanagariLyrics(devanagari);
-                  if (formatted !== devanagari) {
-                    setDevanagari(formatted);
-                  }
-                  if (autoSyncEnglish) {
-                    setEnglish(transliterateDevanagari(formatted));
-                  }
-                }
-              }}
-              rows={6}
-              spellCheck={false}
-              className={`${INPUT_CLASS} p-4 text-lg leading-relaxed font-medium`}
-              placeholder="स्थायी और अंतरा देवनागरी में..."
-            />
-          </div>
-
-          {/* English Phonetic Transliteration (warm sans-serif, relaxed leading) */}
-          <div className="space-y-2">
-            <label
-              htmlFor="verify-english"
-              className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block"
-            >
-              Transliteration
-            </label>
-            <textarea
-              id="verify-english"
-              value={english}
-              onChange={(e) => setEnglish(e.target.value)}
-              rows={5}
-              className={`${INPUT_CLASS} p-4 text-base leading-relaxed font-sans font-medium`}
-              placeholder="Sthayi and antara transliteration..."
-            />
-          </div>
-
-          {/* Core Musical Metadata */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="verify-title"
-                className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
-              >
-                Title
-              </label>
-              <input
-                id="verify-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className={`${INPUT_CLASS} font-semibold`}
-              />
-            </div>
-
+          {/* SCAN-ALIGNED TOP METADATA STRIP: Raag, Taal, Title, Lay */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3.5 gap-y-3.5">
             <div>
               <label
                 htmlFor="verify-raag"
-                className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
+                className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 block mb-1.5"
               >
                 Raag
               </label>
               <input
+                ref={raagInputRef}
                 id="verify-raag"
                 type="text"
                 list="canonical-raags-datalist"
                 value={raag}
+                aria-invalid={Boolean(fieldErrors.raag)}
                 onChange={(e) => setRaag(e.target.value)}
-                className={`${INPUT_CLASS} font-semibold`}
+                className={`${INPUT_CLASS} font-semibold ${
+                  fieldErrors.raag ? INPUT_ERROR_CLASS : ""
+                }`}
               />
               <datalist id="canonical-raags-datalist">
                 {canonicalRaags.map((r) => (
                   <option key={r} value={r} />
                 ))}
               </datalist>
+              {fieldErrors.raag ? (
+                <p className="text-xs font-semibold text-m3-error dark:text-m3-error-dark mt-1">
+                  {fieldErrors.raag}
+                </p>
+              ) : !raagCheck.isCanonical ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-m3-tertiary dark:text-m3-tertiary-dark font-semibold">
+                  <span>Non-canonical spelling</span>
+                  {raagCheck.suggestion && (
+                    <button
+                      type="button"
+                      onClick={() => setRaag(raagCheck.suggestion!)}
+                      className={`px-2.5 py-0.5 text-xs font-bold bg-m3-tertiary/15 dark:bg-m3-tertiary-dark/15 border border-m3-tertiary/35 dark:border-m3-tertiary-dark/35 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                    >
+                      Use &ldquo;{raagCheck.suggestion}&rdquo;
+                    </button>
+                  )}
+                </div>
+              ) : null}
             </div>
 
             <div>
               <label
                 htmlFor="verify-taal"
-                className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
+                className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 block mb-1.5"
               >
                 Taal
               </label>
               <input
+                ref={taalInputRef}
                 id="verify-taal"
                 type="text"
                 list="common-taals-datalist"
                 value={taal}
+                aria-invalid={Boolean(fieldErrors.taal)}
                 onChange={(e) => setTaal(e.target.value)}
-                className={`${INPUT_CLASS} font-semibold`}
+                className={`${INPUT_CLASS} font-semibold ${
+                  fieldErrors.taal ? INPUT_ERROR_CLASS : ""
+                }`}
               />
               <datalist id="common-taals-datalist">
                 {COMMON_TAALS.map((t) => (
                   <option key={t} value={t} />
                 ))}
               </datalist>
+              {fieldErrors.taal ? (
+                <p className="text-xs font-semibold text-m3-error dark:text-m3-error-dark mt-1">
+                  {fieldErrors.taal}
+                </p>
+              ) : !taalCheck.isCanonical ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-m3-tertiary dark:text-m3-tertiary-dark font-semibold">
+                  <span>Non-standard taal</span>
+                  {taalCheck.suggestion && (
+                    <button
+                      type="button"
+                      onClick={() => setTaal(taalCheck.suggestion!)}
+                      className={`px-2.5 py-0.5 text-xs font-bold bg-m3-tertiary/15 dark:bg-m3-tertiary-dark/15 border border-m3-tertiary/35 dark:border-m3-tertiary-dark/35 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                    >
+                      Use &ldquo;{taalCheck.suggestion}&rdquo;
+                    </button>
+                  )}
+                </div>
+              ) : null}
             </div>
 
-            <fieldset className="sm:col-span-2">
-              <legend className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 mb-1.5">
-                Lay
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {LAY_OPTIONS.map((opt) => {
-                  const active = lay.includes(opt);
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => toggleLay(opt)}
-                      className={`px-3.5 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                        active
-                          ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                          : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
+            <div className="sm:col-span-2 grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+              <div className="md:col-span-7">
+                <label
+                  htmlFor="verify-title"
+                  className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 block mb-1.5"
+                >
+                  Title
+                </label>
+                <input
+                  ref={titleInputRef}
+                  id="verify-title"
+                  type="text"
+                  value={title}
+                  aria-invalid={Boolean(fieldErrors.title)}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className={`${INPUT_CLASS} font-semibold ${
+                    fieldErrors.title ? INPUT_ERROR_CLASS : ""
+                  }`}
+                />
+                {fieldErrors.title && (
+                  <p className="text-xs font-semibold text-m3-error dark:text-m3-error-dark mt-1">
+                    {fieldErrors.title}
+                  </p>
+                )}
               </div>
-            </fieldset>
+
+              <fieldset className="md:col-span-5">
+                <legend className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+                  Lay
+                </legend>
+                <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-full bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-surface-high/80 dark:border-m3-surface-high-dark/80">
+                  {LAY_OPTIONS.map((opt) => {
+                    const active = lay.includes(opt);
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => toggleLay(opt)}
+                        className={`min-h-8 verify-touch-row px-3 py-1 text-xs font-bold cursor-pointer ${VERIFY_SPRING_PILL} ${
+                          active
+                            ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
+                            : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
           </div>
 
-          {/* Collapsible Book & Attribution Metadata (Progressive Disclosure) */}
-          <div className="border-t border-m3-surface-high dark:border-m3-surface-high-dark pt-3">
+          {/* LYRICS GROUP: Tightly paired Devanagari + Transliteration */}
+          <div className="space-y-4">
+            {/* Devanagari Lyrics (Noto Sans Devanagari + lang="hi", no silent onBlur mutation) */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="verify-devanagari"
+                  className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300"
+                >
+                  Devanagari Lyrics
+                </label>
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleSyncEnglish}
+                    title="Regenerate English transliteration from Devanagari (Ctrl+Shift+E)"
+                    className={`inline-flex items-center gap-1 min-h-8 verify-touch-row px-2.5 py-1 text-xs font-semibold cursor-pointer ${VERIFY_SPRING_PILL} ${
+                      isEnglishOutOfSync
+                        ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
+                        : "text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15"
+                    }`}
+                  >
+                    <span aria-hidden="true" className="material-symbols-rounded text-sm">
+                      sync
+                    </span>
+                    <span>Sync English</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSyncTitle}
+                    className={`inline-flex items-center gap-1 min-h-8 verify-touch-row px-2.5 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+                  >
+                    <span aria-hidden="true" className="material-symbols-rounded text-sm">
+                      title
+                    </span>
+                    <span>Sync Title</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFormatDandas}
+                    title="Clean stanza spacing and add । / ॥ verse bars"
+                    className={`inline-flex items-center gap-1 min-h-8 verify-touch-row px-2.5 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+                  >
+                    <span>। / ॥</span>
+                  </button>
+                </div>
+              </div>
+              <textarea
+                ref={devTextareaRef}
+                id="verify-devanagari"
+                lang="hi"
+                value={devanagari}
+                aria-invalid={Boolean(fieldErrors.devanagari)}
+                onChange={(e) => setDevanagari(e.target.value)}
+                rows={5}
+                spellCheck={false}
+                className={`${INPUT_CLASS} ${DEVANAGARI_FONT_CLASS} p-3 sm:p-3.5 text-base sm:text-lg leading-[1.8] font-medium ${
+                  fieldErrors.devanagari ? INPUT_ERROR_CLASS : ""
+                }`}
+                placeholder="स्थायी और अंतरा देवनागरी में..."
+              />
+              {fieldErrors.devanagari && (
+                <p role="alert" className="text-xs font-semibold text-m3-error dark:text-m3-error-dark">
+                  {fieldErrors.devanagari}
+                </p>
+              )}
+            </div>
+
+            {/* English Phonetic Transliteration */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="verify-english"
+                className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 block"
+              >
+                Transliteration
+              </label>
+              <textarea
+                ref={engTextareaRef}
+                id="verify-english"
+                value={english}
+                aria-invalid={Boolean(fieldErrors.english)}
+                onChange={(e) => setEnglish(e.target.value)}
+                rows={4}
+                className={`${INPUT_CLASS} p-3 sm:p-3.5 text-base leading-relaxed font-sans font-medium ${
+                  fieldErrors.english ? INPUT_ERROR_CLASS : ""
+                }`}
+                placeholder="Sthayi and antara transliteration..."
+              />
+              {fieldErrors.english && (
+                <p role="alert" className="text-xs font-semibold text-m3-error dark:text-m3-error-dark">
+                  {fieldErrors.english}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Collapsible Book & Attribution Metadata (persisted across items) */}
+          <div className="border-t border-m3-surface-high dark:border-m3-surface-high-dark pt-2.5">
             <button
               type="button"
               aria-expanded={showSecondaryMeta}
-              onClick={() => setShowSecondaryMeta((v) => !v)}
-              className="w-full py-2 flex items-center justify-between gap-2 text-left text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors focus-visible:outline-2 focus-visible:outline-m3-primary rounded-xl"
+              onClick={onToggleSecondaryMeta}
+              className="w-full min-h-10 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-bold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark rounded-2xl cursor-pointer"
             >
               <span className="truncate">
                 Book &amp; Attribution Details{" "}
-                <span className="font-medium text-gray-600 dark:text-gray-400">
+                <span className="font-medium text-gray-600 dark:text-gray-300">
                   · {composer} · {tradition}
                 </span>
               </span>
@@ -1148,11 +1267,11 @@ function BandishReviewPane({
             </button>
 
             {showSecondaryMeta && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5">
                 <div>
                   <label
                     htmlFor="verify-composer"
-                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1"
                   >
                     Composer
                   </label>
@@ -1168,7 +1287,7 @@ function BandishReviewPane({
                 <div>
                   <label
                     htmlFor="verify-tradition"
-                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1"
                   >
                     Tradition / Gharana
                   </label>
@@ -1184,7 +1303,7 @@ function BandishReviewPane({
                 <div>
                   <label
                     htmlFor="verify-book"
-                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1"
                   >
                     Book Source
                   </label>
@@ -1200,7 +1319,7 @@ function BandishReviewPane({
                 <div>
                   <label
                     htmlFor="verify-notes"
-                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1.5"
+                    className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-200 block mb-1"
                   >
                     Reviewer Notes
                   </label>
@@ -1218,18 +1337,68 @@ function BandishReviewPane({
           </div>
         </div>
 
+        {/* INLINE CONFIRMATION: Add as Lyric Version (Auto-Matched Duplicate) */}
+        {confirmAction === "add_version" && matchedExisting && (
+          <div
+            role="region"
+            aria-label="Confirm adding as lyric version"
+            className="px-4 sm:px-5 py-3.5 border-t border-m3-primary/35 dark:border-m3-primary-dark/35 bg-m3-primary/5 dark:bg-m3-primary-dark/10 space-y-2.5 shrink-0"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+              <div className="text-xs text-gray-900 dark:text-gray-100 space-y-1 min-w-0">
+                <p className="font-bold">
+                  Attach as alternate lyric version on &ldquo;{matchedExisting.title}&rdquo;?
+                </p>
+                <p className="text-gray-700 dark:text-gray-300">
+                  Target: {matchedExisting.raag} · {matchedExisting.taal}
+                  {matchedExisting.book ? ` · ${matchedExisting.book}` : ""}. Existing lyrics and YouTube renditions remain untouched (undoable).
+                </p>
+                {matchedExisting.lyrics?.devanagari && (
+                  <p
+                    lang="hi"
+                    className={`text-xs text-gray-800 dark:text-gray-200 line-clamp-2 pt-0.5 ${DEVANAGARI_FONT_CLASS}`}
+                  >
+                    {matchedExisting.lyrics.devanagari}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setConfirmAction("none")}
+                  className={`min-h-10 px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void triggerApprove("add_lyric_version")}
+                  className={`min-h-10 px-4 py-2 text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  {activeAction === "add_lyric_version"
+                    ? "Adding Version..."
+                    : "Confirm Add Version"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* INLINE PICKER: Manual Target Lyric Version Picker */}
         {confirmAction === "pick_target_version" && (
           <div
             role="region"
             aria-label="Attach as lyric version of an existing bandish"
-            className="px-5 py-3.5 border-t border-m3-primary/35 dark:border-m3-primary-dark/35 bg-m3-primary/5 dark:bg-m3-primary-dark/10 space-y-3 shrink-0"
+            className="px-4 sm:px-5 py-3.5 border-t border-m3-primary/35 dark:border-m3-primary-dark/35 bg-m3-primary/5 dark:bg-m3-primary-dark/10 space-y-3 shrink-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-gray-900 dark:text-white">
                   Add as Lyric Version of an Existing Bandish
                 </p>
-                <p className="text-[11px] text-gray-600 dark:text-gray-300">
+                <p className="text-xs text-gray-700 dark:text-gray-300">
                   Pick the target composition below to attach this text &amp; scan as an alternate lyric version.
                 </p>
               </div>
@@ -1237,7 +1406,7 @@ function BandishReviewPane({
                 type="button"
                 disabled={isBusy}
                 onClick={() => setConfirmAction("none")}
-                className={`px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${SPRING_PILL}`}
+                className={`min-h-9 verify-touch-row px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
               >
                 Cancel
               </button>
@@ -1250,17 +1419,16 @@ function BandishReviewPane({
                 onChange={(e) => setTargetVersionQuery(e.target.value)}
                 placeholder="Search existing bandishes by title, lyrics, raag, or book..."
                 aria-label="Search existing bandishes"
-                autoFocus
-                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl text-xs bg-white dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark"
+                className={`${INPUT_CLASS} flex-1 min-w-[200px] !py-2 text-base sm:text-xs`}
               />
               {raag.trim() && (
                 <button
                   type="button"
                   onClick={() => setSameRaagOnly((v) => !v)}
-                  className={`px-3 py-2 text-xs font-bold border ${SPRING_PILL} ${
+                  className={`min-h-9 verify-touch-row px-3 py-1.5 text-xs font-bold border cursor-pointer ${VERIFY_SPRING_PILL} ${
                     sameRaagOnly
-                      ? "bg-m3-primary/15 border-m3-primary/40 text-m3-primary dark:text-m3-primary-dark"
-                      : "bg-white dark:bg-m3-surface-dark border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300"
+                      ? "bg-m3-primary/15 dark:bg-m3-primary-dark/15 border-m3-primary/40 dark:border-m3-primary-dark/40 text-m3-primary dark:text-m3-primary-dark"
+                      : "bg-white dark:bg-m3-surface-dark border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200"
                   }`}
                 >
                   {sameRaagOnly ? `Raag: ${raag}` : "All Raags"}
@@ -1268,15 +1436,18 @@ function BandishReviewPane({
               )}
             </div>
 
-            <div className="max-h-44 overflow-y-auto rounded-xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60">
+            <div
+              data-lenis-prevent="true"
+              className="max-h-44 overflow-y-auto overscroll-contain m3-scrollbar rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60"
+            >
               {candidateTargets.length === 0 ? (
-                <div className="px-3.5 py-4 text-xs text-gray-600 dark:text-gray-400 text-center">
+                <div className="px-3.5 py-4 text-xs text-gray-700 dark:text-gray-300 text-center">
                   No matching bandishes found.
                   {sameRaagOnly && raag.trim() && (
                     <button
                       type="button"
                       onClick={() => setSameRaagOnly(false)}
-                      className="ml-1.5 font-bold text-m3-primary dark:text-m3-primary-dark underline"
+                      className="ml-1.5 font-bold text-m3-primary dark:text-m3-primary-dark underline cursor-pointer"
                     >
                       Search all raags
                     </button>
@@ -1292,12 +1463,13 @@ function BandishReviewPane({
                   )
                     .split("\n")[0]
                     ?.trim();
+                  const isPreviewDev = Boolean(b.lyrics?.devanagari);
                   return (
                     <button
                       key={b.id}
                       type="button"
                       onClick={() => setSelectedTargetId(String(b.id))}
-                      className={`w-full text-left px-3.5 py-2.5 transition-colors flex items-start justify-between gap-3 ${
+                      className={`w-full min-h-10 verify-touch-row text-left px-3.5 py-2.5 transition-colors flex items-start justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
                         isSelected
                           ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20"
                           : "hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/40"
@@ -1308,23 +1480,28 @@ function BandishReviewPane({
                           <span className="text-xs font-bold text-gray-900 dark:text-white truncate">
                             {b.title}
                           </span>
-                          <span className="text-[11px] font-medium text-gray-600 dark:text-gray-300">
+                          <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
                             · {b.raag} · {b.taal}
                           </span>
                           {b.is_published === false && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-m3-surface-high dark:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300">
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-m3-surface-high dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200">
                               Draft
                             </span>
                           )}
                         </div>
                         {previewLine && (
-                          <p className="text-[11px] text-gray-600 dark:text-gray-400 truncate">
+                          <p
+                            lang={isPreviewDev ? "hi" : undefined}
+                            className={`text-xs text-gray-700 dark:text-gray-300 truncate ${
+                              isPreviewDev ? DEVANAGARI_FONT_CLASS : ""
+                            }`}
+                          >
                             {previewLine}
                           </p>
                         )}
                       </div>
                       {b.book && (
-                        <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400 shrink-0">
+                        <span className="text-xs font-medium text-gray-700 dark:text-gray-300 shrink-0">
                           {b.book}
                         </span>
                       )}
@@ -1335,76 +1512,115 @@ function BandishReviewPane({
             </div>
 
             {selectedTargetBandish && (
-              <div className="rounded-xl border border-m3-primary/30 dark:border-m3-primary-dark/30 bg-white dark:bg-m3-surface-dark p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="rounded-2xl border border-m3-primary/30 dark:border-m3-primary-dark/30 bg-white dark:bg-m3-surface-dark p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="min-w-0 space-y-1 text-xs">
                   <p className="font-bold text-gray-900 dark:text-white truncate">
                     Target: &ldquo;{selectedTargetBandish.title}&rdquo; ({selectedTargetBandish.raag}, {selectedTargetBandish.taal})
                   </p>
                   {selectedTargetBandish.lyrics?.devanagari && (
-                    <p className="text-[11px] text-gray-700 dark:text-gray-300 line-clamp-2 whitespace-pre-line">
+                    <p
+                      lang="hi"
+                      className={`text-xs text-gray-800 dark:text-gray-200 line-clamp-2 whitespace-pre-line ${DEVANAGARI_FONT_CLASS}`}
+                    >
                       {selectedTargetBandish.lyrics.devanagari}
                     </p>
                   )}
                 </div>
                 <button
                   type="button"
-                  disabled={isBusy || !canSubmit}
+                  disabled={isBusy}
                   onClick={() =>
                     void triggerApprove("add_lyric_version", String(selectedTargetBandish.id))
                   }
-                  className={`px-4 py-2 text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 shrink-0 inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
+                  className={`min-h-10 px-4 py-2 text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 shrink-0 inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL}`}
                 >
                   <span aria-hidden="true" className="material-symbols-rounded text-base">
                     library_add
                   </span>
-                  <span>{activeActionLabel || "Confirm Add Lyric Version"}</span>
+                  <span>
+                    {activeAction === "add_lyric_version"
+                      ? "Adding Version..."
+                      : "Confirm Add Version"}
+                  </span>
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* Inline Confirmation Drawers (Overwrite Published / Delete Staging Row) */}
+        {/* INLINE CONFIRMATION: Overwrite Published (includes compact lyric diff preview + Undo support) */}
         {confirmAction === "overwrite" && matchedExisting && (
           <div
             role="region"
             aria-label="Confirm overwrite published bandish"
-            className="px-5 py-3.5 border-t border-m3-tertiary/35 dark:border-m3-tertiary-dark/35 bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0"
+            className="px-4 sm:px-5 py-3.5 border-t border-m3-tertiary/35 dark:border-m3-tertiary-dark/35 bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 space-y-3 shrink-0"
           >
-            <div className="text-xs text-gray-900 dark:text-gray-100 space-y-0.5">
-              <p className="font-bold">
-                Overwrite live bandish &ldquo;{matchedExisting.title}&rdquo;?
-              </p>
-              <p className="text-gray-700 dark:text-gray-300">
-                Updates title, lyrics, and metadata and attaches this 300 DPI scan. Existing YouTube renditions stay untouched.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="text-xs text-gray-900 dark:text-gray-100 space-y-0.5">
+                <p className="font-bold">
+                  Overwrite live bandish &ldquo;{matchedExisting.title}&rdquo;?
+                </p>
+                <p className="text-gray-700 dark:text-gray-300">
+                  Replaces title, lyrics, and metadata and attaches this scan. Existing YouTube renditions stay untouched (undoable via toast).
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setConfirmAction("none")}
+                  className={`min-h-10 px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void triggerApprove("update_matched")}
+                  className={`min-h-10 px-4 py-2 text-xs font-bold bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  {activeAction === "update_matched"
+                    ? "Overwriting..."
+                    : "Confirm Overwrite"}
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => setConfirmAction("none")}
-                className={`px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${SPRING_PILL}`}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isBusy || !canSubmit}
-                onClick={() => void triggerApprove("update_matched")}
-                className={`px-4 py-2 text-xs font-bold bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 disabled:opacity-50 ${SPRING_PILL}`}
-              >
-                {activeActionLabel || "Confirm Overwrite"}
-              </button>
-            </div>
+
+            {matchedExisting.lyrics?.devanagari && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                  <span className="text-xs font-bold text-gray-700 dark:text-gray-300 block mb-1">
+                    Current Live Opening
+                  </span>
+                  <p
+                    lang="hi"
+                    className={`text-xs leading-[1.7] text-gray-900 dark:text-gray-100 line-clamp-3 whitespace-pre-wrap ${DEVANAGARI_FONT_CLASS}`}
+                  >
+                    {matchedExisting.lyrics.devanagari}
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-2xl bg-white/90 dark:bg-m3-surface-dark border border-m3-tertiary/35 dark:border-m3-tertiary-dark/35">
+                  <span className="text-xs font-bold text-m3-tertiary dark:text-m3-tertiary-dark block mb-1">
+                    New Scan Opening
+                  </span>
+                  <p
+                    lang="hi"
+                    className={`text-xs leading-[1.7] text-gray-900 dark:text-gray-100 line-clamp-3 whitespace-pre-wrap ${DEVANAGARI_FONT_CLASS}`}
+                  >
+                    {devanagari}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
+        {/* INLINE CONFIRMATION: Delete Staging Row (awaits async completion) */}
         {confirmAction === "delete" && (
           <div
             role="region"
             aria-label="Confirm delete staging item"
-            className="px-5 py-3.5 border-t border-m3-error/35 bg-m3-error/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0"
+            className="px-4 sm:px-5 py-3.5 border-t border-m3-error/35 bg-m3-error/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0"
           >
             <p className="text-xs font-bold text-m3-error dark:text-m3-error-dark">
               Permanently remove &ldquo;{item.title}&rdquo; from the staging queue?
@@ -1414,201 +1630,306 @@ function BandishReviewPane({
                 type="button"
                 disabled={isBusy}
                 onClick={() => setConfirmAction("none")}
-                className={`px-3.5 py-2 text-xs font-bold border border-m3-error/35 text-m3-error dark:text-m3-error-dark ${SPRING_PILL}`}
+                className={`min-h-10 px-3.5 py-2 text-xs font-bold border border-m3-error/35 text-m3-error dark:text-m3-error-dark cursor-pointer ${VERIFY_SPRING_PILL}`}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => {
-                  setConfirmAction("none");
-                  void onDelete();
-                }}
-                className={`px-4 py-2 text-xs font-bold bg-m3-error text-white disabled:opacity-50 ${SPRING_PILL}`}
+                onClick={() => void handleConfirmDelete()}
+                className={`min-h-10 px-4 py-2 text-xs font-bold bg-m3-error text-white disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL}`}
               >
-                {isBusy ? "Deleting..." : "Confirm Delete"}
+                {activeAction === "delete" ? "Deleting..." : "Confirm Delete"}
               </button>
             </div>
           </div>
         )}
 
-        {/* Pinned Sticky Action Footer (<= 3 primary actions + More menu) */}
-        <div className="px-5 py-3.5 border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* COMPACT PINNED STICKY FOOTER: Strictly 1 Primary + 1 Secondary (Save Draft) + More (thumb-reachable sticky dock on < lg) */}
+        <div className="sticky bottom-0 z-20 lg:static px-3 sm:px-5 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:pb-3 rounded-b-[1.5rem] sm:rounded-b-[2rem] border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white/95 dark:bg-m3-surface-container-dark/95 lg:bg-white lg:dark:bg-m3-surface-container-dark backdrop-blur-md lg:backdrop-blur-none flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 flex-1 sm:flex-initial min-w-0">
             {matchedExisting ? (
-              <>
-                <button
-                  type="button"
-                  disabled={isBusy || !canSubmit}
-                  onClick={() => void triggerApprove("add_lyric_version")}
-                  className={`px-4 py-2.5 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
-                  title={`Preserve both texts by adding this as an alternate lyric version on "${matchedExisting.title}"`}
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-lg">
-                    library_add
-                  </span>
-                  <span>{activeActionLabel || "Add as Lyric Version"}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy || !canSubmit}
-                  onClick={() => setConfirmAction("overwrite")}
-                  className={`px-4 py-2.5 bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-lg">
-                    published_with_changes
-                  </span>
-                  <span>Overwrite Published</span>
-                </button>
-              </>
+              <button
+                type="button"
+                disabled={isBusy}
+                aria-disabled={!canSubmit}
+                onClick={() => {
+                  if (!canSubmit) {
+                    focusFirstInvalidField();
+                    onShowToast({
+                      type: "error",
+                      text: `Resolve before approving: ${validationIssues[0]}`,
+                    });
+                    return;
+                  }
+                  setConfirmAction("add_version");
+                }}
+                className={`min-h-10 verify-touch-row px-3.5 sm:px-5 py-2 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  !canSubmit ? "opacity-60" : ""
+                } disabled:opacity-50 ${VERIFY_SPRING_PILL}`}
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-lg">
+                  library_add
+                </span>
+                <span>
+                  {activeAction === "add_lyric_version"
+                    ? "Adding Version..."
+                    : "Add as Lyric Version"}
+                </span>
+              </button>
             ) : (
               <button
                 type="button"
-                disabled={isBusy || !canSubmit}
+                disabled={isBusy}
+                aria-disabled={!canSubmit}
                 onClick={() => void triggerApprove("publish")}
-                className={`px-5 py-2.5 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center gap-2 disabled:opacity-50 ${SPRING_PILL}`}
+                className={`min-h-10 verify-touch-row px-3.5 sm:px-5 py-2 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  !canSubmit ? "opacity-60" : ""
+                } disabled:opacity-50 ${VERIFY_SPRING_PILL}`}
               >
                 <span aria-hidden="true" className="material-symbols-rounded text-lg">
                   verified
                 </span>
-                <span>{activeActionLabel || "Approve & Publish"}</span>
+                <span>
+                  {activeAction === "publish" ? "Publishing..." : "Approve & Publish"}
+                </span>
               </button>
             )}
 
             <button
               type="button"
-              disabled={isBusy || !canSubmit}
-              onClick={() => void triggerApprove("private_draft")}
-              className={`px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/25 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 disabled:opacity-50 ${SPRING_PILL}`}
-            >
-              <span aria-hidden="true" className="material-symbols-rounded text-base">
-                lock
-              </span>
-              <span>Save Private</span>
-            </button>
-
-            <button
-              type="button"
               disabled={isBusy || !isDirty}
               onClick={() => void handleSave()}
-              className={`px-3.5 py-2.5 border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-800 dark:text-gray-200 font-bold text-xs inline-flex items-center gap-1 disabled:opacity-40 ${SPRING_PILL}`}
-              title="Save draft edits (Ctrl+S)"
+              className={`min-h-10 verify-touch-row px-3.5 py-2 bg-m3-surface-container dark:bg-m3-surface-dark hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer ${VERIFY_SPRING_PILL}`}
+              title="Save edits to staging without publishing (Ctrl+S)"
             >
               <span aria-hidden="true" className="material-symbols-rounded text-base">
                 save
               </span>
-              <span>Save</span>
+              <span className="hidden sm:inline">{activeAction === "save" ? "Saving..." : "Save Draft"}</span>
+              <span className="sm:hidden">{activeAction === "save" ? "Saving..." : "Save"}</span>
             </button>
+
+            {validationIssues.length > 0 && (
+              <button
+                type="button"
+                onClick={focusFirstInvalidField}
+                className={`min-h-9 verify-touch-row px-2.5 sm:px-3 py-1 text-xs font-bold bg-m3-error/10 border border-m3-error/30 text-m3-error dark:text-m3-error-dark inline-flex items-center gap-1 cursor-pointer ${VERIFY_SPRING_PILL}`}
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-sm">
+                  error
+                </span>
+                <span>
+                  {validationIssues.length} blocker{validationIssues.length === 1 ? "" : "s"}
+                </span>
+              </button>
+            )}
           </div>
 
-          {/* More Actions Popover */}
-          <div className="relative flex items-center gap-2">
-            <span className="text-[11px] font-medium text-gray-600 dark:text-gray-400 hidden xl:inline">
-              Ctrl+S save · Ctrl+Enter publish
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="verify-kb-hint text-xs font-medium text-gray-600 dark:text-gray-300 hidden xl:inline">
+              Ctrl+S save · Ctrl+Enter {matchedExisting ? "add version" : "publish"}
             </span>
             <button
+              ref={moreBtnRef}
               type="button"
               aria-expanded={showMoreMenu}
               aria-haspopup="menu"
-              onClick={() => setShowMoreMenu((v) => !v)}
-              className={`px-3.5 py-2.5 border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-800 dark:text-gray-200 font-bold text-xs inline-flex items-center gap-1 ${SPRING_PILL}`}
+              onClick={() => (showMoreMenu ? closeMoreMenu(false) : openMoreMenu())}
+              className={`min-h-10 verify-touch-target px-3 py-2 text-gray-700 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer ${VERIFY_SPRING_PILL}`}
             >
               <span>More</span>
               <span aria-hidden="true" className="material-symbols-rounded text-base">
                 {showMoreMenu ? "expand_less" : "expand_more"}
               </span>
             </button>
+          </div>
+        </div>
 
-            {showMoreMenu && (
+        {/* PORTALED MORE MENU: Bottom sheet on phones (< sm), clamped popover on sm+ (z-40 per AGENTS.md) */}
+        {isMounted &&
+          showMoreMenu &&
+          moreMenuPos &&
+          createPortal(
+            <>
+              {isNarrowSheet && (
+                <div
+                  aria-hidden="true"
+                  onClick={() => closeMoreMenu(true)}
+                  className="fixed inset-0 bg-black/40 z-30"
+                />
+              )}
               <div
+                ref={moreMenuRef}
                 role="menu"
-                className="absolute right-0 bottom-full mb-2 w-56 p-1.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark z-40 space-y-1"
+                aria-label="Additional verification actions"
+                onKeyDown={handleMoreMenuKeyDown}
+                style={
+                  isNarrowSheet
+                    ? undefined
+                    : {
+                        position: "fixed",
+                        bottom: moreMenuPos.bottom,
+                        right: moreMenuPos.right,
+                      }
+                }
+                className={
+                  isNarrowSheet
+                    ? "fixed inset-x-2.5 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 max-h-[75dvh] overflow-y-auto overscroll-contain p-3 rounded-[2rem] bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark space-y-1.5"
+                    : "w-60 max-h-[70dvh] overflow-y-auto overscroll-contain p-1.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark z-40 space-y-1"
+                }
               >
+                {isNarrowSheet && (
+                  <div className="flex items-center justify-between px-2 pb-1.5 mb-1 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                      More Actions
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => closeMoreMenu(true)}
+                      className={`min-h-9 verify-touch-row px-3 py-1 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                    >
+                      Close
+                    </button>
+                  </div>
+                )}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isBusy}
+                onClick={() => {
+                  closeMoreMenu(false);
+                  void triggerApprove("private_draft");
+                }}
+                className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark">
+                  lock
+                </span>
+                <span>
+                  {activeAction === "private_draft"
+                    ? "Approving Private Draft..."
+                    : "Approve as Private Draft"}
+                </span>
+              </button>
+
+              {matchedExisting && (
                 <button
                   type="button"
                   role="menuitem"
                   disabled={isBusy}
                   onClick={() => {
-                    setShowMoreMenu(false);
-                    setSelectedTargetId(matchedExisting ? String(matchedExisting.id) : null);
-                    setTargetVersionQuery("");
-                    setSameRaagOnly(Boolean(raag.trim()));
-                    setConfirmAction("pick_target_version");
+                    closeMoreMenu(false);
+                    if (!canSubmit) {
+                      focusFirstInvalidField();
+                      onShowToast({
+                        type: "error",
+                        text: `Resolve before overwriting: ${validationIssues[0]}`,
+                      });
+                      return;
+                    }
+                    setConfirmAction("overwrite");
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 flex items-center gap-2 disabled:opacity-40"
+                  className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-m3-tertiary dark:text-m3-tertiary-dark hover:bg-m3-tertiary/10 dark:hover:bg-m3-tertiary-dark/15 flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
                 >
                   <span aria-hidden="true" className="material-symbols-rounded text-base">
-                    library_add
+                    published_with_changes
                   </span>
-                  <span>Add as Lyric Version of...</span>
+                  <span>Overwrite Published…</span>
                 </button>
-                {matchedExisting && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    disabled={isBusy || !canSubmit}
-                    onClick={() => {
-                      setShowMoreMenu(false);
-                      void triggerApprove("publish");
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40"
-                  >
-                    <span aria-hidden="true" className="material-symbols-rounded text-base">
-                      add_circle
-                    </span>
-                    <span>Publish as New Anyway</span>
-                  </button>
-                )}
+              )}
+
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isBusy}
+                onClick={() => {
+                  closeMoreMenu(false);
+                  setSelectedTargetId(matchedExisting ? String(matchedExisting.id) : null);
+                  setTargetVersionQuery("");
+                  setSameRaagOnly(Boolean(raag.trim()));
+                  setConfirmAction("pick_target_version");
+                }}
+                className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-base">
+                  library_add
+                </span>
+                <span>Add as Lyric Version of…</span>
+              </button>
+
+              {matchedExisting && (
                 <button
                   type="button"
                   role="menuitem"
                   disabled={isBusy}
                   onClick={() => {
-                    setShowMoreMenu(false);
+                    closeMoreMenu(false);
+                    void triggerApprove("publish");
+                  }}
+                  className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-base">
+                    add_circle
+                  </span>
+                  <span>Publish as New Anyway</span>
+                </button>
+              )}
+
+              {!matchedExisting && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={isBusy}
+                  onClick={() => {
+                    closeMoreMenu(false);
                     void onMarkStatus("duplicate", reviewerNotes || null);
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40"
+                  className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
                 >
                   <span aria-hidden="true" className="material-symbols-rounded text-base">
                     content_copy
                   </span>
                   <span>Mark Duplicate</span>
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  onClick={() => {
-                    setShowMoreMenu(false);
-                    void onMarkStatus("rejected", reviewerNotes || null);
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40"
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-base">
-                    block
-                  </span>
-                  <span>Dismiss Bandish</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={isBusy}
-                  onClick={() => {
-                    setShowMoreMenu(false);
-                    setConfirmAction("delete");
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold text-m3-error dark:text-m3-error-dark hover:bg-m3-error/10 flex items-center gap-2 disabled:opacity-40"
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-base">
-                    delete
-                  </span>
-                  <span>Delete Entry</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+              )}
+
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isBusy}
+                onClick={() => {
+                  closeMoreMenu(false);
+                  void onMarkStatus("rejected", reviewerNotes || null);
+                }}
+                className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-base">
+                  block
+                </span>
+                <span>Dismiss Bandish</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isBusy}
+                onClick={() => {
+                  closeMoreMenu(false);
+                  setConfirmAction("delete");
+                }}
+                className="w-full min-h-10 verify-touch-row text-left px-3 py-2 rounded-2xl text-xs font-bold text-m3-error dark:text-m3-error-dark hover:bg-m3-error/10 flex items-center gap-2 disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-base">
+                  delete
+                </span>
+                <span>Delete Entry</span>
+              </button>
+            </div>
+            </>,
+            document.body
+          )}
       </section>
     </div>
   );
@@ -1621,24 +1942,66 @@ export default function VerifyQueueClient({
 }: VerifyQueueClientProps) {
   const router = useRouter();
   const [items, setItems] = useState<StagingBandishRecord[]>(initialItems);
+  const [localExisting, setLocalExisting] =
+    useState<ExistingBandishRef[]>(existingBandishes);
+
   const [bookFilter, setBookFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("needs_review");
+  const [primaryBucket, setPrimaryBucket] = useState<PrimaryBucket>("needs_review");
+  const [archiveSubFilter, setArchiveSubFilter] = useState<ArchiveSubFilter>("approved");
+  const [queueRaagFilter, setQueueRaagFilter] = useState<string>("all");
+  const [queueSort, setQueueSort] = useState<QueueSort>("page");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // Cockpit drawer states
-  const [showQueueDrawer, setShowQueueDrawer] = useState(false);
-  const [bulkPanel, setBulkPanel] = useState<"none" | "menu" | "dismiss_dups" | "accept_all">("none");
+  // Persisted scan viewer & disclosure preferences (never reset on bandish switch)
+  const viewerPrefs = useSyncExternalStore(
+    subscribeViewerPrefs,
+    getViewerPrefsSnapshot,
+    getServerViewerPrefsSnapshot
+  );
+  const { zoomMode, invertScan, highContrast, showSecondaryMeta } = viewerPrefs;
+  const setZoomMode = useCallback((mode: ZoomMode) => {
+    updateViewerPrefs((prev) => ({ ...prev, zoomMode: mode }));
+  }, []);
+  const toggleInvertScan = useCallback(() => {
+    updateViewerPrefs((prev) => ({ ...prev, invertScan: !prev.invertScan }));
+  }, []);
+  const toggleHighContrast = useCallback(() => {
+    updateViewerPrefs((prev) => ({ ...prev, highContrast: !prev.highContrast }));
+  }, []);
+  const toggleSecondaryMeta = useCallback(() => {
+    updateViewerPrefs((prev) => ({
+      ...prev,
+      showSecondaryMeta: !prev.showSecondaryMeta,
+    }));
+  }, []);
+  const isCompactPhone = useSyncExternalStore(
+    subscribeCompactPhone,
+    getCompactPhoneSnapshot,
+    () => false
+  );
+  const [mobilePaneOverride, setMobilePaneOverride] = useState<MobilePaneMode | null>(null);
+  const mobilePane: MobilePaneMode =
+    mobilePaneOverride ?? (isCompactPhone ? "edit" : "split");
+
+  // Cockpit overlay states (floating overlays so they never push sticky footer below 100dvh)
+  const [activeOverlay, setActiveOverlay] = useState<
+    "none" | "queue" | "bulk" | "help"
+  >("none");
+  const [bulkPanel, setBulkPanel] = useState<"menu" | "dismiss_dups" | "accept_all">("menu");
   const [bulkScope, setBulkScope] = useState<"pending" | "actionable">("actionable");
   const [bulkPublishLive, setBulkPublishLive] = useState<boolean>(false);
+  const [bulkLiveConfirmed, setBulkLiveConfirmed] = useState<boolean>(false);
 
-  // Unsaved-edits navigation guard
+  // Unsaved-edits guard (protects refresh, Back link, filters, stepper, queue clicks, and bulk)
   const [isActiveDirty, setIsActiveDirty] = useState(false);
   const [pendingNavAction, setPendingNavAction] = useState<(() => void) | null>(null);
   const saveCurrentRef = useRef<(() => Promise<boolean>) | null>(null);
   const activeQueueBtnRef = useRef<HTMLButtonElement | null>(null);
+  const queueSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const stayHereBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cockpitWrapperRef = useRef<HTMLDivElement | null>(null);
 
-  // Busy state + global spring toast bridge (with pause-on-hover + Undo)
   const [isBusy, setIsBusy] = useState(false);
   const { showToast: pushGlobalToast } = useToast();
 
@@ -1647,40 +2010,69 @@ export default function VerifyQueueClient({
       pushGlobalToast({
         type: payload.type,
         message: payload.text,
-        actionLabel: payload.undoLabel,
-        onAction: payload.onUndo
+        actionLabel: payload.actionLabel,
+        onAction: payload.onAction
           ? () => {
-              void payload.onUndo?.();
+              void payload.onAction?.();
             }
           : undefined,
-        duration: payload.onUndo ? 6500 : undefined,
+        duration: payload.onAction ? 7000 : undefined,
       });
     },
     [pushGlobalToast]
   );
 
-  // Close open cockpit overlays on Escape
+  // Browser refresh / tab close guard when dirty
   useEffect(() => {
+    if (!isActiveDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isActiveDirty]);
+
+  // Focus unsaved-edits alertdialog when triggered
+  useEffect(() => {
+    if (pendingNavAction) {
+      requestAnimationFrame(() => stayHereBtnRef.current?.focus());
+    }
+  }, [pendingNavAction]);
+
+  // Escape & click-outside dismiss for floating cockpit overlays
+  useEffect(() => {
+    if (activeOverlay === "none" && !pendingNavAction) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (pendingNavAction) {
         setPendingNavAction(null);
-      } else if (showQueueDrawer) {
-        setShowQueueDrawer(false);
-      } else if (bulkPanel !== "none") {
-        setBulkPanel("none");
+      } else if (activeOverlay !== "none") {
+        setActiveOverlay("none");
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pendingNavAction, showQueueDrawer, bulkPanel]);
 
-  // Auto-scroll active item into view when Queue Switcher opens
+    const onPointerDown = (e: PointerEvent) => {
+      if (activeOverlay === "none") return;
+      if (!cockpitWrapperRef.current?.contains(e.target as Node | null)) {
+        setActiveOverlay("none");
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [pendingNavAction, activeOverlay]);
+
   useEffect(() => {
-    if (showQueueDrawer && activeQueueBtnRef.current) {
+    if (activeOverlay === "queue" && activeQueueBtnRef.current) {
       activeQueueBtnRef.current.scrollIntoView({ block: "nearest" });
     }
-  }, [showQueueDrawer, selectedId]);
+  }, [activeOverlay, selectedId]);
 
   const distinctBooks = useMemo(() => {
     const set = new Set<string>();
@@ -1690,13 +2082,32 @@ export default function VerifyQueueClient({
     return Array.from(set).sort();
   }, [items]);
 
+  const distinctQueueRaags = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      if (bookFilter !== "all" && item.book !== bookFilter) continue;
+      if (item.raag?.trim()) set.add(item.raag.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [items, bookFilter]);
+
   const existingById = useMemo(() => {
     const map = new Map<string, ExistingBandishRef>();
-    for (const b of existingBandishes) {
+    for (const b of localExisting) {
       map.set(String(b.id), b);
     }
     return map;
-  }, [existingBandishes]);
+  }, [localExisting]);
+
+  // Consistent duplicate map across ALL staged items (DB matched_bandish_id OR canonical fuzzy match)
+  const matchedByStagingId = useMemo(() => {
+    const map = new Map<string, ExistingBandishRef>();
+    for (const item of items) {
+      const m = findMatchedExistingBandish(item, existingById, localExisting);
+      if (m) map.set(item.id, m);
+    }
+    return map;
+  }, [items, existingById, localExisting]);
 
   const stats = useMemo(() => {
     const scoped = bookFilter === "all" ? items : items.filter((i) => i.book === bookFilter);
@@ -1705,8 +2116,8 @@ export default function VerifyQueueClient({
     let approved = 0;
     let dismissed = 0;
     let actionableDuplicates = 0;
-    let cleanNonDuplicates = 0;
-    let allNonDuplicates = 0;
+    const duplicateStagingIds: string[] = [];
+
     for (const i of scoped) {
       const isActionable = i.status === "pending" || i.status === "needs_review";
       if (i.status === "needs_review") needsReview++;
@@ -1714,15 +2125,12 @@ export default function VerifyQueueClient({
       else if (i.status === "approved") approved++;
       else if (i.status === "rejected" || i.status === "duplicate") dismissed++;
 
-      if (isActionable) {
-        if (i.matched_bandish_id) {
-          actionableDuplicates++;
-        } else {
-          allNonDuplicates++;
-          if (i.status === "pending") cleanNonDuplicates++;
-        }
+      if (isActionable && matchedByStagingId.has(i.id)) {
+        actionableDuplicates++;
+        duplicateStagingIds.push(i.id);
       }
     }
+
     return {
       total: scoped.length,
       actionable: needsReview + pending,
@@ -1730,85 +2138,120 @@ export default function VerifyQueueClient({
       pending,
       approved,
       dismissed,
+      archiveTotal: approved + dismissed,
       actionableDuplicates,
-      cleanNonDuplicates,
-      allNonDuplicates,
+      duplicateStagingIds,
     };
-  }, [items, bookFilter]);
+  }, [items, bookFilter, matchedByStagingId]);
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return items.filter((item) => {
+  // Exact preview candidates for Bulk Accept (mirrors server rules: skips DB + fuzzy dupes & [?] when live)
+  const bulkAcceptCandidates = useMemo(() => {
+    const scoped = bookFilter === "all" ? items : items.filter((i) => i.book === bookFilter);
+    const eligible: StagingBandishRecord[] = [];
+    let skippedUncertain = 0;
+    let needsReviewIncluded = 0;
+
+    for (const row of scoped) {
+      const inScope =
+        bulkScope === "pending"
+          ? row.status === "pending"
+          : row.status === "pending" || row.status === "needs_review";
+      if (!inScope) continue;
+      if (matchedByStagingId.has(row.id)) continue;
+
+      const complete =
+        Boolean(row.title?.trim()) &&
+        Boolean(row.raag?.trim()) &&
+        Boolean(row.taal?.trim()) &&
+        Boolean(row.lyrics?.devanagari?.trim()) &&
+        Boolean(row.lyrics?.english?.trim());
+      if (!complete) continue;
+
+      if (bulkPublishLive && (row.lyrics?.devanagari || "").includes("[?]")) {
+        skippedUncertain++;
+        continue;
+      }
+
+      if (row.status === "needs_review") needsReviewIncluded++;
+      eligible.push(row);
+    }
+
+    return { eligible, skippedUncertain, needsReviewIncluded };
+  }, [items, bookFilter, bulkScope, bulkPublishLive, matchedByStagingId]);
+
+  // Bucket-filtered list (NOT filtered by Queue Search so typing search never unmounts activeItem!)
+  const bucketItems = useMemo(() => {
+    const base = items.filter((item) => {
       if (bookFilter !== "all" && item.book !== bookFilter) return false;
-      if (statusFilter === "actionable" && item.status !== "pending" && item.status !== "needs_review")
+      if (queueRaagFilter !== "all" && (item.raag || "").trim() !== queueRaagFilter) {
         return false;
-      if (statusFilter === "needs_review" && item.status !== "needs_review") return false;
-      if (statusFilter === "pending" && item.status !== "pending") return false;
-      if (
-        statusFilter === "duplicates" &&
-        !(item.matched_bandish_id && (item.status === "pending" || item.status === "needs_review"))
-      )
-        return false;
-      if (statusFilter === "approved" && item.status !== "approved") return false;
-      if (statusFilter === "dismissed" && item.status !== "rejected" && item.status !== "duplicate")
-        return false;
-      if (q) {
-        const hay = `${item.title} ${item.raag} ${item.taal} ${item.book_page ?? ""} ${
-          item.lyrics?.devanagari ?? ""
-        } ${item.lyrics?.english ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      }
+      if (primaryBucket === "needs_review") return item.status === "needs_review";
+      if (primaryBucket === "pending") return item.status === "pending";
+      if (primaryBucket === "duplicates") {
+        return (
+          matchedByStagingId.has(item.id) &&
+          (item.status === "pending" || item.status === "needs_review")
+        );
+      }
+      // Archive bucket
+      if (archiveSubFilter === "approved") return item.status === "approved";
+      if (archiveSubFilter === "dismissed") {
+        return item.status === "rejected" || item.status === "duplicate";
       }
       return true;
     });
-  }, [items, bookFilter, statusFilter, searchQuery]);
 
-  const activeItem = useMemo(() => {
-    if (filteredItems.length === 0) return null;
-    if (selectedId) {
-      const found = filteredItems.find((i) => i.id === selectedId);
-      if (found) return found;
+    if (queueSort === "lowest_match") {
+      return [...base].sort(
+        (a, b) =>
+          (a.diff_summary?.agreement_ratio ?? 1) - (b.diff_summary?.agreement_ratio ?? 1)
+      );
     }
-    return filteredItems[0];
-  }, [filteredItems, selectedId]);
+    if (queueSort === "raag") {
+      return [...base].sort(
+        (a, b) =>
+          (a.raag || "").localeCompare(b.raag || "") ||
+          (a.title || "").localeCompare(b.title || "")
+      );
+    }
+    return base;
+  }, [items, bookFilter, queueRaagFilter, primaryBucket, archiveSubFilter, queueSort, matchedByStagingId]);
+
+  // Search-filtered list used ONLY inside the Queue Switcher overlay
+  const searchableQueueItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return bucketItems;
+    return bucketItems.filter((item) => {
+      const hay = `${item.title} ${item.raag} ${item.taal} ${item.book_page ?? ""} ${
+        item.lyrics?.devanagari ?? ""
+      } ${item.lyrics?.english ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [bucketItems, searchQuery]);
+
+  // Active item stays safely pinned to `selectedId` even if Queue Search filters it out
+  const activeItem = useMemo(() => {
+    if (selectedId) {
+      const inBucket = bucketItems.find((i) => i.id === selectedId);
+      if (inBucket) return inBucket;
+      if (isActiveDirty) {
+        const pinned = items.find((i) => i.id === selectedId);
+        if (pinned) return pinned;
+      }
+    }
+    return bucketItems[0] || null;
+  }, [bucketItems, items, selectedId, isActiveDirty]);
 
   const activeIndex = useMemo(() => {
     if (!activeItem) return -1;
-    return filteredItems.findIndex((i) => i.id === activeItem.id);
-  }, [filteredItems, activeItem]);
+    return bucketItems.findIndex((i) => i.id === activeItem.id);
+  }, [bucketItems, activeItem]);
 
-  const matchedExisting = useMemo(() => {
-    if (!activeItem) return null;
-    if (activeItem.matched_bandish_id && existingById.has(activeItem.matched_bandish_id)) {
-      return existingById.get(activeItem.matched_bandish_id) || null;
-    }
-    const normTitle = (activeItem.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const raagKey = (r: string) =>
-      r
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "")
-        .replace(/aa+/g, "a")
-        .replace(/ee/g, "i")
-        .replace(/oo/g, "u")
-        .replace(/^darbari$/, "darbarikanada")
-        .replace(/^todi$/, "miyankitodi")
-        .replace(/^gaurmalhar$/, "gaudmalhar")
-        .replace(/^gaundmalhar$/, "gaudmalhar")
-        .replace(/^vasant$/, "basant");
-    const normRaag = (activeItem.raag || "").toLowerCase().trim();
-    const normRaagKey = raagKey(normRaag);
-    if (!normTitle) return null;
-    return (
-      existingBandishes.find((b) => {
-        const bRaag = (b.raag || "").toLowerCase().trim();
-        const raagMatches = bRaag === normRaag || (normRaagKey !== "" && raagKey(bRaag) === normRaagKey);
-        if (!raagMatches) return false;
-        const bTitle = (b.title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        if (!bTitle) return false;
-        const prefixMatch = bTitle.slice(0, 12) === normTitle.slice(0, 12);
-        return bTitle === normTitle || (normTitle.length >= 10 && prefixMatch);
-      }) || null
-    );
-  }, [activeItem, existingById, existingBandishes]);
+  const matchedExisting = useMemo(
+    () => (activeItem ? matchedByStagingId.get(activeItem.id) || null : null),
+    [activeItem, matchedByStagingId]
+  );
 
   const runWithDirtyGuard = useCallback(
     (action: () => void) => {
@@ -1823,23 +2266,28 @@ export default function VerifyQueueClient({
 
   const goToRelative = useCallback(
     (delta: number) => {
-      if (filteredItems.length === 0) return;
-      const nextIdx = Math.max(0, Math.min(filteredItems.length - 1, activeIndex + delta));
+      if (bucketItems.length === 0) return;
+      const nextIdx = Math.max(0, Math.min(bucketItems.length - 1, activeIndex + delta));
       if (nextIdx === activeIndex) return;
-      const nextId = filteredItems[nextIdx].id;
+      const nextId = bucketItems[nextIdx].id;
       runWithDirtyGuard(() => setSelectedId(nextId));
     },
-    [filteredItems, activeIndex, runWithDirtyGuard]
+    [bucketItems, activeIndex, runWithDirtyGuard]
   );
 
   const advanceAfterResolution = useCallback(
     (resolvedId: string) => {
-      const idx = filteredItems.findIndex((i) => i.id === resolvedId);
-      const nextItem = filteredItems[idx + 1] || filteredItems[idx - 1] || null;
+      const idx = bucketItems.findIndex((i) => i.id === resolvedId);
+      const nextItem = bucketItems[idx + 1] || bucketItems[idx - 1] || null;
       setSelectedId(nextItem ? nextItem.id : null);
     },
-    [filteredItems]
+    [bucketItems]
   );
+
+  const handleOpenQueueSearch = useCallback(() => {
+    setActiveOverlay("queue");
+    requestAnimationFrame(() => queueSearchInputRef.current?.focus());
+  }, []);
 
   const handleSaveProgress = useCallback(
     async (payload: ReviewFormData): Promise<boolean> => {
@@ -1848,7 +2296,14 @@ export default function VerifyQueueClient({
       try {
         const res = await updateStagingBandish(activeItem.id, payload);
         if (!res.success) {
-          showToast({ type: "error", text: res.error || "Failed to save staging edits." });
+          showToast({
+            type: "error",
+            text: res.error || "Couldn't save draft edits — your text is still in the form.",
+            actionLabel: "Retry",
+            onAction: async () => {
+              await handleSaveProgress(payload);
+            },
+          });
           return false;
         }
         setItems((prev) =>
@@ -1873,7 +2328,7 @@ export default function VerifyQueueClient({
           )
         );
         setIsActiveDirty(false);
-        showToast({ type: "success", text: "Draft edits saved." });
+        showToast({ type: "success", text: "Staging draft saved." });
         return true;
       } finally {
         setIsBusy(false);
@@ -1887,11 +2342,15 @@ export default function VerifyQueueClient({
       payload: ReviewFormData,
       mode: "publish" | "private_draft" | "update_matched" | "add_lyric_version",
       targetBandishIdOverride?: string | null
-    ) => {
-      if (!activeItem || isBusy) return;
+    ): Promise<boolean> => {
+      if (!activeItem || isBusy) return false;
       const targetId = targetBandishIdOverride ?? matchedExisting?.id ?? null;
-      if ((mode === "update_matched" || mode === "add_lyric_version") && !targetId) return;
-      const targetRef = targetId ? existingById.get(String(targetId)) || matchedExisting : matchedExisting;
+      if ((mode === "update_matched" || mode === "add_lyric_version") && !targetId) {
+        return false;
+      }
+      const targetRef = targetId
+        ? existingById.get(String(targetId)) || matchedExisting
+        : matchedExisting;
 
       const resolvedId = activeItem.id;
       const prevStatus: "pending" | "needs_review" =
@@ -1906,11 +2365,21 @@ export default function VerifyQueueClient({
           targetId
         );
         if (!res.success) {
-          showToast({ type: "error", text: res.error || "Approval failed." });
-          return;
+          showToast({
+            type: "error",
+            text: res.error || "Couldn't complete approval — your edits are still in the form.",
+            actionLabel: "Retry",
+            onAction: async () => {
+              await handleApprove(payload, mode, targetBandishIdOverride);
+            },
+          });
+          return false;
         }
 
         const createdBandishId = res.bandishId ?? null;
+        const addedVersionId = res.addedVersionId;
+        const previousSnapshot: BandishOverwriteSnapshot | undefined = res.previousSnapshot;
+
         setItems((prev) =>
           prev.map((item) =>
             item.id === resolvedId
@@ -1934,14 +2403,48 @@ export default function VerifyQueueClient({
               : item
           )
         );
-        setIsActiveDirty(false);
 
-        if (
-          statusFilter === "actionable" ||
-          statusFilter === "needs_review" ||
-          statusFilter === "pending" ||
-          statusFilter === "duplicates"
-        ) {
+        // Incremental client sync of live bandishes (avoids expensive full-wiki router.refresh() on every item)
+        if (createdBandishId) {
+          if (mode === "publish" || mode === "private_draft") {
+            setLocalExisting((prev) => [
+              ...prev,
+              {
+                id: createdBandishId,
+                title: payload.title.trim(),
+                raag: payload.raag.trim(),
+                taal: payload.taal.trim(),
+                book: payload.book.trim() || null,
+                lyrics: {
+                  devanagari: payload.lyrics.devanagari.trim(),
+                  english: payload.lyrics.english.trim(),
+                },
+                is_published: mode === "publish",
+              },
+            ]);
+          } else if (mode === "update_matched") {
+            setLocalExisting((prev) =>
+              prev.map((b) =>
+                String(b.id) === String(createdBandishId)
+                  ? {
+                      ...b,
+                      title: payload.title.trim(),
+                      raag: payload.raag.trim(),
+                      taal: payload.taal.trim(),
+                      book: payload.book.trim() || null,
+                      lyrics: {
+                        devanagari: payload.lyrics.devanagari.trim(),
+                        english: payload.lyrics.english.trim(),
+                      },
+                    }
+                  : b
+              )
+            );
+          }
+        }
+
+        setIsActiveDirty(false);
+        if (primaryBucket !== "archive") {
           advanceAfterResolution(resolvedId);
         }
 
@@ -1949,54 +2452,105 @@ export default function VerifyQueueClient({
           mode === "publish"
             ? "Verified & published live."
             : mode === "update_matched"
-            ? "Updated existing published bandish."
+            ? `Overwrote "${targetRef?.title || payload.title}".`
             : mode === "add_lyric_version"
-            ? `Added as alternate lyric version${targetRef ? ` on "${targetRef.title}"` : ""}.`
-            : "Verified & saved as private draft.";
+            ? `Added lyric version on "${targetRef?.title || "existing bandish"}".`
+            : "Verified & approved as private draft.";
+
+        const restoreItemLocally = () => {
+          setItems((prev) =>
+            prev.map((it) =>
+              it.id === resolvedId
+                ? {
+                    ...it,
+                    status: prevStatus,
+                    approved_bandish_id: null,
+                    reviewed_at: null,
+                  }
+                : it
+            )
+          );
+          setSelectedId(resolvedId);
+        };
+
+        let onUndo: (() => Promise<void>) | undefined;
+        if (createdBandishId) {
+          if (mode === "publish" || mode === "private_draft") {
+            onUndo = async () => {
+              const undoRes = await undoApproveStagingBandish(
+                resolvedId,
+                createdBandishId,
+                prevStatus
+              );
+              if (undoRes.success) {
+                restoreItemLocally();
+                setLocalExisting((prev) =>
+                  prev.filter((b) => String(b.id) !== String(createdBandishId))
+                );
+                showToast({ type: "info", text: "Publication undone and returned to queue." });
+              } else {
+                showToast({ type: "error", text: undoRes.error || "Undo failed." });
+              }
+            };
+          } else if (mode === "add_lyric_version" && addedVersionId) {
+            onUndo = async () => {
+              const undoRes = await undoAddLyricVersionStagingBandish(
+                resolvedId,
+                createdBandishId,
+                addedVersionId,
+                prevStatus
+              );
+              if (undoRes.success) {
+                restoreItemLocally();
+                showToast({ type: "info", text: "Lyric version removed and returned to queue." });
+              } else {
+                showToast({ type: "error", text: undoRes.error || "Undo failed." });
+              }
+            };
+          } else if (mode === "update_matched" && previousSnapshot) {
+            onUndo = async () => {
+              const undoRes = await undoOverwriteStagingBandish(
+                resolvedId,
+                createdBandishId,
+                previousSnapshot,
+                prevStatus
+              );
+              if (undoRes.success) {
+                restoreItemLocally();
+                setLocalExisting((prev) =>
+                  prev.map((b) =>
+                    String(b.id) === String(createdBandishId)
+                      ? {
+                          ...b,
+                          title: previousSnapshot.title,
+                          raag: previousSnapshot.raag,
+                          taal: previousSnapshot.taal,
+                          book: previousSnapshot.book,
+                          lyrics: previousSnapshot.lyrics,
+                        }
+                      : b
+                  )
+                );
+                showToast({ type: "info", text: "Overwrite undone and previous bandish restored." });
+              } else {
+                showToast({ type: "error", text: undoRes.error || "Undo failed." });
+              }
+            };
+          }
+        }
 
         showToast({
           type: "success",
           text: label,
-          undoLabel:
-            mode !== "update_matched" && mode !== "add_lyric_version" && createdBandishId
-              ? "Undo"
-              : undefined,
-          onUndo:
-            mode !== "update_matched" && mode !== "add_lyric_version" && createdBandishId
-              ? async () => {
-                  const undoRes = await undoApproveStagingBandish(
-                    resolvedId,
-                    createdBandishId,
-                    prevStatus
-                  );
-                  if (undoRes.success) {
-                    setItems((prev) =>
-                      prev.map((it) =>
-                        it.id === resolvedId
-                          ? {
-                              ...it,
-                              status: prevStatus,
-                              approved_bandish_id: null,
-                              reviewed_at: null,
-                            }
-                          : it
-                      )
-                    );
-                    setSelectedId(resolvedId);
-                    showToast({ type: "info", text: "Approval undone and returned to queue." });
-                    router.refresh();
-                  } else {
-                    showToast({ type: "error", text: undoRes.error || "Undo failed." });
-                  }
-                }
-              : undefined,
+          actionLabel: onUndo ? "Undo" : undefined,
+          onAction: onUndo,
         });
-        router.refresh();
+        return true;
       } finally {
         setIsBusy(false);
       }
     },
-    [activeItem, isBusy, matchedExisting, existingById, statusFilter, advanceAfterResolution, showToast, router]
+    [activeItem, isBusy, matchedExisting, existingById, primaryBucket, advanceAfterResolution, showToast]
   );
 
   const handleMarkStatus = useCallback(
@@ -2012,7 +2566,14 @@ export default function VerifyQueueClient({
       try {
         const res = await markStagingBandishStatus(resolvedId, status, notes);
         if (!res.success) {
-          showToast({ type: "error", text: res.error || "Failed to update status." });
+          showToast({
+            type: "error",
+            text: res.error || "Couldn't update status right now.",
+            actionLabel: "Retry",
+            onAction: async () => {
+              await handleMarkStatus(status, notes);
+            },
+          });
           return;
         }
         setItems((prev) =>
@@ -2038,14 +2599,16 @@ export default function VerifyQueueClient({
         showToast({
           type: "info",
           text: `Marked as ${formatCanonicalStatus(status)}.`,
-          undoLabel: canRestore ? "Undo" : undefined,
-          onUndo: canRestore
+          actionLabel: canRestore ? "Undo" : undefined,
+          onAction: canRestore
             ? async () => {
                 const undoRes = await markStagingBandishStatus(resolvedId, prevStatus, null);
                 if (undoRes.success) {
                   setItems((prev) =>
                     prev.map((it) =>
-                      it.id === resolvedId ? { ...it, status: prevStatus, reviewed_at: null } : it
+                      it.id === resolvedId
+                        ? { ...it, status: prevStatus, reviewed_at: null }
+                        : it
                     )
                   );
                   setSelectedId(resolvedId);
@@ -2061,20 +2624,24 @@ export default function VerifyQueueClient({
     [activeItem, isBusy, advanceAfterResolution, showToast]
   );
 
-  const handleDeleteStaging = useCallback(async () => {
-    if (!activeItem || isBusy) return;
+  const handleDeleteStaging = useCallback(async (): Promise<boolean> => {
+    if (!activeItem || isBusy) return false;
     setIsBusy(true);
     try {
       const res = await deleteStagingBandish(activeItem.id);
       if (!res.success) {
-        showToast({ type: "error", text: res.error || "Delete failed." });
-        return;
+        showToast({
+          type: "error",
+          text: res.error || "Couldn't remove this entry right now.",
+        });
+        return false;
       }
       const resolvedId = activeItem.id;
       setIsActiveDirty(false);
       advanceAfterResolution(resolvedId);
       setItems((prev) => prev.filter((item) => item.id !== resolvedId));
       showToast({ type: "info", text: "Removed entry from staging queue." });
+      return true;
     } finally {
       setIsBusy(false);
     }
@@ -2084,7 +2651,10 @@ export default function VerifyQueueClient({
     if (isBusy || stats.actionableDuplicates === 0) return;
     setIsBusy(true);
     try {
-      const res = await dismissAllDuplicateStagingBandishes(bookFilter);
+      const res = await dismissAllDuplicateStagingBandishes(
+        bookFilter,
+        stats.duplicateStagingIds
+      );
       if (!res.success) {
         showToast({ type: "error", text: res.error || "Failed to dismiss duplicates." });
         return;
@@ -2103,21 +2673,54 @@ export default function VerifyQueueClient({
             : item
         )
       );
-      setBulkPanel("none");
+      setActiveOverlay("none");
+      setBulkPanel("menu");
       setSelectedId(null);
+
+      const undoEntries = res.dismissedEntries;
       showToast({
         type: "success",
-        text: `Dismissed ${res.dismissedIds.length} matched duplicate(s).`,
+        text: `Dismissed ${res.dismissedIds.length} matched duplicate${
+          res.dismissedIds.length === 1 ? "" : "s"
+        }.`,
+        actionLabel: undoEntries.length > 0 ? "Undo Batch" : undefined,
+        onAction:
+          undoEntries.length > 0
+            ? async () => {
+                const undoRes = await undoBulkDismissDuplicateStagingBandishes(undoEntries);
+                if (undoRes.success) {
+                  const statusMap = new Map(
+                    undoEntries.map((e) => [e.stagingId, e.previousStatus])
+                  );
+                  setItems((prev) =>
+                    prev.map((it) =>
+                      statusMap.has(it.id)
+                        ? {
+                            ...it,
+                            status: statusMap.get(it.id)!,
+                            reviewer_notes: null,
+                            reviewed_at: null,
+                          }
+                        : it
+                    )
+                  );
+                  showToast({
+                    type: "info",
+                    text: `Restored ${undoRes.restoredCount} duplicate entries to queue.`,
+                  });
+                } else {
+                  showToast({ type: "error", text: undoRes.error || "Undo batch failed." });
+                }
+              }
+            : undefined,
       });
-      router.refresh();
     } finally {
       setIsBusy(false);
     }
   };
 
   const handleAcceptAll = async () => {
-    const targetCount = bulkScope === "pending" ? stats.cleanNonDuplicates : stats.allNonDuplicates;
-    if (isBusy || targetCount === 0) return;
+    if (isBusy || bulkAcceptCandidates.eligible.length === 0) return;
     setIsBusy(true);
     try {
       const res = await approveAllStagingBandishes({
@@ -2127,7 +2730,7 @@ export default function VerifyQueueClient({
         excludeDuplicates: true,
       });
       if (!res.success) {
-        showToast({ type: "error", text: res.error || "Bulk approval failed." });
+        showToast({ type: "error", text: res.error || "Bulk acceptance failed." });
         return;
       }
       const nowIso = new Date().toISOString();
@@ -2143,212 +2746,733 @@ export default function VerifyQueueClient({
             : item
         )
       );
-      setBulkPanel("none");
+      // Sync newly added live entries locally
+      const approvedStagingIds = new Set(Object.keys(res.approvedMap));
+      const newlyAddedLive: ExistingBandishRef[] = items
+        .filter((it) => approvedStagingIds.has(it.id))
+        .map((it) => ({
+          id: res.approvedMap[it.id],
+          title: it.title,
+          raag: it.raag,
+          taal: it.taal,
+          book: it.book || null,
+          lyrics: it.lyrics,
+          is_published: bulkPublishLive,
+        }));
+      if (newlyAddedLive.length > 0) {
+        setLocalExisting((prev) => [...prev, ...newlyAddedLive]);
+      }
+
+      setActiveOverlay("none");
+      setBulkPanel("menu");
+      setBulkLiveConfirmed(false);
       setSelectedId(null);
+
       const dest = bulkPublishLive ? "published live" : "saved as private drafts";
+      const skippedParts: string[] = [];
+      if (res.skippedDuplicates > 0) skippedParts.push(`${res.skippedDuplicates} duplicates`);
+      if (res.skippedUncertain > 0) skippedParts.push(`${res.skippedUncertain} with [?]`);
+      const otherSkipped = res.skippedCount - res.skippedDuplicates - res.skippedUncertain;
+      if (otherSkipped > 0) skippedParts.push(`${otherSkipped} incomplete`);
+      const skippedNote =
+        res.skippedCount > 0 ? ` · Skipped ${res.skippedCount} (${skippedParts.join(", ")})` : "";
+
+      const undoEntries = res.batchUndoEntries;
       showToast({
         type: "success",
-        text: `Accepted ${res.approvedCount} OCR bandish${
+        text: `Accepted ${res.approvedCount} bandish${
           res.approvedCount === 1 ? "" : "es"
-        } (${dest}, tagged OCR with scan PNGs).`,
+        } (${dest})${skippedNote}.`,
+        actionLabel: undoEntries.length > 0 ? "Undo Batch" : undefined,
+        onAction:
+          undoEntries.length > 0
+            ? async () => {
+                const undoRes = await undoBulkApproveStagingBandishes(undoEntries);
+                if (undoRes.success) {
+                  const statusMap = new Map(
+                    undoEntries.map((e) => [e.stagingId, e.previousStatus])
+                  );
+                  const deletedBandishIds = new Set(undoEntries.map((e) => e.bandishId));
+                  setItems((prev) =>
+                    prev.map((it) =>
+                      statusMap.has(it.id)
+                        ? {
+                            ...it,
+                            status: statusMap.get(it.id)!,
+                            approved_bandish_id: null,
+                            reviewed_at: null,
+                          }
+                        : it
+                    )
+                  );
+                  setLocalExisting((prev) =>
+                    prev.filter((b) => !deletedBandishIds.has(String(b.id)))
+                  );
+                  showToast({
+                    type: "info",
+                    text: `Undid batch acceptance (${undoRes.restoredCount} returned to queue).`,
+                  });
+                } else {
+                  showToast({ type: "error", text: undoRes.error || "Undo batch failed." });
+                }
+              }
+            : undefined,
       });
-      router.refresh();
     } finally {
       setIsBusy(false);
     }
   };
 
-  const isSecondaryStatusFilter =
-    statusFilter === "actionable" ||
-    statusFilter === "approved" ||
-    statusFilter === "dismissed" ||
-    statusFilter === "all";
+  const requiresLiveBulkAck =
+    bulkPublishLive && bulkAcceptCandidates.needsReviewIncluded > 0;
 
   return (
-    <div className="space-y-3">
-      {/* SINGLE COMPACT PROOFREADING COCKPIT BAR */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Back + Title + Progress */}
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href="/editor"
-            aria-label="Back to Editor Dashboard"
-            className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold bg-m3-surface-container dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark shrink-0 ${SPRING_PILL}`}
-          >
-            <span aria-hidden="true" className="material-symbols-rounded text-base">
-              arrow_back
-            </span>
-            <span className="hidden sm:inline">Editor</span>
-          </Link>
+    <div className="flex-1 min-h-0 flex flex-col gap-3 lg:gap-4">
+      {/* Screen-reader live region announcing active item transitions */}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {activeItem
+          ? `Reviewing item ${activeIndex >= 0 ? activeIndex + 1 : 1} of ${bucketItems.length}: ${
+              activeItem.title
+            } in Raag ${activeItem.raag}`
+          : "No bandish selected in current queue view"}
+      </div>
 
-          <div className="flex items-baseline gap-2.5 min-w-0">
-            <h1
-              className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white tracking-tight truncate"
-              style={{ fontVariationSettings: '"wght" 900, "wdth" 125, "ROND" 50' }}
+      {/* SINGLE-ROW STUDIO COCKPIT BAR + ANCHORED FLOATING OVERLAYS (Calm borderless controls; mobile 2-row scroll-safe layout) */}
+      <div ref={cockpitWrapperRef} className="relative shrink-0 z-20">
+        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] px-3 sm:px-4 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+          {/* Left: Borderless Ghost Back + Title + Progress */}
+          <div className="flex items-center gap-2 min-w-0 shrink-0 order-1">
+            <button
+              type="button"
+              onClick={() => runWithDirtyGuard(() => router.push("/editor"))}
+              aria-label="Back to Editor Dashboard"
+              className={`inline-flex items-center justify-center gap-1 min-h-8 min-w-8 verify-touch-target px-2 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white shrink-0 cursor-pointer ${VERIFY_SPRING_PILL}`}
             >
-              Verification Queue
-            </h1>
-            <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums shrink-0">
-              {stats.approved}/{stats.total} verified
-            </span>
+              <span aria-hidden="true" className="material-symbols-rounded text-base">
+                arrow_back
+              </span>
+              <span className="hidden xl:inline">Editor</span>
+            </button>
+
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h1
+                className="text-sm sm:text-base font-bold text-gray-900 dark:text-white tracking-tight truncate"
+                style={{ fontVariationSettings: '"wght" 700, "wdth" 100, "ROND" 50' }}
+              >
+                <span className="sm:hidden">Verify</span>
+                <span className="hidden sm:inline">Verification Queue</span>
+              </h1>
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums shrink-0 hidden 2xl:inline">
+                {stats.approved}/{stats.total} verified
+              </span>
+            </div>
+          </div>
+
+          {/* Center: Book Filter + Unified 4-Bucket SegmentedControl */}
+          <div className="w-full lg:w-auto order-3 lg:order-2 flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar py-0.5">
+            {distinctBooks.length > 1 && (
+              <select
+                aria-label="Filter queue by book"
+                value={bookFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  runWithDirtyGuard(() => {
+                    setBookFilter(val);
+                    setQueueRaagFilter("all");
+                    setSelectedId(null);
+                  });
+                }}
+                className="min-h-8 verify-touch-row px-3 py-1 rounded-full text-base sm:text-xs font-semibold bg-m3-surface-container/80 dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 max-w-[145px] xl:max-w-[175px] shrink-0 truncate cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+              >
+                <option value="all">All Books ({items.length})</option>
+                {distinctBooks.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <SegmentedControl<PrimaryBucket>
+              ariaLabel="Queue status bucket"
+              size="xs"
+              surface="container"
+              className="shrink-0"
+              buttonClassName="px-2.5 xl:px-3 py-1 text-xs min-h-8 verify-touch-row"
+              value={primaryBucket}
+              onChange={(bucket) =>
+                runWithDirtyGuard(() => {
+                  setPrimaryBucket(bucket);
+                  setSelectedId(null);
+                })
+              }
+              options={[
+                {
+                  value: "needs_review",
+                  label: (
+                    <>
+                      <span className="hidden sm:inline lg:hidden xl:inline">Needs </span>Review ({stats.needsReview})
+                    </>
+                  ),
+                },
+                { value: "pending", label: `Unreviewed (${stats.pending})` },
+                {
+                  value: "duplicates",
+                  label: (
+                    <>
+                      <span className="sm:hidden lg:inline xl:hidden">Dups</span>
+                      <span className="hidden sm:inline lg:hidden xl:inline">Duplicates</span> ({stats.actionableDuplicates})
+                    </>
+                  ),
+                },
+                { value: "archive", label: `Archive (${stats.archiveTotal})` },
+              ]}
+            />
+          </div>
+
+          {/* Right: Cohesive Borderless Stepper + Bulk + Ghost Help */}
+          <div className="flex items-center gap-1 shrink-0 order-2 lg:order-3">
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                aria-label="Previous bandish"
+                disabled={activeIndex <= 0}
+                onClick={() => goToRelative(-1)}
+                title="Previous (Ctrl+Shift+Left or [)"
+                className={`min-h-8 min-w-8 verify-touch-target inline-flex items-center justify-center text-gray-600 dark:text-gray-300 disabled:opacity-35 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-lg block">
+                  chevron_left
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-expanded={activeOverlay === "queue"}
+                onClick={() =>
+                  setActiveOverlay((cur) => (cur === "queue" ? "none" : "queue"))
+                }
+                title="Open queue list & search (/)"
+                className={`inline-flex items-center justify-center gap-1 min-h-8 verify-touch-target px-2.5 py-1 text-xs font-semibold tabular-nums cursor-pointer ${VERIFY_SPRING_PILL} ${
+                  activeOverlay === "queue"
+                    ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark"
+                    : "text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark"
+                }`}
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-base">
+                  format_list_bulleted
+                </span>
+                <span>
+                  {bucketItems.length > 0 && activeIndex >= 0
+                    ? `${activeIndex + 1}/${bucketItems.length}`
+                    : `0/${bucketItems.length}`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Next bandish"
+                disabled={activeIndex < 0 || activeIndex >= bucketItems.length - 1}
+                onClick={() => goToRelative(1)}
+                title="Next (Ctrl+Shift+Right or ])"
+                className={`min-h-8 min-w-8 verify-touch-target inline-flex items-center justify-center text-gray-600 dark:text-gray-300 disabled:opacity-35 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-lg block">
+                  chevron_right
+                </span>
+              </button>
+            </div>
+
+            {(stats.actionableDuplicates > 0 || stats.actionable > 0) && (
+              <button
+                type="button"
+                aria-label="Bulk queue actions"
+                aria-expanded={activeOverlay === "bulk"}
+                onClick={() => {
+                  if (activeOverlay === "bulk") {
+                    setActiveOverlay("none");
+                    return;
+                  }
+                  runWithDirtyGuard(() => {
+                    setBulkPanel("menu");
+                    setBulkLiveConfirmed(false);
+                    setActiveOverlay("bulk");
+                  });
+                }}
+                className={`inline-flex items-center justify-center gap-1 min-h-8 min-w-8 verify-touch-target px-2.5 sm:px-3 py-1 text-xs font-semibold cursor-pointer ${VERIFY_SPRING_PILL} ${
+                  activeOverlay === "bulk"
+                    ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
+                    : "bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/20 dark:hover:bg-m3-primary-dark/25"
+                }`}
+              >
+                <span aria-hidden="true" className="material-symbols-rounded text-base">
+                  checklist
+                </span>
+                <span className="hidden md:inline">Bulk</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-label="Keyboard shortcuts and verification guide"
+              aria-expanded={activeOverlay === "help"}
+              onClick={() =>
+                setActiveOverlay((cur) => (cur === "help" ? "none" : "help"))
+              }
+              title="Verification Guide & Shortcuts (?)"
+              className={`min-h-8 min-w-8 verify-touch-target inline-flex items-center justify-center cursor-pointer ${VERIFY_SPRING_PILL} ${
+                activeOverlay === "help"
+                  ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark"
+                  : "text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
+              }`}
+            >
+              <span aria-hidden="true" className="material-symbols-rounded text-base block">
+                help
+              </span>
+            </button>
           </div>
         </div>
 
-        {/* Center: 4 Canonical Filter Buckets (+ optional Book filter if > 1 book) */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {distinctBooks.length > 1 && (
-            <select
-              aria-label="Filter queue by book"
-              value={bookFilter}
-              onChange={(e) => {
-                const val = e.target.value;
+        {/* ARCHIVE SUB-FILTER BAR (Compact inline disclosure only when Archive bucket is active) */}
+        {primaryBucket === "archive" && (
+          <div className="mt-2 px-3 py-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark inline-flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-gray-700 dark:text-gray-300 pl-1">
+              Archive view:
+            </span>
+            <SegmentedControl<ArchiveSubFilter>
+              ariaLabel="Archive status filter"
+              size="xs"
+              surface="container"
+              buttonClassName="px-3 py-1 text-xs min-h-8"
+              value={archiveSubFilter}
+              onChange={(sub) =>
                 runWithDirtyGuard(() => {
-                  setBookFilter(val);
+                  setArchiveSubFilter(sub);
                   setSelectedId(null);
-                });
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-bold bg-m3-surface-container dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                })
+              }
+              options={[
+                { value: "approved", label: `Verified (${stats.approved})` },
+                { value: "dismissed", label: `Dismissed (${stats.dismissed})` },
+                { value: "all", label: `All Entries (${stats.total})` },
+              ]}
+            />
+          </div>
+        )}
+
+        {/* FLOATING OVERLAY: Queue Switcher with Search, Raag Filter & Sort (never clips footer or wipes edits) */}
+        {activeOverlay === "queue" && (
+          <div
+            role="region"
+            aria-label="Queue switcher"
+            className="absolute top-full inset-x-0 mt-2 z-30 max-h-[75dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] p-3.5 sm:p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-[200px] max-w-md">
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-rounded text-base text-gray-600 dark:text-gray-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                >
+                  search
+                </span>
+                <input
+                  ref={queueSearchInputRef}
+                  type="text"
+                  aria-label="Search queue by title, raag, page, or lyrics"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search title, raag, page, or lyrics..."
+                  className="w-full min-h-10 verify-touch-row pl-10 pr-10 py-2 rounded-full text-base sm:text-xs bg-m3-surface-container dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-600 dark:placeholder:text-gray-400 focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    className="min-w-9 min-h-9 verify-touch-target inline-flex items-center justify-center rounded-full absolute right-0.5 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                  >
+                    <span aria-hidden="true" className="material-symbols-rounded text-base block">
+                      close
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 max-w-full">
+                {distinctQueueRaags.length > 1 && (
+                  <select
+                    aria-label="Filter queue by raag"
+                    value={queueRaagFilter}
+                    onChange={(e) => setQueueRaagFilter(e.target.value)}
+                    className="min-h-9 verify-touch-row px-3 py-1.5 rounded-full text-base sm:text-xs font-bold bg-m3-surface-container dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 max-w-[180px] focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                  >
+                    <option value="all">All Raags ({distinctQueueRaags.length})</option>
+                    {distinctQueueRaags.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <SegmentedControl<QueueSort>
+                  ariaLabel="Sort queue items"
+                  size="xs"
+                  surface="container"
+                  buttonClassName="px-2.5 py-1.5 text-xs min-h-9"
+                  value={queueSort}
+                  onChange={setQueueSort}
+                  options={[
+                    { value: "page", label: "Page Order" },
+                    { value: "lowest_match", label: "Lowest Match" },
+                    { value: "raag", label: "Raag A–Z" },
+                  ]}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setActiveOverlay("none")}
+                  className={`min-h-9 verify-touch-row px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            <div
+              data-lenis-prevent="true"
+              className="max-h-64 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pr-1 m3-scrollbar overscroll-contain"
             >
-              <option value="all">All Books ({items.length})</option>
-              {distinctBooks.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          )}
+              {searchableQueueItems.length === 0 ? (
+                <p className="col-span-full py-6 text-center text-xs text-gray-600 dark:text-gray-300">
+                  No queue items match &ldquo;{searchQuery}&rdquo;.
+                </p>
+              ) : (
+                searchableQueueItems.map((item) => {
+                  const isCurrent = activeItem?.id === item.id;
+                  const pct = Math.round((item.diff_summary?.agreement_ratio ?? 1) * 100);
+                  const isDup = matchedByStagingId.has(item.id);
+                  const cite = formatPageCitation(item.book_page, item.pdf_page);
+                  return (
+                    <button
+                      key={item.id}
+                      ref={isCurrent ? activeQueueBtnRef : null}
+                      type="button"
+                      aria-current={isCurrent ? "true" : undefined}
+                      onClick={() =>
+                        runWithDirtyGuard(() => {
+                          setSelectedId(item.id);
+                          setActiveOverlay("none");
+                        })
+                      }
+                      className={`w-full min-h-10 text-left px-3.5 py-2 rounded-2xl border text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
+                        isCurrent
+                          ? "bg-m3-primary/10 dark:bg-m3-primary-dark/15 border-m3-primary dark:border-m3-primary-dark text-gray-900 dark:text-white font-bold"
+                          : "border-m3-surface-high/70 dark:border-m3-surface-high-dark/70 hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-800 dark:text-gray-200"
+                      }`}
+                    >
+                      <span className="truncate">
+                        {cite !== "Source Scan" ? `${cite} · ` : ""}
+                        {item.title}{" "}
+                        <span className="text-gray-600 dark:text-gray-300">({item.raag})</span>
+                      </span>
+                      <span className="shrink-0 flex items-center gap-1.5">
+                        {isDup && (
+                          <span className="px-2 py-0.5 rounded-full bg-m3-tertiary/15 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark text-xs font-bold">
+                            Dup
+                          </span>
+                        )}
+                        <span className="text-xs font-bold text-gray-700 dark:text-gray-300 tabular-nums">
+                          {item.status === "approved" ? "Verified" : `${pct}%`}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
 
-          <SegmentedControl<"needs_review" | "pending" | "duplicates">
-            ariaLabel="Primary queue status filter"
-            size="xs"
-            surface="container"
-            buttonClassName="px-3 py-1.5"
-            value={
-              statusFilter === "needs_review" ||
-              statusFilter === "pending" ||
-              statusFilter === "duplicates"
-                ? statusFilter
-                : null
-            }
-            onChange={(key) =>
-              runWithDirtyGuard(() => {
-                setStatusFilter(key);
-                setSelectedId(null);
-              })
-            }
-            options={[
-              { value: "needs_review", label: `Needs Review (${stats.needsReview})` },
-              { value: "pending", label: `Ready (${stats.pending})` },
-              { value: "duplicates", label: `Duplicates (${stats.actionableDuplicates})` },
-            ]}
-          />
-
-          <select
-            aria-label="Additional queue status views"
-            value={isSecondaryStatusFilter ? statusFilter : ""}
-            onChange={(e) => {
-              const val = e.target.value as StatusFilter;
-              if (!val) return;
-              runWithDirtyGuard(() => {
-                setStatusFilter(val);
-                setSelectedId(null);
-              });
-            }}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
-              isSecondaryStatusFilter
-                ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                : "bg-m3-surface-container/70 dark:bg-m3-surface-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark"
-            }`}
+        {/* FLOATING OVERLAY: Bulk Actions Drawer (Preview list, [?] & fuzzy duplicate exclusion, Batch Undo) */}
+        {activeOverlay === "bulk" && (
+          <div
+            role="region"
+            aria-label="Bulk queue actions"
+            className="absolute top-full inset-x-0 mt-2 z-30 max-h-[75dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] p-3.5 sm:p-4 space-y-3"
           >
-            <option value="" disabled>
-              More Views...
-            </option>
-            <option value="actionable">All Open ({stats.actionable})</option>
-            <option value="approved">Verified ({stats.approved})</option>
-            <option value="dismissed">Dismissed ({stats.dismissed})</option>
-            <option value="all">All Entries ({stats.total})</option>
-          </select>
-        </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-expanded={bulkPanel === "dismiss_dups"}
+                  disabled={isBusy || stats.actionableDuplicates === 0}
+                  onClick={() =>
+                    setBulkPanel((p) => (p === "dismiss_dups" ? "menu" : "dismiss_dups"))
+                  }
+                  className={`inline-flex items-center gap-1.5 min-h-10 px-4 py-2 text-xs font-bold bg-m3-tertiary/10 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark border border-m3-tertiary/30 dark:border-m3-tertiary-dark/30 disabled:opacity-40 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-base">
+                    layers_clear
+                  </span>
+                  <span>Dismiss All Duplicates ({stats.actionableDuplicates})</span>
+                </button>
 
-        {/* Right: Queue Switcher + Stepper + Bulk Trigger */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* Queue Drawer Trigger */}
-          <button
-            type="button"
-            aria-expanded={showQueueDrawer}
-            onClick={() => {
-              setBulkPanel("none");
-              setShowQueueDrawer((v) => !v);
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold border tabular-nums ${SPRING_PILL} ${
-              showQueueDrawer
-                ? "bg-m3-primary/15 border-m3-primary dark:border-m3-primary-dark text-m3-primary dark:text-m3-primary-dark"
-                : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark"
-            }`}
-          >
-            <span aria-hidden="true" className="material-symbols-rounded text-base">
-              format_list_bulleted
-            </span>
-            <span>
-              {filteredItems.length > 0 ? `${activeIndex + 1} / ${filteredItems.length}` : "0 / 0"}
-            </span>
-          </button>
+                <button
+                  type="button"
+                  aria-expanded={bulkPanel === "accept_all"}
+                  disabled={isBusy || stats.actionable === 0}
+                  onClick={() => {
+                    setBulkLiveConfirmed(false);
+                    setBulkPanel((p) => (p === "accept_all" ? "menu" : "accept_all"));
+                  }}
+                  className={`inline-flex items-center gap-1.5 min-h-10 px-4 py-2 text-xs font-bold bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 dark:border-m3-primary-dark/30 disabled:opacity-40 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                >
+                  <span aria-hidden="true" className="material-symbols-rounded text-base">
+                    done_all
+                  </span>
+                  <span>Accept Non-Duplicates</span>
+                </button>
+              </div>
 
-          <button
-            type="button"
-            aria-label="Previous bandish"
-            disabled={activeIndex <= 0}
-            onClick={() => goToRelative(-1)}
-            title="Previous (Alt + Left)"
-            className={`p-1.5 border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 disabled:opacity-35 hover:border-m3-primary dark:hover:border-m3-primary-dark ${SPRING_PILL}`}
-          >
-            <span aria-hidden="true" className="material-symbols-rounded text-base block">
-              chevron_left
-            </span>
-          </button>
-          <button
-            type="button"
-            aria-label="Next bandish"
-            disabled={activeIndex < 0 || activeIndex >= filteredItems.length - 1}
-            onClick={() => goToRelative(1)}
-            title="Next (Alt + Right)"
-            className={`p-1.5 border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 disabled:opacity-35 hover:border-m3-primary dark:hover:border-m3-primary-dark ${SPRING_PILL}`}
-          >
-            <span aria-hidden="true" className="material-symbols-rounded text-base block">
-              chevron_right
-            </span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setActiveOverlay("none")}
+                className={`min-h-9 verify-touch-row px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+              >
+                Close
+              </button>
+            </div>
 
-          {/* On-Demand Bulk Drawer Trigger */}
-          {(stats.actionableDuplicates > 0 || stats.allNonDuplicates > 0) && (
-            <button
-              type="button"
-              aria-expanded={bulkPanel !== "none"}
-              onClick={() => {
-                setShowQueueDrawer(false);
-                setBulkPanel((p) => (p === "none" ? "menu" : "none"));
-              }}
-              className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold border ${SPRING_PILL} ${
-                bulkPanel !== "none"
-                  ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-m3-primary dark:border-m3-primary-dark"
-                  : "bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border-m3-primary/30"
-              }`}
-            >
-              <span aria-hidden="true" className="material-symbols-rounded text-base">
-                checklist
-              </span>
-              <span>Bulk</span>
-            </button>
-          )}
-        </div>
+            {bulkPanel === "dismiss_dups" && (
+              <div className="p-4 rounded-2xl bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 border border-m3-tertiary/30 dark:border-m3-tertiary-dark/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-gray-900 dark:text-gray-100 space-y-0.5">
+                  <p className="font-bold">
+                    Dismiss all {stats.actionableDuplicates} matched duplicate
+                    {stats.actionableDuplicates === 1 ? "" : "s"}?
+                  </p>
+                  <p className="text-gray-700 dark:text-gray-300">
+                    Marks both DB-matched and fuzzy-matched duplicates as Duplicate (undoable via batch toast). Live bandishes stay untouched.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setBulkPanel("menu")}
+                    className={`min-h-10 px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={handleDismissAllDuplicates}
+                    className={`min-h-10 px-4 py-2 text-xs font-bold bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                  >
+                    {isBusy ? "Dismissing..." : `Confirm Dismiss (${stats.actionableDuplicates})`}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {bulkPanel === "accept_all" && (
+              <div className="p-4 rounded-2xl bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-primary/30 dark:border-m3-primary-dark/30 space-y-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-gray-900 dark:text-white">
+                    Configure Bulk Acceptance ({stats.actionableDuplicates} matched duplicates excluded server-side
+                    {bulkAcceptCandidates.skippedUncertain > 0
+                      ? ` · ${bulkAcceptCandidates.skippedUncertain} with [?] skipped for Live`
+                      : ""}
+                    )
+                  </p>
+                  <p className="text-xs text-gray-700 dark:text-gray-300">
+                    Every accepted entry is tagged <strong>OCR</strong> with its 300 DPI scan attached and supports <strong>Undo Batch</strong>.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                      Scope:
+                    </span>
+                    <SegmentedControl<"pending" | "actionable">
+                      ariaLabel="Bulk acceptance scope"
+                      size="xs"
+                      surface="white"
+                      buttonClassName="px-3 py-1.5 text-xs min-h-9"
+                      value={bulkScope}
+                      onChange={(next) => {
+                        setBulkScope(next);
+                        setBulkLiveConfirmed(false);
+                      }}
+                      options={[
+                        { value: "pending", label: "Unreviewed Only" },
+                        { value: "actionable", label: "All Open" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                      Visibility:
+                    </span>
+                    <SegmentedControl<"private" | "live">
+                      ariaLabel="Bulk acceptance visibility"
+                      size="xs"
+                      surface="white"
+                      buttonClassName="px-3 py-1.5 text-xs min-h-9"
+                      value={bulkPublishLive ? "live" : "private"}
+                      onChange={(next) => {
+                        setBulkPublishLive(next === "live");
+                        setBulkLiveConfirmed(false);
+                      }}
+                      options={[
+                        { value: "private", label: "Private Drafts" },
+                        { value: "live", label: "Publish Live" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {/* Scrollable preview of items affected by this bulk batch */}
+                <div
+                  data-lenis-prevent="true"
+                  className="max-h-32 overflow-y-auto overscroll-contain m3-scrollbar rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark px-3 py-2 space-y-1 text-xs"
+                >
+                  {bulkAcceptCandidates.eligible.length === 0 ? (
+                    <p className="text-gray-600 dark:text-gray-300 py-2 text-center">
+                      No eligible non-duplicate entries in this scope.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="font-bold text-gray-700 dark:text-gray-300 pb-1">
+                        Preview ({bulkAcceptCandidates.eligible.length} eligible):
+                      </p>
+                      {bulkAcceptCandidates.eligible.slice(0, 30).map((row) => (
+                        <div
+                          key={row.id}
+                          className="flex items-center justify-between gap-2 text-gray-800 dark:text-gray-200"
+                        >
+                          <span className="truncate">
+                            {row.title} · <span className="text-gray-600 dark:text-gray-400">{row.raag}</span>
+                          </span>
+                          <span className="shrink-0 text-gray-600 dark:text-gray-400">
+                            {formatCanonicalStatus(row.status)}
+                          </span>
+                        </div>
+                      ))}
+                      {bulkAcceptCandidates.eligible.length > 30 && (
+                        <p className="text-gray-600 dark:text-gray-400 pt-1">
+                          …and {bulkAcceptCandidates.eligible.length - 30} more
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {requiresLiveBulkAck && (
+                  <label className="flex items-start gap-2 text-xs font-semibold text-m3-tertiary dark:text-m3-tertiary-dark cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={bulkLiveConfirmed}
+                      onChange={(e) => setBulkLiveConfirmed(e.target.checked)}
+                      className="mt-0.5 accent-m3-tertiary"
+                    />
+                    <span>
+                      I confirm publishing {bulkAcceptCandidates.needsReviewIncluded} &ldquo;Needs Review&rdquo; OCR entries directly to the live Bandish Wiki.
+                    </span>
+                  </label>
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setBulkPanel("menu")}
+                    className={`min-h-10 px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isBusy ||
+                      bulkAcceptCandidates.eligible.length === 0 ||
+                      (requiresLiveBulkAck && !bulkLiveConfirmed)
+                    }
+                    onClick={handleAcceptAll}
+                    className={`min-h-10 px-4 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer ${VERIFY_SPRING_PILL} ${
+                      bulkPublishLive
+                        ? "bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950"
+                        : "bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                    }`}
+                  >
+                    {isBusy
+                      ? "Accepting..."
+                      : `Confirm: ${bulkPublishLive ? "Publish Live" : "Save Private Drafts"} (${
+                          bulkAcceptCandidates.eligible.length
+                        })`}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* FLOATING OVERLAY: Inline Help & Keyboard Shortcuts Guide */}
+        {activeOverlay === "help" && (
+          <div
+            role="region"
+            aria-label="Verification guide and keyboard shortcuts"
+            className="absolute top-full right-0 mt-2 z-30 w-full max-w-2xl max-h-[75dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] p-4 sm:p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
+              <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                OCR Verification Guide &amp; Shortcuts
+              </h2>
+              <button
+                type="button"
+                onClick={() => setActiveOverlay("none")}
+                className={`min-h-9 px-3 py-1 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2 text-gray-700 dark:text-gray-300">
+                <p className="font-bold text-gray-900 dark:text-white">Keyboard Shortcuts</p>
+                <ul className="space-y-1.5">
+                  <li><strong className="text-gray-900 dark:text-white">Ctrl + S</strong> — Save staging draft (WIP)</li>
+                  <li><strong className="text-gray-900 dark:text-white">Ctrl + Enter</strong> — Trigger primary action (Publish or Add Lyric Version)</li>
+                  <li><strong className="text-gray-900 dark:text-white">Ctrl + Shift + Enter</strong> — Approve as Private Draft</li>
+                  <li><strong className="text-gray-900 dark:text-white">Ctrl + Shift + ← / →</strong> (or <strong>[ / ]</strong>) — Prev / Next bandish</li>
+                  <li><strong className="text-gray-900 dark:text-white">Ctrl + Shift + E</strong> — Sync English from Devanagari</li>
+                  <li><strong className="text-gray-900 dark:text-white">Ctrl + Shift + D</strong> — Mark as Duplicate</li>
+                  <li><strong className="text-gray-900 dark:text-white">/</strong> — Open Queue Search · <strong className="text-gray-900 dark:text-white">+ / -</strong> or <strong className="text-gray-900 dark:text-white">Ctrl+Wheel</strong> — Zoom scan</li>
+                </ul>
+              </div>
+
+              <div className="space-y-2 text-gray-700 dark:text-gray-300">
+                <p className="font-bold text-gray-900 dark:text-white">Workflow Reference</p>
+                <ul className="space-y-1.5">
+                  <li><strong className="text-gray-900 dark:text-white">[?] Markers:</strong> OCR flagged an illegible syllable — verify against the 300 DPI scan and remove <code>[?]</code> before publishing.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Needs Review vs Unreviewed:</strong> <em>Needs Review</em> had lower OCR agreement or flags; <em>Unreviewed</em> still requires human visual confirmation.</li>
+                  <li><strong className="text-gray-900 dark:text-white">Duplicate Paths:</strong> Use <em>Add as Lyric Version</em> to preserve alternate book readings alongside existing recordings; use <em>Overwrite Published</em> in More to replace lyrics; all live mutations include Undo.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* UNSAVED EDITS GUARD BANNER */}
+      {/* UNSAVED EDITS GUARD BANNER (auto-focused alertdialog) */}
       {pendingNavAction && (
         <div
           role="alertdialog"
           aria-label="Unsaved edits confirmation"
-          className="p-4 rounded-3xl bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 border border-m3-secondary/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="shrink-0 p-3.5 rounded-3xl bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 border border-m3-secondary/35 dark:border-m3-secondary-dark/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="text-xs text-gray-900 dark:text-white space-y-0.5">
             <p className="font-bold">You have unsaved edits on this bandish.</p>
@@ -2358,10 +3482,11 @@ export default function VerifyQueueClient({
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
+              ref={stayHereBtnRef}
               type="button"
               disabled={isBusy}
               onClick={() => setPendingNavAction(null)}
-              className={`px-3.5 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${SPRING_PILL}`}
+              className={`min-h-9 px-3.5 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer ${VERIFY_SPRING_PILL}`}
             >
               Stay Here
             </button>
@@ -2374,7 +3499,7 @@ export default function VerifyQueueClient({
                 setIsActiveDirty(false);
                 fn();
               }}
-              className={`px-3.5 py-1.5 text-xs font-bold border border-m3-error/40 text-m3-error dark:text-m3-error-dark ${SPRING_PILL}`}
+              className={`min-h-9 px-3.5 py-1.5 text-xs font-bold border border-m3-error/40 text-m3-error dark:text-m3-error-dark cursor-pointer ${VERIFY_SPRING_PILL}`}
             >
               Discard &amp; Continue
             </button>
@@ -2389,7 +3514,7 @@ export default function VerifyQueueClient({
                   fn();
                 }
               }}
-              className={`px-4 py-1.5 text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 ${SPRING_PILL}`}
+              className={`min-h-9 px-4 py-1.5 text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 cursor-pointer ${VERIFY_SPRING_PILL}`}
             >
               Save &amp; Continue
             </button>
@@ -2397,266 +3522,32 @@ export default function VerifyQueueClient({
         </div>
       )}
 
-      {/* ON-DEMAND QUEUE SWITCHER DRAWER */}
-      {showQueueDrawer && (
-        <div
-          role="region"
-          aria-label="Queue switcher"
-          className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] p-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative flex-1 min-w-0 max-w-md">
-              <span
-                aria-hidden="true"
-                className="material-symbols-rounded text-base text-gray-500 dark:text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-              >
-                search
-              </span>
-              <input
-                type="text"
-                aria-label="Search queue by title, raag, page, or lyrics"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, raag, page, or lyrics..."
-                className="w-full pl-10 pr-8 py-2 rounded-full text-xs bg-m3-surface-container dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-900 dark:hover:text-white"
-                >
-                  <span aria-hidden="true" className="material-symbols-rounded text-base block">
-                    close
-                  </span>
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowQueueDrawer(false)}
-              className={`px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 ${SPRING_PILL}`}
-            >
-              Close List
-            </button>
-          </div>
-
-          <div
-            data-lenis-prevent="true"
-            className="max-h-60 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pr-1 m3-scrollbar overscroll-contain"
-          >
-            {filteredItems.map((item) => {
-              const isCurrent = activeItem?.id === item.id;
-              const pct = Math.round((item.diff_summary?.agreement_ratio ?? 1) * 100);
-              return (
-                <button
-                  key={item.id}
-                  ref={isCurrent ? activeQueueBtnRef : null}
-                  type="button"
-                  aria-current={isCurrent ? "true" : undefined}
-                  onClick={() =>
-                    runWithDirtyGuard(() => {
-                      setSelectedId(item.id);
-                      setShowQueueDrawer(false);
-                    })
-                  }
-                  className={`w-full text-left px-3.5 py-2 rounded-2xl border text-xs flex items-center justify-between gap-2 transition-colors focus-visible:outline-2 focus-visible:outline-m3-primary ${
-                    isCurrent
-                      ? "bg-m3-primary/10 dark:bg-m3-primary-dark/15 border-m3-primary dark:border-m3-primary-dark text-gray-900 dark:text-white font-bold"
-                      : "border-m3-surface-high/60 dark:border-m3-surface-high-dark/60 hover:border-m3-primary dark:hover:border-m3-primary-dark text-gray-700 dark:text-gray-200"
-                  }`}
-                >
-                  <span className="truncate">
-                    {item.book_page ? `p.${item.book_page} · ` : ""}
-                    {item.title}{" "}
-                    <span className="text-gray-600 dark:text-gray-400">({item.raag})</span>
-                  </span>
-                  <span className="shrink-0 flex items-center gap-1.5">
-                    {item.matched_bandish_id && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-m3-tertiary/15 text-m3-tertiary dark:text-m3-tertiary-dark text-[10px] font-bold">
-                        DUP
-                      </span>
-                    )}
-                    <span className="text-[11px] font-bold text-gray-700 dark:text-gray-300 tabular-nums">
-                      {item.status === "approved" ? "Verified" : `${pct}%`}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ON-DEMAND BULK ACTIONS DRAWER */}
-      {bulkPanel !== "none" && (
-        <div
-          role="region"
-          aria-label="Bulk queue actions"
-          className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] p-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-expanded={bulkPanel === "dismiss_dups"}
-                disabled={isBusy || stats.actionableDuplicates === 0}
-                onClick={() =>
-                  setBulkPanel((p) => (p === "dismiss_dups" ? "menu" : "dismiss_dups"))
-                }
-                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-m3-tertiary/10 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark border border-m3-tertiary/30 disabled:opacity-40 ${SPRING_PILL}`}
-              >
-                <span aria-hidden="true" className="material-symbols-rounded text-base">
-                  layers_clear
-                </span>
-                <span>Dismiss All Duplicates ({stats.actionableDuplicates})</span>
-              </button>
-
-              <button
-                type="button"
-                aria-expanded={bulkPanel === "accept_all"}
-                disabled={isBusy || stats.allNonDuplicates === 0}
-                onClick={() =>
-                  setBulkPanel((p) => (p === "accept_all" ? "menu" : "accept_all"))
-                }
-                className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 disabled:opacity-40 ${SPRING_PILL}`}
-              >
-                <span aria-hidden="true" className="material-symbols-rounded text-base">
-                  done_all
-                </span>
-                <span>Accept All Bandishes ({stats.allNonDuplicates})</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setBulkPanel("none")}
-              className={`px-3 py-1.5 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 ${SPRING_PILL}`}
-            >
-              Close
-            </button>
-          </div>
-
-          {bulkPanel === "dismiss_dups" && (
-            <div className="p-4 rounded-2xl bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 border border-m3-tertiary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-gray-900 dark:text-gray-100 space-y-0.5">
-                <p className="font-bold">
-                  Dismiss all {stats.actionableDuplicates} matched duplicate
-                  {stats.actionableDuplicates === 1 ? "" : "s"}?
-                </p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  Marks staged items that already exist in your live database as Duplicate. Live bandishes are untouched.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => setBulkPanel("menu")}
-                  className={`px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${SPRING_PILL}`}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={handleDismissAllDuplicates}
-                  className={`px-4 py-2 text-xs font-bold bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 disabled:opacity-50 ${SPRING_PILL}`}
-                >
-                  {isBusy ? "Dismissing..." : `Confirm Dismiss (${stats.actionableDuplicates})`}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {bulkPanel === "accept_all" && (
-            <div className="p-4 rounded-2xl bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-primary/30 space-y-3">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-gray-900 dark:text-white">
-                  Configure Bulk Acceptance ({stats.actionableDuplicates} matched duplicates skipped automatically)
-                </p>
-                <p className="text-xs text-gray-700 dark:text-gray-300">
-                  Every accepted entry is labeled{" "}
-                  <strong>&ldquo;Scanned using OCR · May not be accurate&rdquo;</strong> with its 300 DPI scan attached.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
-                    Scope:
-                  </span>
-                  <SegmentedControl<"pending" | "actionable">
-                    ariaLabel="Bulk acceptance scope"
-                    size="xs"
-                    surface="white"
-                    buttonClassName="px-3 py-1.5"
-                    value={bulkScope}
-                    onChange={setBulkScope}
-                    options={[
-                      { value: "pending", label: `Ready Only (${stats.cleanNonDuplicates})` },
-                      { value: "actionable", label: `All Non-Duplicates (${stats.allNonDuplicates})` },
-                    ]}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
-                    Visibility:
-                  </span>
-                  <SegmentedControl<"private" | "live">
-                    ariaLabel="Bulk acceptance visibility"
-                    size="xs"
-                    surface="white"
-                    buttonClassName="px-3 py-1.5"
-                    value={bulkPublishLive ? "live" : "private"}
-                    onChange={(next) => setBulkPublishLive(next === "live")}
-                    options={[
-                      { value: "private", label: "Private Drafts" },
-                      { value: "live", label: "Publish Live" },
-                    ]}
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 ml-auto">
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => setBulkPanel("menu")}
-                    className={`px-3.5 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 ${SPRING_PILL}`}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      isBusy ||
-                      (bulkScope === "pending"
-                        ? stats.cleanNonDuplicates
-                        : stats.allNonDuplicates) === 0
-                    }
-                    onClick={handleAcceptAll}
-                    className={`px-4 py-2 text-xs font-bold bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 disabled:opacity-50 ${SPRING_PILL}`}
-                  >
-                    {isBusy
-                      ? "Accepting..."
-                      : `Confirm: ${bulkPublishLive ? "Publish" : "Save Private"} (${
-                          bulkScope === "pending"
-                            ? stats.cleanNonDuplicates
-                            : stats.allNonDuplicates
-                        })`}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+      {/* STICKY TABLET & MOBILE PANE SWITCHER (< lg only; zero transform on backdrop-filter container) */}
+      {activeItem && (
+        <div className="lg:hidden sticky top-1 z-10 px-2 py-1.5 rounded-full bg-m3-surface/95 dark:bg-m3-surface-dark/95 backdrop-blur-md border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-2 shrink-0">
+          <SegmentedControl<MobilePaneMode>
+            ariaLabel="Switch scan and editor view"
+            size="xs"
+            surface="white"
+            className="shrink-0"
+            buttonClassName="px-3 py-1.5 text-xs min-h-9 verify-touch-row"
+            value={mobilePane}
+            onChange={setMobilePaneOverride}
+            options={[
+              { value: "edit", label: "Editor" },
+              { value: "scan", label: "Scan" },
+              { value: "split", label: "Split" },
+            ]}
+          />
+          <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate pr-1.5">
+            {activeItem.title}
+          </span>
         </div>
       )}
 
       {/* MAIN WORKSPACE OR CLEAN EMPTY STATE */}
       {!activeItem ? (
-        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2.5rem] p-12 text-center space-y-4">
+        <div className="flex-1 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2.5rem] p-12 flex flex-col items-center justify-center text-center space-y-4">
           <span
             aria-hidden="true"
             className="material-symbols-rounded text-5xl text-m3-primary dark:text-m3-primary-dark"
@@ -2670,30 +3561,41 @@ export default function VerifyQueueClient({
               ? "All Staged Bandishes Reviewed"
               : "No Bandishes Match This View"}
           </h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 max-w-md mx-auto">
+          <p className="text-sm text-gray-600 dark:text-gray-300 max-w-md mx-auto">
             {items.length === 0
               ? "New book scans uploaded through the OCR extraction pipeline will appear here for side-by-side verification."
               : stats.actionable === 0
-              ? `${stats.approved} verified bandish${stats.approved === 1 ? "" : "es"} are ready in the archive.`
-              : "Switch to another status bucket or clear your search filter to keep reviewing."}
+              ? `${stats.approved} verified bandish${
+                  stats.approved === 1 ? "" : "es"
+                } are ready in the archive.`
+              : "Switch to another status bucket or clear your book/raag filter to keep reviewing."}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            {(searchQuery || statusFilter !== "actionable" || bookFilter !== "all") && (
+            {(searchQuery || queueRaagFilter !== "all" || bookFilter !== "all" || primaryBucket !== "needs_review") && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
+                  setQueueRaagFilter("all");
                   setBookFilter("all");
-                  setStatusFilter(stats.actionable > 0 ? "actionable" : "approved");
+                  setPrimaryBucket(
+                    stats.needsReview > 0
+                      ? "needs_review"
+                      : stats.pending > 0
+                      ? "pending"
+                      : "archive"
+                  );
                 }}
-                className={`px-4 py-2 text-xs font-bold bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/25 ${SPRING_PILL}`}
+                className={`min-h-10 px-4 py-2 text-xs font-bold bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/25 dark:border-m3-primary-dark/30 cursor-pointer ${VERIFY_SPRING_PILL}`}
               >
-                {stats.actionable > 0 ? `Show All Open (${stats.actionable})` : `View Verified (${stats.approved})`}
+                {stats.actionable > 0
+                  ? `Show Open Queue (${stats.actionable})`
+                  : `View Verified (${stats.approved})`}
               </button>
             )}
             <Link
               href="/editor"
-              className={`px-4 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${SPRING_PILL}`}
+              className={`min-h-10 inline-flex items-center px-4 py-2 text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 ${VERIFY_SPRING_PILL}`}
             >
               Return to Editor Dashboard
             </Link>
@@ -2704,16 +3606,30 @@ export default function VerifyQueueClient({
           key={activeItem.id}
           item={activeItem}
           matchedExisting={matchedExisting}
-          existingBandishes={existingBandishes}
+          existingBandishes={localExisting}
           canonicalRaags={canonicalRaags}
           isBusy={isBusy}
-          hasOpenOverlay={showQueueDrawer || bulkPanel !== "none" || Boolean(pendingNavAction)}
+          hasOpenOverlay={activeOverlay !== "none" || Boolean(pendingNavAction)}
+          zoomMode={zoomMode}
+          onZoomChange={setZoomMode}
+          invertScan={invertScan}
+          onToggleInvert={toggleInvertScan}
+          highContrast={highContrast}
+          onToggleContrast={toggleHighContrast}
+          showSecondaryMeta={showSecondaryMeta}
+          onToggleSecondaryMeta={toggleSecondaryMeta}
+          mobilePane={mobilePane}
+          onChangeMobilePane={setMobilePaneOverride}
           onDirtyChange={setIsActiveDirty}
           onSaveProgress={handleSaveProgress}
           onApprove={handleApprove}
           onMarkStatus={handleMarkStatus}
           onDelete={handleDeleteStaging}
           onNavigateRelative={goToRelative}
+          onOpenQueueSearch={handleOpenQueueSearch}
+          onToggleHelp={() =>
+            setActiveOverlay((cur) => (cur === "help" ? "none" : "help"))
+          }
           onShowToast={showToast}
           registerSaveHandler={(fn) => {
             saveCurrentRef.current = fn;

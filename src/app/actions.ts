@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/utils/supabase/server';
 import { revalidatePath } from 'next/cache';
@@ -29,25 +30,32 @@ export type UserRole = 'viewer' | 'contributor' | 'admin';
 
 // ─── Role Resolution & Authorization Helpers ──────────────────────────────
 
-export async function getUserRole(): Promise<UserRole> {
+const getAuthenticatedUserWithRole = cache(async () => {
   const supabase = await createServerClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user?.email) return 'viewer';
+  if (!user?.email) {
+    return { user: null, role: 'viewer' as UserRole, supabaseAdmin: null, error: "Not authenticated." };
+  }
 
   const supabaseAdmin = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
 
-  const { data, error } = await supabaseAdmin
+  const { data } = await supabaseAdmin
     .from('editors')
     .select('role')
     .eq('email', user.email)
     .single();
 
-  if (error || !data) return 'viewer';
-  return (data.role as UserRole) || 'viewer';
+  const role = (data?.role as UserRole) || 'viewer';
+  return { user, role, supabaseAdmin, error: null };
+});
+
+export async function getUserRole(): Promise<UserRole> {
+  const { role } = await getAuthenticatedUserWithRole();
+  return role;
 }
 
 // Backwards-compatible check: returns true if user is contributor or admin
@@ -72,29 +80,6 @@ export async function signOutAction(): Promise<{ success: boolean; error?: strin
     console.error("signOutAction error:", error);
     return { success: false, error: (error as Error).message };
   }
-}
-
-async function getAuthenticatedUserWithRole() {
-  const supabase = await createServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user?.email) {
-    return { user: null, role: 'viewer' as UserRole, supabaseAdmin: null, error: "Not authenticated." };
-  }
-
-  const supabaseAdmin = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
-
-  const { data } = await supabaseAdmin
-    .from('editors')
-    .select('role')
-    .eq('email', user.email)
-    .single();
-
-  const role = (data?.role as UserRole) || 'viewer';
-  return { user, role, supabaseAdmin, error: null };
 }
 
 async function authorizeAdmin() {
@@ -163,18 +148,69 @@ export async function deleteRaagSecurely(slug: string) {
   return { success: true };
 }
 
-export async function updateRaagSecurely(slug: string, updatedRaag: any) {
+export async function updateRaagSecurely(slug: string, updatedRaag: Record<string, unknown>) {
   const { authorized, error, supabaseAdmin } = await authorizeAdmin();
   if (!authorized || !supabaseAdmin) return { success: false, error: error ?? "Unauthorized" };
 
+  const cleanName = typeof updatedRaag.name === "string" ? updatedRaag.name.trim() : "";
+  if (!cleanName) {
+    return { success: false, error: "Raag name cannot be empty." };
+  }
+
+  // Fetch previous name so renaming cascades cleanly to associated bandishes
+  const { data: existingRaag } = await supabaseAdmin
+    .from("raags")
+    .select("name")
+    .eq("slug", slug)
+    .single();
+
+  const sanitizedFurtherReading = Array.isArray(updatedRaag.further_reading)
+    ? (updatedRaag.further_reading as Array<{ title?: string; url?: string; source?: string }>)
+        .filter(
+          (l) =>
+            l &&
+            typeof l.title === "string" &&
+            l.title.trim().length > 0 &&
+            typeof l.url === "string" &&
+            /^https?:\/\/[^\s]+$/i.test(l.url.trim())
+        )
+        .map((l) => ({
+          title: l.title!.trim(),
+          url: l.url!.trim(),
+          source: (l.source || "Archive").trim(),
+        }))
+    : undefined;
+
+  const payload: Record<string, unknown> = {
+    ...updatedRaag,
+    name: cleanName,
+  };
+  if (sanitizedFurtherReading !== undefined) {
+    payload.further_reading = sanitizedFurtherReading;
+  }
+
   const { error: dbError } = await supabaseAdmin
     .from('raags')
-    .update(updatedRaag)
+    .update(payload)
     .eq('slug', slug);
 
   if (dbError) {
     console.error("Database error:", dbError);
-    return { success: false, error: "Failed to update database." };
+    return { success: false, error: "Failed to save raag changes. Please try again." };
+  }
+
+  // Cascade rename to bandishes & staging_bandishes so no compositions are orphaned
+  if (existingRaag?.name && existingRaag.name !== cleanName) {
+    await Promise.all([
+      supabaseAdmin
+        .from("bandishes")
+        .update({ raag: cleanName })
+        .eq("raag", existingRaag.name),
+      supabaseAdmin
+        .from("staging_bandishes")
+        .update({ raag: cleanName })
+        .eq("raag", existingRaag.name),
+    ]);
   }
 
   revalidatePath('/');
@@ -1278,6 +1314,9 @@ export async function getStagingCounts(): Promise<{
   };
 }
 
+const STAGING_BANDISH_COLUMNS =
+  "id, book, source_file, pdf_page, book_page, item_index, scan_image_url, title, raag, taal, lay, composer, tradition, lyrics, ocr_pass_a, ocr_pass_b, ocr_model_a, ocr_model_b, diff_summary, status, matched_bandish_id, approved_bandish_id, reviewer_notes, raag_ang, created_at, reviewed_at";
+
 export async function getStagingBandishes(bookFilter?: string): Promise<{
   success: boolean;
   data: StagingBandishRecord[];
@@ -1288,36 +1327,117 @@ export async function getStagingBandishes(bookFilter?: string): Promise<{
     return { success: false, data: [], error: error ?? "Unauthorized" };
   }
 
-  const allRows: StagingBandishRecord[] = [];
   const batchSize = 1000;
-  let from = 0;
-
-  while (true) {
+  const buildPageQuery = (from: number, to: number, withCount: boolean) => {
     let query = supabaseAdmin
       .from('staging_bandishes')
-      .select('*')
+      .select(STAGING_BANDISH_COLUMNS, withCount ? { count: 'exact' } : undefined)
       .order('book', { ascending: true })
       .order('pdf_page', { ascending: true })
       .order('item_index', { ascending: true })
-      .range(from, from + batchSize - 1);
+      .order('id', { ascending: true })
+      .range(from, to);
 
     if (bookFilter && bookFilter !== 'all') {
       query = query.eq('book', bookFilter);
     }
+    return query;
+  };
 
-    const { data, error: fetchError } = await query;
-    if (fetchError) {
-      console.error("getStagingBandishes error:", fetchError);
-      return { success: false, data: [], error: fetchError.message };
+  // Fetch chunk 0 + exact count first, then fetch all remaining pages in parallel (2 round-trips instead of N sequential)
+  const { data: firstData, count, error: firstError } = await buildPageQuery(0, batchSize - 1, true);
+  if (firstError) {
+    console.error("getStagingBandishes error:", firstError);
+    return { success: false, data: [], error: firstError.message };
+  }
+
+  const allRows: StagingBandishRecord[] = [...((firstData as StagingBandishRecord[]) || [])];
+  const total = count ?? allRows.length;
+
+  if (total > batchSize) {
+    const remainingQueries = [];
+    for (let from = batchSize; from < total; from += batchSize) {
+      const to = Math.min(from + batchSize - 1, total - 1);
+      remainingQueries.push(buildPageQuery(from, to, false));
     }
 
-    if (!data || data.length === 0) break;
-    allRows.push(...(data as StagingBandishRecord[]));
-    if (data.length < batchSize) break;
-    from += batchSize;
+    const results = await Promise.all(remainingQueries);
+    for (const res of results) {
+      if (res.error) {
+        console.error("getStagingBandishes chunk error:", res.error);
+        return { success: false, data: [], error: res.error.message };
+      }
+      if (res.data) {
+        allRows.push(...(res.data as StagingBandishRecord[]));
+      }
+    }
   }
 
   return { success: true, data: allRows };
+}
+
+export interface BandishOverwriteSnapshot {
+  title: string;
+  raag: string;
+  taal: string;
+  lay: string[] | string | null;
+  composer: string | null;
+  tradition: string | null;
+  book: string | null;
+  lyrics: { devanagari?: string; english?: string } | null;
+  scan_image_url: string | null;
+  source_page: string | null;
+  raag_ang: string | null;
+}
+
+function formatFriendlyStagingError(actionLabel: string, rawError?: { message?: string; code?: string } | null): string {
+  const code = rawError?.code || "";
+  const msg = (rawError?.message || "").toLowerCase();
+  if (code === "23505" || msg.includes("duplicate key")) {
+    return `Couldn't ${actionLabel} because a matching entry already exists. Refresh or attach as a lyric version instead.`;
+  }
+  if (msg.includes("fetch failed") || msg.includes("network") || msg.includes("timeout")) {
+    return `Network interruption while trying to ${actionLabel} — your edits are still in the form. Please retry.`;
+  }
+  if (code === "42501" || msg.includes("permission") || msg.includes("unauthorized")) {
+    return `Admin session expired while trying to ${actionLabel}. Sign in again and retry.`;
+  }
+  return `Couldn't ${actionLabel} right now — your edits are still safe in the form. Please try again.`;
+}
+
+function normalizeStagingRaagKey(r: string): string {
+  return r
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/aa+/g, "a")
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u")
+    .replace(/^darbari$/, "darbarikanada")
+    .replace(/^todi$/, "miyankitodi")
+    .replace(/^gaurmalhar$/, "gaudmalhar")
+    .replace(/^gaundmalhar$/, "gaudmalhar")
+    .replace(/^vasant$/, "basant");
+}
+
+function normalizeStagingTitleKey(t: string): string {
+  return t.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function matchesLiveBandishForDuplicate(
+  rowTitle: string,
+  rowRaag: string,
+  liveIndex: Array<{ titleKey: string; raagRaw: string; raagKey: string }>
+): boolean {
+  const normTitle = normalizeStagingTitleKey(rowTitle);
+  const normRaag = rowRaag.toLowerCase().trim();
+  const normRaagKey = normalizeStagingRaagKey(normRaag);
+  if (!normTitle) return false;
+  return liveIndex.some((b) => {
+    const raagMatches = b.raagRaw === normRaag || (normRaagKey !== "" && b.raagKey === normRaagKey);
+    if (!raagMatches || !b.titleKey) return false;
+    const prefixMatch = b.titleKey.slice(0, 12) === normTitle.slice(0, 12);
+    return b.titleKey === normTitle || (normTitle.length >= 10 && prefixMatch);
+  });
 }
 
 export async function updateStagingBandish(
@@ -1363,7 +1483,7 @@ export async function updateStagingBandish(
 
   if (dbError) {
     console.error("updateStagingBandish error:", dbError);
-    return { success: false, error: dbError.message };
+    return { success: false, error: formatFriendlyStagingError("save staging edits", dbError) };
   }
 
   revalidatePath('/editor/verify');
@@ -1385,7 +1505,13 @@ export async function approveStagingBandish(
   },
   mode: 'publish' | 'private_draft' | 'update_matched' | 'add_lyric_version',
   matchedBandishId?: string | null
-) {
+): Promise<{
+  success: boolean;
+  bandishId?: string;
+  addedVersionId?: string;
+  previousSnapshot?: BandishOverwriteSnapshot;
+  error?: string;
+}> {
   const { authorized, error, supabaseAdmin, user } = await authorizeAdmin();
   if (!authorized || !supabaseAdmin || !user) {
     return { success: false, error: error ?? "Unauthorized" };
@@ -1419,9 +1545,24 @@ export async function approveStagingBandish(
   const raagAng = stagingMeta?.raag_ang ? String(stagingMeta.raag_ang).trim() : null;
 
   let targetBandishId: string;
+  let addedVersionId: string | undefined;
+  let previousSnapshot: BandishOverwriteSnapshot | undefined;
 
   if (mode === 'update_matched' && matchedBandishId) {
-    const updatePayload: Record<string, any> = {
+    // Capture snapshot before overwriting so Undo can restore the exact prior live bandish
+    const { data: existingBefore, error: snapErr } = await supabaseAdmin
+      .from('bandishes')
+      .select('title, raag, taal, lay, composer, tradition, book, lyrics, scan_image_url, source_page, raag_ang')
+      .eq('id', matchedBandishId)
+      .single();
+
+    if (snapErr || !existingBefore) {
+      console.error("approveStagingBandish snapshot fetch error:", snapErr);
+      return { success: false, error: formatFriendlyStagingError("locate the existing bandish", snapErr) };
+    }
+    previousSnapshot = existingBefore as BandishOverwriteSnapshot;
+
+    const updatePayload: Record<string, unknown> = {
       title,
       raag,
       taal,
@@ -1444,7 +1585,7 @@ export async function approveStagingBandish(
 
     if (updateErr || !updated) {
       console.error("approveStagingBandish update_matched error:", updateErr);
-      return { success: false, error: updateErr?.message || "Failed to update matched bandish." };
+      return { success: false, error: formatFriendlyStagingError("overwrite the existing bandish", updateErr) };
     }
     targetBandishId = String(updated.id);
     if (updated.is_published !== false) {
@@ -1458,7 +1599,8 @@ export async function approveStagingBandish(
       .single();
 
     if (fetchMatchErr || !existingRow) {
-      return { success: false, error: fetchMatchErr?.message || "Matched bandish not found." };
+      console.error("approveStagingBandish fetchMatchErr:", fetchMatchErr);
+      return { success: false, error: formatFriendlyStagingError("find the target bandish", fetchMatchErr) };
     }
 
     const currentVersions: BandishLyricVersion[] = Array.isArray(existingRow.lyric_versions)
@@ -1495,10 +1637,11 @@ export async function approveStagingBandish(
 
     if (verUpdateErr) {
       console.error("approveStagingBandish add_lyric_version error:", verUpdateErr);
-      return { success: false, error: verUpdateErr.message };
+      return { success: false, error: formatFriendlyStagingError("attach this lyric version", verUpdateErr) };
     }
 
     targetBandishId = String(existingRow.id);
+    addedVersionId = newVersion.id;
     if (existingRow.is_published !== false) {
       pingIndexNow([`https://bandish-wiki.vercel.app/bandish/${targetBandishId}`]);
     }
@@ -1532,7 +1675,7 @@ export async function approveStagingBandish(
 
     if (insertErr || !inserted) {
       console.error("approveStagingBandish insert error:", insertErr);
-      return { success: false, error: insertErr?.message || "Failed to insert verified bandish." };
+      return { success: false, error: formatFriendlyStagingError("publish this bandish", insertErr) };
     }
     targetBandishId = String(inserted.id);
     if (isPublished) {
@@ -1560,7 +1703,7 @@ export async function approveStagingBandish(
 
   if (stageErr) {
     console.error("approveStagingBandish stage update error:", stageErr);
-    return { success: false, error: stageErr.message };
+    return { success: false, error: formatFriendlyStagingError("update staging status", stageErr) };
   }
 
   revalidatePath('/');
@@ -1574,7 +1717,7 @@ export async function approveStagingBandish(
     if (bookSlug) revalidatePath(`/book/${bookSlug}`);
   }
 
-  return { success: true, bandishId: targetBandishId };
+  return { success: true, bandishId: targetBandishId, addedVersionId, previousSnapshot };
 }
 
 export async function markStagingBandishStatus(
@@ -1598,7 +1741,7 @@ export async function markStagingBandishStatus(
 
   if (dbError) {
     console.error("markStagingBandishStatus error:", dbError);
-    return { success: false, error: dbError.message };
+    return { success: false, error: formatFriendlyStagingError("update queue status", dbError) };
   }
 
   revalidatePath('/editor');
@@ -1619,7 +1762,7 @@ export async function deleteStagingBandish(id: string) {
 
   if (dbError) {
     console.error("deleteStagingBandish error:", dbError);
-    return { success: false, error: dbError.message };
+    return { success: false, error: formatFriendlyStagingError("delete this staging entry", dbError) };
   }
 
   revalidatePath('/editor');
@@ -1644,7 +1787,7 @@ export async function undoApproveStagingBandish(
 
   if (delErr) {
     console.error("undoApproveStagingBandish delete error:", delErr);
-    return { success: false, error: delErr.message };
+    return { success: false, error: formatFriendlyStagingError("undo publication", delErr) };
   }
 
   const { error: stageErr } = await supabaseAdmin
@@ -1658,7 +1801,7 @@ export async function undoApproveStagingBandish(
 
   if (stageErr) {
     console.error("undoApproveStagingBandish stage reset error:", stageErr);
-    return { success: false, error: stageErr.message };
+    return { success: false, error: formatFriendlyStagingError("return entry to the queue", stageErr) };
   }
 
   revalidatePath('/');
@@ -1668,35 +1811,160 @@ export async function undoApproveStagingBandish(
   return { success: true };
 }
 
-export async function dismissAllDuplicateStagingBandishes(bookFilter?: string): Promise<{
+export async function undoAddLyricVersionStagingBandish(
+  stagingId: string,
+  bandishId: string,
+  versionId: string,
+  previousStatus: 'pending' | 'needs_review'
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Unauthorized" };
+  }
+
+  const { data: existingRow, error: fetchErr } = await supabaseAdmin
+    .from('bandishes')
+    .select('lyric_versions')
+    .eq('id', bandishId)
+    .single();
+
+  if (fetchErr || !existingRow) {
+    console.error("undoAddLyricVersion fetch error:", fetchErr);
+    return { success: false, error: formatFriendlyStagingError("undo adding the lyric version", fetchErr) };
+  }
+
+  const currentVersions: BandishLyricVersion[] = Array.isArray(existingRow.lyric_versions)
+    ? (existingRow.lyric_versions as BandishLyricVersion[])
+    : [];
+  const nextVersions = currentVersions.filter((v) => v.id !== versionId);
+
+  const { error: updErr } = await supabaseAdmin
+    .from('bandishes')
+    .update({ lyric_versions: nextVersions })
+    .eq('id', bandishId);
+
+  if (updErr) {
+    console.error("undoAddLyricVersion update error:", updErr);
+    return { success: false, error: formatFriendlyStagingError("remove the attached lyric version", updErr) };
+  }
+
+  const { error: stageErr } = await supabaseAdmin
+    .from('staging_bandishes')
+    .update({
+      status: previousStatus,
+      approved_bandish_id: null,
+      reviewed_at: null,
+    })
+    .eq('id', stagingId);
+
+  if (stageErr) {
+    console.error("undoAddLyricVersion stage reset error:", stageErr);
+    return { success: false, error: formatFriendlyStagingError("restore entry to the queue", stageErr) };
+  }
+
+  revalidatePath(`/bandish/${bandishId}`);
+  revalidatePath('/editor');
+  revalidatePath('/editor/verify');
+  return { success: true };
+}
+
+export async function undoOverwriteStagingBandish(
+  stagingId: string,
+  bandishId: string,
+  previousSnapshot: BandishOverwriteSnapshot,
+  previousStatus: 'pending' | 'needs_review'
+): Promise<{ success: boolean; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Unauthorized" };
+  }
+
+  const { error: restoreErr } = await supabaseAdmin
+    .from('bandishes')
+    .update({
+      title: previousSnapshot.title,
+      raag: previousSnapshot.raag,
+      taal: previousSnapshot.taal,
+      lay: previousSnapshot.lay,
+      composer: previousSnapshot.composer,
+      tradition: previousSnapshot.tradition,
+      book: previousSnapshot.book,
+      lyrics: previousSnapshot.lyrics,
+      scan_image_url: previousSnapshot.scan_image_url,
+      source_page: previousSnapshot.source_page,
+      raag_ang: previousSnapshot.raag_ang,
+    })
+    .eq('id', bandishId);
+
+  if (restoreErr) {
+    console.error("undoOverwriteStagingBandish restore error:", restoreErr);
+    return { success: false, error: formatFriendlyStagingError("restore the previous bandish", restoreErr) };
+  }
+
+  const { error: stageErr } = await supabaseAdmin
+    .from('staging_bandishes')
+    .update({
+      status: previousStatus,
+      approved_bandish_id: null,
+      reviewed_at: null,
+    })
+    .eq('id', stagingId);
+
+  if (stageErr) {
+    console.error("undoOverwriteStagingBandish stage reset error:", stageErr);
+    return { success: false, error: formatFriendlyStagingError("restore entry to the queue", stageErr) };
+  }
+
+  revalidatePath('/');
+  revalidatePath(`/bandish/${bandishId}`);
+  revalidatePath('/editor');
+  revalidatePath('/editor/verify');
+  return { success: true };
+}
+
+export async function dismissAllDuplicateStagingBandishes(
+  bookFilter?: string,
+  extraDuplicateIds?: string[]
+): Promise<{
   success: boolean;
   dismissedIds: string[];
+  dismissedEntries: Array<{ stagingId: string; previousStatus: 'pending' | 'needs_review' }>;
   error?: string;
 }> {
   const { authorized, error, supabaseAdmin } = await authorizeAdmin();
   if (!authorized || !supabaseAdmin) {
-    return { success: false, dismissedIds: [], error: error ?? "Unauthorized" };
+    return { success: false, dismissedIds: [], dismissedEntries: [], error: error ?? "Unauthorized" };
   }
 
   let query = supabaseAdmin
     .from('staging_bandishes')
-    .select('id')
-    .in('status', ['pending', 'needs_review'])
-    .not('matched_bandish_id', 'is', null);
+    .select('id, status, matched_bandish_id')
+    .in('status', ['pending', 'needs_review']);
 
   if (bookFilter && bookFilter !== 'all') {
     query = query.eq('book', bookFilter);
   }
 
-  const { data: targets, error: fetchErr } = await query;
+  const { data: rows, error: fetchErr } = await query;
   if (fetchErr) {
     console.error("dismissAllDuplicateStagingBandishes fetch error:", fetchErr);
-    return { success: false, dismissedIds: [], error: fetchErr.message };
+    return {
+      success: false,
+      dismissedIds: [],
+      dismissedEntries: [],
+      error: formatFriendlyStagingError("load duplicate entries", fetchErr),
+    };
   }
 
-  const ids = (targets || []).map((t: { id: string }) => t.id);
+  const extraSet = new Set(extraDuplicateIds || []);
+  const targets = ((rows || []) as Array<{ id: string; status: 'pending' | 'needs_review'; matched_bandish_id: string | null }>).filter(
+    (row) => Boolean(row.matched_bandish_id) || extraSet.has(row.id)
+  );
+
+  const ids = targets.map((t) => t.id);
+  const dismissedEntries = targets.map((t) => ({ stagingId: t.id, previousStatus: t.status }));
   if (ids.length === 0) {
-    return { success: true, dismissedIds: [] };
+    return { success: true, dismissedIds: [], dismissedEntries: [] };
   }
 
   const { error: updateErr } = await supabaseAdmin
@@ -1710,12 +1978,57 @@ export async function dismissAllDuplicateStagingBandishes(bookFilter?: string): 
 
   if (updateErr) {
     console.error("dismissAllDuplicateStagingBandishes update error:", updateErr);
-    return { success: false, dismissedIds: [], error: updateErr.message };
+    return {
+      success: false,
+      dismissedIds: [],
+      dismissedEntries: [],
+      error: formatFriendlyStagingError("dismiss duplicate entries", updateErr),
+    };
   }
 
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
-  return { success: true, dismissedIds: ids };
+  return { success: true, dismissedIds: ids, dismissedEntries };
+}
+
+export async function undoBulkDismissDuplicateStagingBandishes(
+  entries: Array<{ stagingId: string; previousStatus: 'pending' | 'needs_review' }>
+): Promise<{ success: boolean; restoredCount: number; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, restoredCount: 0, error: error ?? "Unauthorized" };
+  }
+  if (entries.length === 0) {
+    return { success: true, restoredCount: 0 };
+  }
+
+  const pendingIds = entries.filter((e) => e.previousStatus === 'pending').map((e) => e.stagingId);
+  const needsReviewIds = entries.filter((e) => e.previousStatus === 'needs_review').map((e) => e.stagingId);
+
+  if (pendingIds.length > 0) {
+    const { error: e1 } = await supabaseAdmin
+      .from('staging_bandishes')
+      .update({ status: 'pending', reviewer_notes: null, reviewed_at: null })
+      .in('id', pendingIds);
+    if (e1) {
+      console.error("undoBulkDismiss pending error:", e1);
+      return { success: false, restoredCount: 0, error: formatFriendlyStagingError("undo bulk dismiss", e1) };
+    }
+  }
+  if (needsReviewIds.length > 0) {
+    const { error: e2 } = await supabaseAdmin
+      .from('staging_bandishes')
+      .update({ status: 'needs_review', reviewer_notes: null, reviewed_at: null })
+      .in('id', needsReviewIds);
+    if (e2) {
+      console.error("undoBulkDismiss needs_review error:", e2);
+      return { success: false, restoredCount: 0, error: formatFriendlyStagingError("undo bulk dismiss", e2) };
+    }
+  }
+
+  revalidatePath('/editor');
+  revalidatePath('/editor/verify');
+  return { success: true, restoredCount: entries.length };
 }
 
 export async function approveAllStagingBandishes(options: {
@@ -1727,12 +2040,24 @@ export async function approveAllStagingBandishes(options: {
   success: boolean;
   approvedCount: number;
   skippedCount: number;
+  skippedDuplicates: number;
+  skippedUncertain: number;
   approvedMap: Record<string, string>;
+  batchUndoEntries: Array<{ stagingId: string; bandishId: string; previousStatus: 'pending' | 'needs_review' }>;
   error?: string;
 }> {
   const { authorized, error, supabaseAdmin, user } = await authorizeAdmin();
   if (!authorized || !supabaseAdmin || !user) {
-    return { success: false, approvedCount: 0, skippedCount: 0, approvedMap: {}, error: error ?? "Unauthorized" };
+    return {
+      success: false,
+      approvedCount: 0,
+      skippedCount: 0,
+      skippedDuplicates: 0,
+      skippedUncertain: 0,
+      approvedMap: {},
+      batchUndoEntries: [],
+      error: error ?? "Unauthorized",
+    };
   }
 
   const excludeDuplicates = options.excludeDuplicates !== false;
@@ -1755,22 +2080,65 @@ export async function approveAllStagingBandishes(options: {
   const { data: rows, error: fetchErr } = await query;
   if (fetchErr) {
     console.error("approveAllStagingBandishes fetch error:", fetchErr);
-    return { success: false, approvedCount: 0, skippedCount: 0, approvedMap: {}, error: fetchErr.message };
+    return {
+      success: false,
+      approvedCount: 0,
+      skippedCount: 0,
+      skippedDuplicates: 0,
+      skippedUncertain: 0,
+      approvedMap: {},
+      batchUndoEntries: [],
+      error: formatFriendlyStagingError("load staged entries for bulk acceptance", fetchErr),
+    };
   }
 
   const candidates = (rows || []) as StagingBandishRecord[];
   if (candidates.length === 0) {
-    return { success: true, approvedCount: 0, skippedCount: 0, approvedMap: {} };
+    return {
+      success: true,
+      approvedCount: 0,
+      skippedCount: 0,
+      skippedDuplicates: 0,
+      skippedUncertain: 0,
+      approvedMap: {},
+      batchUndoEntries: [],
+    };
+  }
+
+  // Mirror client-side canonical fuzzy duplicate matching server-side so bulk accept never leaks duplicates
+  const liveIndex: Array<{ titleKey: string; raagRaw: string; raagKey: string }> = [];
+  if (excludeDuplicates) {
+    let from = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data: liveBatch } = await supabaseAdmin
+        .from('bandishes')
+        .select('title, raag')
+        .range(from, from + pageSize - 1);
+      const batchRows = (liveBatch || []) as Array<{ title: string | null; raag: string | null }>;
+      for (const b of batchRows) {
+        const raagRaw = (b.raag || "").toLowerCase().trim();
+        liveIndex.push({
+          titleKey: normalizeStagingTitleKey(b.title || ""),
+          raagRaw,
+          raagKey: normalizeStagingRaagKey(raagRaw),
+        });
+      }
+      if (batchRows.length < pageSize) break;
+      from += pageSize;
+    }
   }
 
   const contributorName = user.user_metadata?.contributor_name || "Neil Lote";
   const nowIso = new Date().toISOString();
 
-  const bandishesToInsert: Array<Record<string, any>> = [];
-  const stagingUpdates: Array<{ stagingId: string; bandishId: string }> = [];
+  const bandishesToInsert: Array<Record<string, unknown>> = [];
+  const stagingUpdates: Array<{ stagingId: string; bandishId: string; previousStatus: 'pending' | 'needs_review' }> = [];
   const affectedBooks = new Set<string>();
   const affectedRaags = new Set<string>();
   let skippedCount = 0;
+  let skippedDuplicates = 0;
+  let skippedUncertain = 0;
 
   for (const row of candidates) {
     const title = (row.title || "").trim();
@@ -1780,6 +2148,18 @@ export async function approveAllStagingBandishes(options: {
     const eng = (row.lyrics?.english || "").trim();
 
     if (!title || !raag || !taal || !dev || !eng) {
+      skippedCount++;
+      continue;
+    }
+
+    if (options.publishImmediately && dev.includes("[?]")) {
+      skippedUncertain++;
+      skippedCount++;
+      continue;
+    }
+
+    if (excludeDuplicates && matchesLiveBandishForDuplicate(title, raag, liveIndex)) {
+      skippedDuplicates++;
       skippedCount++;
       continue;
     }
@@ -1806,13 +2186,35 @@ export async function approveAllStagingBandishes(options: {
       source_page: row.book_page ? String(row.book_page) : null,
     });
 
-    stagingUpdates.push({ stagingId: row.id, bandishId: newId });
+    // Also prevent duplicate inserts within the same batch
+    if (excludeDuplicates) {
+      const raagRaw = raag.toLowerCase().trim();
+      liveIndex.push({
+        titleKey: normalizeStagingTitleKey(title),
+        raagRaw,
+        raagKey: normalizeStagingRaagKey(raagRaw),
+      });
+    }
+
+    stagingUpdates.push({
+      stagingId: row.id,
+      bandishId: newId,
+      previousStatus: row.status === 'pending' ? 'pending' : 'needs_review',
+    });
     if (book) affectedBooks.add(book);
     affectedRaags.add(raag);
   }
 
   if (bandishesToInsert.length === 0) {
-    return { success: true, approvedCount: 0, skippedCount, approvedMap: {} };
+    return {
+      success: true,
+      approvedCount: 0,
+      skippedCount,
+      skippedDuplicates,
+      skippedUncertain,
+      approvedMap: {},
+      batchUndoEntries: [],
+    };
   }
 
   // Insert in chunks of 50 to stay well within payload and timeout limits
@@ -1826,8 +2228,11 @@ export async function approveAllStagingBandishes(options: {
         success: false,
         approvedCount: i,
         skippedCount,
+        skippedDuplicates,
+        skippedUncertain,
         approvedMap: {},
-        error: `Batch insert failed at row ${i + 1}: ${insertErr.message}`,
+        batchUndoEntries: [],
+        error: formatFriendlyStagingError(`bulk accept bandishes (stopped at row ${i + 1})`, insertErr),
       };
     }
   }
@@ -1877,8 +2282,59 @@ export async function approveAllStagingBandishes(options: {
     success: true,
     approvedCount: bandishesToInsert.length,
     skippedCount,
+    skippedDuplicates,
+    skippedUncertain,
     approvedMap,
+    batchUndoEntries: stagingUpdates,
   };
+}
+
+export async function undoBulkApproveStagingBandishes(
+  entries: Array<{ stagingId: string; bandishId: string; previousStatus: 'pending' | 'needs_review' }>
+): Promise<{ success: boolean; restoredCount: number; error?: string }> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, restoredCount: 0, error: error ?? "Unauthorized" };
+  }
+  if (entries.length === 0) {
+    return { success: true, restoredCount: 0 };
+  }
+
+  const bandishIds = entries.map((e) => e.bandishId);
+  const chunkSize = 50;
+  for (let i = 0; i < bandishIds.length; i += chunkSize) {
+    const { error: delErr } = await supabaseAdmin
+      .from('bandishes')
+      .delete()
+      .in('id', bandishIds.slice(i, i + chunkSize));
+    if (delErr) {
+      console.error("undoBulkApprove delete error:", delErr);
+      return { success: false, restoredCount: 0, error: formatFriendlyStagingError("undo bulk acceptance", delErr) };
+    }
+  }
+
+  const pendingIds = entries.filter((e) => e.previousStatus === 'pending').map((e) => e.stagingId);
+  const needsReviewIds = entries.filter((e) => e.previousStatus === 'needs_review').map((e) => e.stagingId);
+
+  if (pendingIds.length > 0) {
+    await supabaseAdmin
+      .from('staging_bandishes')
+      .update({ status: 'pending', approved_bandish_id: null, reviewed_at: null })
+      .in('id', pendingIds);
+  }
+  if (needsReviewIds.length > 0) {
+    await supabaseAdmin
+      .from('staging_bandishes')
+      .update({ status: 'needs_review', approved_bandish_id: null, reviewed_at: null })
+      .in('id', needsReviewIds);
+  }
+
+  revalidatePath('/');
+  revalidatePath('/editor');
+  revalidatePath('/editor/verify');
+  revalidatePath('/raags');
+  revalidatePath('/books');
+  return { success: true, restoredCount: entries.length };
 }
 
 export async function submitOcrCorrectionReport(

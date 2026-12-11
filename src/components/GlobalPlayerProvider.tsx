@@ -157,6 +157,11 @@ export function GlobalPlayerProvider({
     <GlobalPlayerContext.Provider value={contextValue}>
       {children}
 
+      {/* Bottom Document Clearance Spacer when Persistent Glur Dock is Active (keeps mid-page section spacing untouched while preventing footer/card occlusion) */}
+      {playerState && activeRendition && activeEmbedUrl && (
+        <div aria-hidden="true" className="h-24 sm:h-28 shrink-0" />
+      )}
+
       {/* Persistent Full-Width Bottom Glur "Now Playing" Dock (Lives outside ModalBackdropStage so it persists across route navigations with intact backdrop-filter; z-40 per AGENTS.md) */}
       {playerState && activeRendition && activeEmbedUrl && (
         <aside

@@ -28,7 +28,7 @@ export default function RenditionsSectionClient({
 }: RenditionsSectionClientProps) {
   const isAdmin = role === "admin";
   const canContribute = role === "admin" || role === "contributor";
-  const { activeBandish, activeIndex, activeRendition, playQueue } =
+  const { activeBandish, activeIndex, playQueue } =
     useGlobalPlayer();
 
   const playRendition = useCallback(
@@ -59,9 +59,7 @@ export default function RenditionsSectionClient({
   return (
     <section
       id="renditions"
-      className={`mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28 ${
-        activeRendition ? "pb-32 sm:pb-28" : ""
-      }`}
+      className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28"
     >
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">

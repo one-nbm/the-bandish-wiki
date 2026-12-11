@@ -8,20 +8,20 @@ interface HeroSamayBackdropProps {
 
 const SAMAY_TINT_VAR: Record<string, { light: string; dark: string }> = {
   Morning: {
-    light: "color-mix(in srgb, var(--color-m3-tertiary) 9%, transparent)",
-    dark: "color-mix(in srgb, var(--color-m3-tertiary-dark) 11%, transparent)",
+    light: "color-mix(in srgb, var(--color-m3-tertiary) 4.5%, transparent)",
+    dark: "color-mix(in srgb, var(--color-m3-tertiary-dark) 5%, transparent)",
   },
   Afternoon: {
-    light: "color-mix(in srgb, var(--color-m3-secondary) 8%, transparent)",
-    dark: "color-mix(in srgb, var(--color-m3-secondary-dark) 10%, transparent)",
+    light: "color-mix(in srgb, var(--color-m3-secondary) 4%, transparent)",
+    dark: "color-mix(in srgb, var(--color-m3-secondary-dark) 4.5%, transparent)",
   },
   Evening: {
-    light: "color-mix(in srgb, var(--color-m3-primary) 9%, transparent)",
-    dark: "color-mix(in srgb, var(--color-m3-primary-dark) 11%, transparent)",
+    light: "color-mix(in srgb, var(--color-m3-primary) 4.5%, transparent)",
+    dark: "color-mix(in srgb, var(--color-m3-primary-dark) 5%, transparent)",
   },
   Night: {
-    light: "color-mix(in srgb, var(--color-m3-primary) 8%, transparent)",
-    dark: "color-mix(in srgb, var(--color-m3-primary-dark) 10%, transparent)",
+    light: "color-mix(in srgb, var(--color-m3-primary) 4%, transparent)",
+    dark: "color-mix(in srgb, var(--color-m3-primary-dark) 4.5%, transparent)",
   },
 };
 
@@ -36,13 +36,13 @@ function HeroSamayBackdropImpl({ samay }: HeroSamayBackdropProps) {
       <div
         className="absolute inset-0 dark:hidden transition-opacity duration-700"
         style={{
-          background: `radial-gradient(62% 46% at 50% 0%, ${tint.light}, transparent 76%)`,
+          background: `radial-gradient(58% 42% at 50% 0%, ${tint.light}, transparent 70%)`,
         }}
       />
       <div
         className="absolute inset-0 hidden dark:block transition-opacity duration-700"
         style={{
-          background: `radial-gradient(62% 46% at 50% 0%, ${tint.dark}, transparent 76%)`,
+          background: `radial-gradient(58% 42% at 50% 0%, ${tint.dark}, transparent 70%)`,
         }}
       />
     </div>

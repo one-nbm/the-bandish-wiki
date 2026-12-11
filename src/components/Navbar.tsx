@@ -10,6 +10,7 @@ import { GlobalSettingsButton } from "@/components/PreferencesProvider";
 export default function Navbar({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isLoginPage = pathname === "/login";
+  const isCompactStudio = pathname === "/editor/verify";
   const [browsingHome, setBrowsingHome] = useState(false);
 
   useEffect(() => {
@@ -31,7 +32,13 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
 
   return (
     <header className="relative w-full z-40 bg-transparent transition-colors duration-500">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 grid grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 relative">
+      <div
+        className={`mx-auto px-4 sm:px-6 grid grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 relative ${
+          isCompactStudio
+            ? "max-w-[1600px] px-3 sm:px-4 lg:px-4 py-1.5"
+            : "max-w-6xl md:px-8 py-3.5 sm:py-4"
+        }`}
+      >
         <Link
           href="/"
           aria-label="The Bandish Wiki Home"
@@ -50,7 +57,11 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
             alt="The Bandish Wiki"
             width={40}
             height={40}
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full"
+            className={
+              isCompactStudio
+                ? "w-8 h-8 rounded-full"
+                : "w-9 h-9 sm:w-10 sm:h-10 rounded-full"
+            }
             priority
           />
         </Link>
@@ -61,8 +72,16 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
             <motion.span
               layoutId="app-title"
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="text-lg lg:text-xl xl:text-[1.35rem] font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap truncate m-0"
-              style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
+              className={
+                isCompactStudio
+                  ? "text-sm lg:text-base font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap truncate m-0"
+                  : "text-lg lg:text-xl xl:text-[1.35rem] font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap truncate m-0"
+              }
+              style={{
+                fontVariationSettings: isCompactStudio
+                  ? '"wght" 700, "wdth" 100, "ROND" 50'
+                  : '"wght" 900, "wdth" 141, "ROND" 50',
+              }}
             >
               The Bandish Wiki
             </motion.span>
