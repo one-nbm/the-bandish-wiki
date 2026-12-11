@@ -1,6 +1,4 @@
-import { createClient } from "@/utils/supabase/server";
-import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
-import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
+import { getCachedBookDirectoryStats } from "@/utils/supabase/cachedQueries";
 import { getUserRole } from "@/app/actions";
 import Link from "next/link";
 import Image from "next/image";
@@ -43,56 +41,11 @@ function normalizeBookKey(title: string): string {
 }
 
 export default async function BooksDirectoryPage() {
-  const [supabase, role] = await Promise.all([createClient(), getUserRole()]);
+  const [role, cachedStats] = await Promise.all([
+    getUserRole(),
+    getCachedBookDirectoryStats(),
+  ]);
   const isAdmin = role === "admin";
-
-  const statsSupabase =
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
-      ? createSupabaseAdminClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL,
-          process.env.SUPABASE_SERVICE_ROLE_KEY
-        )
-      : supabase;
-
-  const allBandishes = await fetchAllBandishes((from, to, countExact) => {
-    return statsSupabase
-      .from("bandishes")
-      .select("book, raag, is_published", countExact ? { count: "exact" } : undefined)
-      .order("id", { ascending: true })
-      .range(from, to);
-  });
-
-  const statsByKey: Record<
-    string,
-    {
-      rawTitle: string;
-      publishedCount: number;
-      privateCount: number;
-      raags: Set<string>;
-    }
-  > = {};
-
-  for (const b of allBandishes || []) {
-    const rawBook = b.book?.trim();
-    if (!rawBook || rawBook.toLowerCase() === "n/a") continue;
-    const key = normalizeBookKey(rawBook);
-    if (!statsByKey[key]) {
-      statsByKey[key] = {
-        rawTitle: rawBook,
-        publishedCount: 0,
-        privateCount: 0,
-        raags: new Set<string>(),
-      };
-    }
-    if (b.is_published === false) {
-      statsByKey[key].privateCount += 1;
-    } else {
-      statsByKey[key].publishedCount += 1;
-    }
-    if (b.raag) {
-      statsByKey[key].raags.add(b.raag.trim());
-    }
-  }
 
   const curatedByKey = new Map<string, BookMetadata>();
   for (const curated of Object.values(CURATED_BOOKS)) {
@@ -103,16 +56,16 @@ export default async function BooksDirectoryPage() {
   }
 
   const bookMap = new Map<string, DirectoryBookEntry>();
-  for (const [key, st] of Object.entries(statsByKey)) {
+  for (const st of cachedStats) {
     const visibleTotal = st.publishedCount + (isAdmin ? st.privateCount : 0);
     if (visibleTotal === 0) continue;
-    const curated = curatedByKey.get(key);
+    const curated = curatedByKey.get(st.key);
     const meta = curated ?? getBookBySlug(slugifyBookTitle(st.rawTitle), st.rawTitle);
-    bookMap.set(key, {
+    bookMap.set(st.key, {
       book: meta,
       publishedCount: st.publishedCount,
       privateCount: st.privateCount,
-      raagCount: st.raags.size,
+      raagCount: st.raagCount,
     });
   }
 

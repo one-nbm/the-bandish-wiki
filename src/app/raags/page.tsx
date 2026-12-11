@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
+import {
+  getCachedPublicRaags,
+  getCachedPublishedBandishCountsByRaag,
+} from "@/utils/supabase/cachedQueries";
 import { getUserRole } from "@/app/actions";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -27,31 +31,32 @@ export const metadata: Metadata = {
 };
 
 export default async function RaagsDirectoryPage() {
-  const [supabase, role] = await Promise.all([createClient(), getUserRole()]);
+  const role = await getUserRole();
   const isAdmin = role === "admin";
 
-  const [{ data: raags, error: raagsError }, bandishes] = await Promise.all([
-    supabase
-      .from("raags")
-      .select("id, name, slug, thaat, samay, vadi, samvadi, angs")
-      .order("name"),
-    fetchAllBandishes((from, to, countExact) => {
-      let q = supabase
-        .from("bandishes")
-        .select("raag, is_published", countExact ? { count: "exact" } : undefined);
-      if (!isAdmin) {
-        q = q.neq("is_published", false);
-      }
-      return q.order("id", { ascending: true }).range(from, to);
-    }),
+  const [raagsResult, countsByRaag] = await Promise.all([
+    getCachedPublicRaags(),
+    isAdmin
+      ? (async () => {
+          const supabase = await createClient();
+          const rows = await fetchAllBandishes<{ raag: string | null }>((from, to, countExact) =>
+            supabase
+              .from("bandishes")
+              .select("raag", countExact ? { count: "exact" } : undefined)
+              .order("id", { ascending: true })
+              .range(from, to)
+          );
+          const counts: Record<string, number> = {};
+          for (const b of rows || []) {
+            if (b.raag) counts[b.raag] = (counts[b.raag] || 0) + 1;
+          }
+          return counts;
+        })()
+      : getCachedPublishedBandishCountsByRaag(),
   ]);
 
-  const countsByRaag: Record<string, number> = {};
-  for (const b of bandishes || []) {
-    if (b.raag) {
-      countsByRaag[b.raag] = (countsByRaag[b.raag] || 0) + 1;
-    }
-  }
+  const raags = raagsResult.data;
+  const raagsError = raagsResult.hasError;
 
   const directoryItems: DirectoryRaagItem[] = (raags || [])
     .filter((r) => r.slug && r.name)

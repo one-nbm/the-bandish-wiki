@@ -36,6 +36,12 @@ const RENDER_PREFETCH_MARGIN = 12;
 // Flat keycap used by the keyboard hints (borders only, no shadows)
 const KBD_CAP_CLASS = "inline-flex items-center justify-center min-w-[1.15rem] h-[1.15rem] px-1 rounded border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark font-sans text-[0.65rem] leading-none text-gray-700 dark:text-gray-300";
 
+// Session-scoped in-memory archive cache (prevents re-downloading the full archive on back-navigation)
+const ARCHIVE_CACHE_TTL_MS = 3 * 60 * 1000;
+let archiveSessionCache: { role: UserRole; data: Record<string, unknown>[]; ts: number } | null = null;
+const HOME_BANDISH_COLUMNS =
+  "id, title, raag, raag_ang, taal, lay, composer, tradition, book, source_page, source_type, scan_image_url, lyrics, lyric_versions, youtube_renditions, contributor, is_published";
+
 export default function Home() {
   const supabase = useMemo(() => createClient(), []);
   const { showToast } = useToast();
@@ -172,7 +178,7 @@ export default function Home() {
   }, [isUrlHydrated, hasStartedBrowsing, deferredQuery, showFavoritesOnly, activeFilters]);
 
   // --- 5. EFFECTS ---
-  const loadArchiveData = useCallback(async () => {
+  const loadArchiveData = useCallback(async (forceRefresh = false) => {
     setIsArchiveLoading(true);
     setArchiveError(false);
     try {
@@ -181,15 +187,46 @@ export default function Home() {
       const isAdministrator = role === "admin";
       setIsAdmin(isAdministrator);
 
-      const data = await fetchAllBandishes((from, to, countExact) => {
-        let q = supabase
-          .from('bandishes')
-          .select('*', countExact ? { count: 'exact' } : undefined);
-        if (!isAdministrator) {
-          q = q.neq('is_published', false);
+      if (
+        !forceRefresh &&
+        archiveSessionCache &&
+        archiveSessionCache.role === role &&
+        Date.now() - archiveSessionCache.ts < ARCHIVE_CACHE_TTL_MS
+      ) {
+        setBaseData(archiveSessionCache.data);
+        setIsMounted(true);
+        setIsArchiveLoading(false);
+        return;
+      }
+
+      let data: Record<string, unknown>[] | null = null;
+
+      // Public visitors read from cached /api/archive (CDN + Next.js Data Cache = 0 Supabase egress on hits)
+      if (!isAdministrator) {
+        try {
+          const resp = await fetch("/api/archive");
+          if (resp.ok) {
+            const json = await resp.json();
+            if (Array.isArray(json?.data)) {
+              data = json.data;
+            }
+          }
+        } catch {
+          // Fall back to direct Supabase fetch below
         }
-        return q.range(from, to);
-      });
+      }
+
+      if (!data) {
+        data = await fetchAllBandishes((from, to, countExact) => {
+          let q = supabase
+            .from('bandishes')
+            .select(HOME_BANDISH_COLUMNS, countExact ? { count: 'exact' } : undefined);
+          if (!isAdministrator) {
+            q = q.neq('is_published', false);
+          }
+          return q.order('id', { ascending: true }).range(from, to);
+        });
+      }
 
       if (data && data.length > 0) {
         const sanitized = isAdministrator
@@ -199,6 +236,7 @@ export default function Home() {
           const j = Math.floor(Math.random() * (i + 1));
           [sanitized[i], sanitized[j]] = [sanitized[j], sanitized[i]];
         }
+        archiveSessionCache = { role, data: sanitized, ts: Date.now() };
         setBaseData(sanitized);
       } else {
         setBaseData([]);
@@ -471,6 +509,7 @@ export default function Home() {
   const uniqueRaagsCount = new Set(processedData.map((b) => b.raag)).size;
 
   const handleBandishModalSuccess = useCallback((action: "add" | "edit" | "delete", data?: any, id?: string) => {
+    archiveSessionCache = null;
     if (action === "add") {
       if (userRole === "contributor") {
         showToast({ message: "New bandish submitted for administrator approval!", type: "success" });
@@ -973,7 +1012,7 @@ export default function Home() {
                   bookCount={welcomeSummary.bookCount}
                   isArchiveLoading={isArchiveLoading}
                   archiveError={archiveError}
-                  onRetryArchive={loadArchiveData}
+                  onRetryArchive={() => void loadArchiveData(true)}
                   raagCounts={welcomeSummary.raagCounts}
                   sampleBandishes={welcomeSummary.sampleBandishes}
                   topRaags={topRaags}

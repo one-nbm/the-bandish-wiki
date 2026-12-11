@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createClient } from "@/utils/supabase/server";
-import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 import { getUserRole } from "@/app/actions";
 import { getBookBySlug, getAllKnownBookSlugs, slugifyBookTitle, getBookGlowColor } from "@/data/books";
 import { Book3D } from "@/components/Book3D";
@@ -11,6 +10,10 @@ import { BookScrollReset } from "@/components/BookScrollReset";
 import { BookCatalogueView } from "./BookCatalogueView";
 import { BookComposerPills } from "@/components/BookComposerPills";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
+import {
+  getCachedPublicBookDetail,
+  type CachedBookDetailStatRow,
+} from "@/utils/supabase/cachedQueries";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -72,60 +75,37 @@ export default async function BookDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const book = getBookBySlug(slug);
 
-  // Run auth/role lookup and the database query concurrently: in production this server
-  // render gates the whole navigation, so sequential round-trips directly delay the page.
-  const [supabase, role] = await Promise.all([createClient(), getUserRole()]);
+  const role = await getUserRole();
   const isAdmin = role === "admin";
 
-  // Query bandishes matching this book in Supabase:
-  // - Visible catalogue rows are strictly scoped to published rows for non-admins so private data never leaks to the client.
-  // - Full-book aggregate stats use a lightweight 4-column server-only query (reusing the admin query when isAdmin is true).
+  // Query bandishes matching this book:
+  // - Non-admin visitors read from the tagged Next.js Data Cache (0 Supabase egress on cache hits).
+  // - Admins fetch live rows including private drafts and scan URLs.
   const cleanBookPrefix = book.title.split(",")[0].trim();
 
-  interface BookStatRow {
-    raag: string | null;
-    taal: string | null;
-    composer: string | null;
-    is_published: boolean | null;
-  }
+  let allBandishes: Awaited<ReturnType<typeof getCachedPublicBookDetail>>["visibleBandishes"] = [];
+  let fullBookStatsRows: CachedBookDetailStatRow[] = [];
 
-  const statsSupabase =
-    !isAdmin && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
-      ? createSupabaseAdminClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL,
-          process.env.SUPABASE_SERVICE_ROLE_KEY
-        )
-      : supabase;
-
-  const fetchVisibleCatalogue = () =>
-    fetchAllBandishes((from, to, countExact) => {
-      let q = supabase
+  if (isAdmin) {
+    const supabase = await createClient();
+    const adminRows = await fetchAllBandishes((from, to, countExact) =>
+      supabase
         .from("bandishes")
         .select(
           "id, title, raag, raag_ang, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, scan_image_url, source_page",
           countExact ? { count: "exact" } : undefined
         )
         .ilike("book", `${cleanBookPrefix}%`)
-        .order("id", { ascending: true });
-      if (!isAdmin) {
-        q = q.neq("is_published", false);
-      }
-      return q.range(from, to);
-    });
-
-  const fetchFullBookStatsRows = () =>
-    fetchAllBandishes<BookStatRow>((from, to, countExact) => {
-      return statsSupabase
-        .from("bandishes")
-        .select("raag, taal, composer, is_published", countExact ? { count: "exact" } : undefined)
-        .ilike("book", `${cleanBookPrefix}%`)
         .order("id", { ascending: true })
-        .range(from, to);
-    });
-
-  const [allBandishes, fullBookStatsRows] = isAdmin
-    ? await fetchVisibleCatalogue().then((rows) => [rows, rows as BookStatRow[]] as const)
-    : await Promise.all([fetchVisibleCatalogue(), fetchFullBookStatsRows()]);
+        .range(from, to)
+    );
+    allBandishes = adminRows;
+    fullBookStatsRows = adminRows as CachedBookDetailStatRow[];
+  } else {
+    const cached = await getCachedPublicBookDetail(cleanBookPrefix);
+    allBandishes = cached.visibleBandishes;
+    fullBookStatsRows = cached.fullBookStatsRows;
+  }
 
   // If there are no visible bandishes and it's not a known curated book, trigger 404
   const isKnownCurated = Boolean(getAllKnownBookSlugs().includes(slugifyBookTitle(slug)));

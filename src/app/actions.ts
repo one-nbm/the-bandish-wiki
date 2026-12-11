@@ -3,8 +3,18 @@
 import { cache } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/utils/supabase/server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { CACHE_TAG_BANDISHES, CACHE_TAG_RAAGS } from '@/utils/supabase/cachedQueries';
 import { normalizeTradition, normalizeLayArray, stripArtistTitles } from '@/utils/traditionFormatters';
+
+function invalidatePublicCache(scope: 'bandishes' | 'raags' | 'both') {
+  if (scope === 'bandishes' || scope === 'both') {
+    revalidateTag(CACHE_TAG_BANDISHES, { expire: 0 });
+  }
+  if (scope === 'raags' || scope === 'both') {
+    revalidateTag(CACHE_TAG_RAAGS, { expire: 0 });
+  }
+}
 
 async function pingIndexNow(urls: string[]) {
   try {
@@ -141,6 +151,7 @@ export async function deleteRaagSecurely(slug: string) {
     }
   }
 
+  invalidatePublicCache('both');
   revalidatePath('/');
   revalidatePath('/raags');
   revalidatePath('/books');
@@ -213,6 +224,7 @@ export async function updateRaagSecurely(slug: string, updatedRaag: Record<strin
     ]);
   }
 
+  invalidatePublicCache('both');
   revalidatePath('/');
   revalidatePath('/raags');
   revalidatePath('/books');
@@ -256,6 +268,7 @@ export async function addRaagSecurely(newRaag: any) {
     return { success: false, error: "Failed to save to database." };
   }
 
+  invalidatePublicCache('raags');
   revalidatePath('/');
   revalidatePath('/raags');
   revalidatePath('/books');
@@ -288,6 +301,7 @@ export async function addBandishSecurely(newBandish: any) {
     return { success: false, error: "Failed to save to database.", data: null };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath('/raags');
   revalidatePath('/books');
@@ -324,6 +338,7 @@ export async function updateBandishSecurely(id: string, updatedBandish: any) {
     return { success: false, error: "Failed to update database.", data: null };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath(`/bandish/${id}`);
   if (updatedBandish.raag) {
@@ -377,6 +392,7 @@ export async function deleteBandishSecurely(id: string) {
     }
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath(`/bandish/${id}`);
   return { success: true };
@@ -403,6 +419,10 @@ export async function bulkAddBandishesSecurely(bandishesArray: any[], passcode: 
     }
   }
 
+  invalidatePublicCache('bandishes');
+  revalidatePath('/');
+  revalidatePath('/raags');
+  revalidatePath('/books');
   return { success: true };
 }
 
@@ -706,6 +726,7 @@ export async function approveContribution(contributionId: string) {
   }
 
   // Automatic Cache Revalidation & Real-Time Indexing Dispatch
+  invalidatePublicCache('both');
   revalidatePath('/');
   revalidatePath('/raags');
   revalidatePath('/books');
@@ -1166,6 +1187,7 @@ export async function syncRenditionAcrossBandishes(
     };
   }
 
+  invalidatePublicCache('bandishes');
   if (currentBandishId) {
     revalidatePath(`/bandish/${currentBandishId}`);
   }
@@ -1233,6 +1255,7 @@ export async function deleteRenditionSecurely(url: string, currentBandishId: str
     return { success: false, error: "Rendition was not found on any bandish." };
   }
 
+  invalidatePublicCache('bandishes');
   return { success: true };
 }
 
@@ -1262,8 +1285,8 @@ export interface StagingBandishRecord {
     devanagari: string;
     english: string;
   };
-  ocr_pass_a: string | null;
-  ocr_pass_b: string | null;
+  ocr_pass_a?: string | null;
+  ocr_pass_b?: string | null;
   ocr_model_a: string | null;
   ocr_model_b: string | null;
   diff_summary: StagingDiffSummary;
@@ -1315,7 +1338,34 @@ export async function getStagingCounts(): Promise<{
 }
 
 const STAGING_BANDISH_COLUMNS =
-  "id, book, source_file, pdf_page, book_page, item_index, scan_image_url, title, raag, taal, lay, composer, tradition, lyrics, ocr_pass_a, ocr_pass_b, ocr_model_a, ocr_model_b, diff_summary, status, matched_bandish_id, approved_bandish_id, reviewer_notes, raag_ang, created_at, reviewed_at";
+  "id, book, source_file, pdf_page, book_page, item_index, scan_image_url, title, raag, taal, lay, composer, tradition, lyrics, ocr_model_a, ocr_model_b, diff_summary, status, matched_bandish_id, approved_bandish_id, reviewer_notes, raag_ang, created_at, reviewed_at";
+
+export async function getStagingOcrPasses(id: string): Promise<{
+  success: boolean;
+  ocr_pass_a: string | null;
+  ocr_pass_b: string | null;
+}> {
+  const { authorized, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin || !id) {
+    return { success: false, ocr_pass_a: null, ocr_pass_b: null };
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("staging_bandishes")
+    .select("ocr_pass_a, ocr_pass_b")
+    .eq("id", id)
+    .single();
+
+  if (error || !data) {
+    return { success: false, ocr_pass_a: null, ocr_pass_b: null };
+  }
+
+  return {
+    success: true,
+    ocr_pass_a: (data.ocr_pass_a as string | null) ?? null,
+    ocr_pass_b: (data.ocr_pass_b as string | null) ?? null,
+  };
+}
 
 export async function getStagingBandishes(bookFilter?: string): Promise<{
   success: boolean;
@@ -1706,6 +1756,7 @@ export async function approveStagingBandish(
     return { success: false, error: formatFriendlyStagingError("update staging status", stageErr) };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
@@ -1804,6 +1855,7 @@ export async function undoApproveStagingBandish(
     return { success: false, error: formatFriendlyStagingError("return entry to the queue", stageErr) };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
@@ -1862,6 +1914,7 @@ export async function undoAddLyricVersionStagingBandish(
     return { success: false, error: formatFriendlyStagingError("restore entry to the queue", stageErr) };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath(`/bandish/${bandishId}`);
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
@@ -1915,6 +1968,7 @@ export async function undoOverwriteStagingBandish(
     return { success: false, error: formatFriendlyStagingError("restore entry to the queue", stageErr) };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath(`/bandish/${bandishId}`);
   revalidatePath('/editor');
@@ -2264,6 +2318,7 @@ export async function approveAllStagingBandishes(options: {
     pingIndexNow(publishedUrls);
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
@@ -2329,6 +2384,7 @@ export async function undoBulkApproveStagingBandishes(
       .in('id', needsReviewIds);
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath('/');
   revalidatePath('/editor');
   revalidatePath('/editor/verify');
@@ -2861,6 +2917,7 @@ export async function addBandishLyricVersion(
       return { success: false, error: updateErr.message };
     }
 
+    invalidatePublicCache('bandishes');
     revalidatePath(`/bandish/${bandishId}`);
     return { success: true, queued: false, version: newVersion };
   }
@@ -2965,6 +3022,7 @@ export async function updateBandishLyricVersion(
     return { success: false, error: updateErr.message };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath(`/bandish/${bandishId}`);
   return { success: true, version: updatedVersion };
 }
@@ -3003,6 +3061,7 @@ export async function deleteBandishLyricVersion(
     return { success: false, error: updateErr.message };
   }
 
+  invalidatePublicCache('bandishes');
   revalidatePath(`/bandish/${bandishId}`);
   return { success: true };
 }
