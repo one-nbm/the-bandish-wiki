@@ -69,7 +69,7 @@ export const getCachedPublicBandishes = unstable_cache(
         .range(from, to)
     );
   },
-  ["public-bandishes-archive-v2"],
+  ["public-bandishes-archive-v3"],
   { tags: [CACHE_TAG_BANDISHES], revalidate: 3600 }
 );
 
@@ -89,7 +89,7 @@ export const getCachedPublicRaags = unstable_cache(
     }
     return { data: (data as CachedRaagDirectoryRow[]) || [], hasError: false };
   },
-  ["public-raags-directory-v1"],
+  ["public-raags-directory-v2"],
   { tags: [CACHE_TAG_RAAGS], revalidate: 3600 }
 );
 

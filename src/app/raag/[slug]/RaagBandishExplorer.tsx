@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { parseTaalList, taalMatchesFilter } from "@/utils/traditionFormatters";
 import { useLenis } from "lenis/react";
 
 export interface RaagAngVariant {
@@ -91,8 +92,9 @@ export default function RaagBandishExplorer({
   const taalOptions = useMemo(() => {
     const counts = new Map<string, number>();
     for (const b of bandishes) {
-      const t = b.taal?.trim();
-      if (t) counts.set(t, (counts.get(t) || 0) + 1);
+      for (const t of parseTaalList(b.taal)) {
+        counts.set(t, (counts.get(t) || 0) + 1);
+      }
     }
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [bandishes]);
@@ -108,7 +110,7 @@ export default function RaagBandishExplorer({
       if (selectedAng !== "All" && !matchesAng(b.raag_ang, selectedAng)) {
         return false;
       }
-      if (selectedTaal !== "All" && normalizeText(b.taal) !== normalizeText(selectedTaal)) {
+      if (selectedTaal !== "All" && !taalMatchesFilter(b.taal, selectedTaal)) {
         return false;
       }
       if (withAudioOnly && b.renditionCount === 0) {

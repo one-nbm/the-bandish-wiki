@@ -227,7 +227,7 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
   return (
     <aside
       aria-label="Alphabetical quick-scroll index"
-      className={`fixed right-2 sm:right-3.5 inset-y-0 my-auto h-fit z-30 flex items-center pointer-events-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+      className={`fixed right-2 sm:right-3.5 inset-y-0 my-auto h-fit z-40 flex items-center pointer-events-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${
         isPastHeader || isScrubbing
           ? "opacity-100"
           : "opacity-0 xl:opacity-100"

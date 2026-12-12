@@ -106,6 +106,7 @@ type WelcomeScreenProps = {
   totalBandishes: number;
   totalRaags: number;
   audioCount?: number;
+  totalRenditions?: number;
   bookCount?: number;
   isArchiveLoading?: boolean;
   archiveError?: boolean;
@@ -141,6 +142,7 @@ export default function WelcomeScreen({
   totalBandishes,
   totalRaags,
   audioCount = 0,
+  totalRenditions = 0,
   bookCount = 0,
   isArchiveLoading = false,
   archiveError = false,
@@ -866,6 +868,19 @@ export default function WelcomeScreen({
                         {audioCount.toLocaleString()}
                       </strong>{" "}
                       with recordings
+                    </span>
+                  </>
+                )}
+                {totalRenditions > 0 && (
+                  <>
+                    <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                      ·
+                    </span>
+                    <span>
+                      <strong className="font-bold text-gray-900 dark:text-white">
+                        {totalRenditions.toLocaleString()}
+                      </strong>{" "}
+                      {totalRenditions === 1 ? "rendition" : "renditions"}
                     </span>
                   </>
                 )}

@@ -1,3 +1,5 @@
+import { normalizeLayArray, parseTaalList } from "@/utils/traditionFormatters";
+
 export interface RecommendationCandidate {
   id: string;
   title: string;
@@ -28,11 +30,7 @@ function isGeneric(val?: string | null): boolean {
 }
 
 function normalizeLay(lay?: string[] | string | null): string[] {
-  if (!lay) return [];
-  const list = Array.isArray(lay) ? lay : [lay];
-  return list.map((l) =>
-    l.toLowerCase().replace(/dhrut/g, "drut").replace(/madhya\s*lay/g, "madhyalay").trim()
-  );
+  return normalizeLayArray(lay).map((l) => l.toLowerCase());
 }
 
 export function getRecommendedBandishes(
@@ -94,7 +92,10 @@ export function getRecommendedBandishes(
 
     // 3. Rhythm: Taal & Lay
     const bLay = normalizeLay(b.lay);
-    const sameTaal = !isGeneric(current.taal) && !isGeneric(b.taal) && normalizeStr(current.taal) === normalizeStr(b.taal);
+    const currentTaals = parseTaalList(current.taal).map((t) => t.toLowerCase());
+    const bTaals = parseTaalList(b.taal);
+    const sharedTaal = bTaals.find((t) => currentTaals.includes(t.toLowerCase()));
+    const sameTaal = Boolean(sharedTaal);
     const sharedLay = currentLay.some((l) => bLay.includes(l));
 
     if (sameTaal && sharedLay) {
@@ -102,14 +103,14 @@ export function getRecommendedBandishes(
       const displayLay = Array.isArray(b.lay) ? b.lay.join(", ") : (b.lay || "");
       reasons.push({
         icon: "timer",
-        label: `Same Taal & Tempo: ${b.taal}${displayLay ? ` (${displayLay})` : ""}`,
+        label: `Same Taal & Tempo: ${sharedTaal}${displayLay ? ` (${displayLay})` : ""}`,
         weight: 40,
       });
     } else if (sameTaal) {
       score += 25;
       reasons.push({
         icon: "timer",
-        label: `Same Rhythm: ${b.taal}`,
+        label: `Same Rhythm: ${sharedTaal}`,
         weight: 25,
       });
     } else if (sharedLay && currentLay.length > 0) {

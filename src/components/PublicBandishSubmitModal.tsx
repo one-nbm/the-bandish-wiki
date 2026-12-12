@@ -10,6 +10,7 @@ import {
 import AuthFormCard from "./AuthFormCard";
 import { useToast } from "./ToastProvider";
 import { acquireScrollLock } from "@/utils/scrollLock";
+import { CANONICAL_LAY_PRESETS, normalizeTaal } from "@/utils/traditionFormatters";
 
 interface PublicBandishSubmitModalProps {
   isOpen: boolean;
@@ -19,7 +20,7 @@ interface PublicBandishSubmitModalProps {
   defaultName?: string;
 }
 
-const LAY_OPTIONS = ["Vilambit", "Madhyalay", "Drut"] as const;
+const LAY_OPTIONS = CANONICAL_LAY_PRESETS;
 const emptySubscribe = () => () => {};
 
 export default function PublicBandishSubmitModal({
@@ -144,7 +145,7 @@ export default function PublicBandishSubmitModal({
       title,
       raag,
       raag_ang: raagAng,
-      taal,
+      taal: normalizeTaal(taal),
       lay,
       composer: composer || "unknown",
       tradition: tradition || "N/A",
@@ -309,7 +310,7 @@ export default function PublicBandishSubmitModal({
 
             <div>
               <label htmlFor={`${idPrefix}-taal`} className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5">
-                Taal *
+                Taal (Comma Separated) *
               </label>
               <input
                 id={`${idPrefix}-taal`}
@@ -317,7 +318,7 @@ export default function PublicBandishSubmitModal({
                 required
                 value={taal}
                 onChange={(e) => setTaal(e.target.value)}
-                placeholder="e.g. Tintaal, Ektaal, Jhaptaal"
+                placeholder="e.g. Tintaal or Tintaal, Ektaal"
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>

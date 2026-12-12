@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { ReactLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
 import AddRaagModal from "./AddRaagModal";
+import { parseTaalList } from "@/utils/traditionFormatters";
 import RenditionsToIndexList from "./RenditionsToIndexList";
 import AdminApprovalList from "./AdminApprovalList";
 import RoleApplicationsList from "./RoleApplicationsList";
@@ -115,8 +116,14 @@ export default function EditorDashboard({
     effectiveUserBandishes.forEach((b) => {
       const r = b.raag?.trim() || "Unknown";
       userRaagMap[r] = (userRaagMap[r] || 0) + 1;
-      const t = b.taal?.trim() || "Unspecified";
-      userTaalMap[t] = (userTaalMap[t] || 0) + 1;
+      const taals = parseTaalList(b.taal);
+      if (taals.length === 0) {
+        userTaalMap["Unspecified"] = (userTaalMap["Unspecified"] || 0) + 1;
+      } else {
+        taals.forEach((t) => {
+          userTaalMap[t] = (userTaalMap[t] || 0) + 1;
+        });
+      }
       const tr = b.tradition?.trim() || "N/A";
       userTraditionMap[tr] = (userTraditionMap[tr] || 0) + 1;
     });
@@ -292,8 +299,14 @@ export default function EditorDashboard({
       const raagName = b.raag?.trim() || "Unknown";
       raagMap[raagName] = (raagMap[raagName] || 0) + 1;
 
-      const taalName = b.taal?.trim() || "Unspecified";
-      taalMap[taalName] = (taalMap[taalName] || 0) + 1;
+      const taals = parseTaalList(b.taal);
+      if (taals.length === 0) {
+        taalMap["Unspecified"] = (taalMap["Unspecified"] || 0) + 1;
+      } else {
+        taals.forEach((taalName) => {
+          taalMap[taalName] = (taalMap[taalName] || 0) + 1;
+        });
+      }
 
       const traditionName = b.tradition?.trim() || "N/A";
       traditionMap[traditionName] = (traditionMap[traditionName] || 0) + 1;

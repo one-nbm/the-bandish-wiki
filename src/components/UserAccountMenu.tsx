@@ -193,28 +193,22 @@ export default function UserAccountMenu({
           }}
           aria-expanded={isOpen}
           aria-haspopup="menu"
-          aria-label={`User account menu${totalNotificationCount > 0 ? `, ${totalNotificationCount} notifications` : ""}`}
-          className="relative min-h-[40px] flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-m3-primary/5 dark:bg-m3-primary-dark/10 border border-m3-primary/20 dark:border-m3-primary-dark/20 rounded-full cursor-pointer hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/20 transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+          aria-label={`Account menu (${email})${totalNotificationCount > 0 ? `, ${totalNotificationCount} notifications` : ""}`}
+          title={email}
+          className={`relative w-11 h-11 inline-flex items-center justify-center border rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+            isOpen
+              ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20 border-m3-primary/45 dark:border-m3-primary-dark/45 text-m3-primary dark:text-m3-primary-dark"
+              : "bg-m3-primary/5 dark:bg-m3-primary-dark/10 border-m3-primary/20 dark:border-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/20"
+          }`}
         >
-          <span className="material-symbols-rounded text-[1.3rem] text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
+          <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">
             account_circle
-          </span>
-          <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white max-w-[80px] md:max-w-[120px] lg:max-w-[180px] truncate">
-            {email}
-          </span>
-          <span
-            aria-hidden="true"
-            className={`material-symbols-rounded text-sm text-gray-500 transition-transform duration-200 ${
-              isOpen ? "rotate-180" : ""
-            }`}
-          >
-            expand_more
           </span>
 
           {totalNotificationCount > 0 && (
             <span
               aria-label={`${totalNotificationCount} notifications`}
-              className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-m3-error text-white text-[11px] font-black leading-none flex items-center justify-center border-2 border-m3-surface dark:border-m3-surface-dark select-none tracking-tight"
+              className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-m3-error text-white text-[11px] font-black leading-none flex items-center justify-center border-2 border-m3-surface dark:border-m3-surface-dark select-none tracking-tight"
               style={{ fontVariationSettings: '"wght" 900' }}
             >
               {totalNotificationCount > 99 ? "99+" : totalNotificationCount}

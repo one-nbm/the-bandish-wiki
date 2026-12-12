@@ -172,7 +172,7 @@ export function SegmentedControl<T extends string>({
                 title={option.title}
                 onClick={() => onChange(option.value)}
                 {...ariaProps}
-                className={`relative rounded-full font-bold transition-[transform,background-color,border-color,color] duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark disabled:opacity-50 disabled:cursor-not-allowed border ${
+                className={`relative max-w-full rounded-full font-bold transition-[transform,background-color,border-color,color] duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark disabled:opacity-50 disabled:cursor-not-allowed border ${
                   sizePreset.button
                 } ${
                   isActive
@@ -189,13 +189,13 @@ export function SegmentedControl<T extends string>({
                     className={`block absolute inset-0 rounded-full ${activePillCls}`}
                   />
                 )}
-                <span className="relative z-[1] inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                <span className="relative z-[1] inline-flex items-center justify-center gap-1.5 max-w-full min-w-0">
                   {option.icon && (
-                    <span className="material-symbols-rounded text-sm leading-none" aria-hidden="true">
+                    <span className="material-symbols-rounded text-sm leading-none shrink-0" aria-hidden="true">
                       {option.icon}
                     </span>
                   )}
-                  <span>{option.label}</span>
+                  <span className="truncate">{option.label}</span>
                 </span>
               </button>
             );

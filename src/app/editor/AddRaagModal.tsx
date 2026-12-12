@@ -67,7 +67,23 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
     samvadis: string[];
   }>({
     thaats: ["Asawari", "Bhairav", "Bhairavi", "Bilawal", "Kafi", "Kalyan", "Khamaj", "Marwa", "Purvi", "Todi"],
-    samays: ["Morning (6 AM – 9 AM)", "Late Morning (9 AM – 12 PM)", "Afternoon (12 PM – 3 PM)", "Late Afternoon (3 PM – 6 PM)", "Evening (6 PM – 9 PM)", "Night (9 PM – 12 AM)", "Late Night (12 AM – 3 AM)", "Pre-Dawn (3 AM – 6 AM)", "Any Time"],
+    samays: [
+      "Morning (6 AM – 9 AM)",
+      "Late Morning (9 AM – 12 PM)",
+      "Afternoon (12 PM – 3 PM)",
+      "Late Afternoon (3 PM – 6 PM)",
+      "Evening (6 PM – 9 PM)",
+      "Night (9 PM – 12 AM)",
+      "Late Night (12 AM – 3 AM)",
+      "Pre-Dawn (3 AM – 6 AM)",
+      "Spring Season",
+      "Summer Season",
+      "Monsoon Season",
+      "Autumn Season",
+      "Pre-Winter Season",
+      "Winter Season",
+      "Any Time",
+    ],
     vadis: ["Sa", "Shadja (S)", "Re", "Rishabh (R)", "Komal Rishabh (r)", "Ga", "Gandhar (G)", "Gandhar (Ga)", "Komal Gandhar (g)", "Ma", "Madhyam (M)", "Teevra Madhyam (m)", "Pa", "Pancham (P)", "Dha", "Dhaivat (D)", "Komal Dhaivat (d)", "Ni", "Nishad (N)", "Komal Nishad (n)"],
     samvadis: ["Sa", "Shadja (S)", "Re", "Rishabh (R)", "Komal Rishabh (r)", "Ga", "Gandhar (G)", "Gandhar (Ga)", "Komal Gandhar (g)", "Ma", "Madhyam (M)", "Teevra Madhyam (m)", "Pa", "Pancham (P)", "Dha", "Dhaivat (D)", "Komal Dhaivat (d)", "Ni", "Nishad (N)", "Komal Nishad (n)"],
   });

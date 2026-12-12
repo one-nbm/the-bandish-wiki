@@ -5,7 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createClient as createServerClient } from '@/utils/supabase/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { CACHE_TAG_BANDISHES, CACHE_TAG_RAAGS } from '@/utils/supabase/cachedQueries';
-import { normalizeTradition, normalizeLayArray, stripArtistTitles } from '@/utils/traditionFormatters';
+import { normalizeTradition, normalizeLayArray, normalizeTaal, stripArtistTitles } from '@/utils/traditionFormatters';
 
 function invalidatePublicCache(scope: 'bandishes' | 'raags' | 'both') {
   if (scope === 'bandishes' || scope === 'both') {
@@ -289,6 +289,9 @@ export async function addBandishSecurely(newBandish: any) {
   const sanitized = { ...newBandish };
   if ('tradition' in sanitized) sanitized.tradition = normalizeTradition(sanitized.tradition);
   if ('lay' in sanitized) sanitized.lay = normalizeLayArray(sanitized.lay);
+  if ('taal' in sanitized && typeof sanitized.taal === 'string') {
+    sanitized.taal = normalizeTaal(sanitized.taal);
+  }
   if (!sanitized.source_type) sanitized.source_type = 'human';
 
   const { data, error: dbError } = await supabaseAdmin
@@ -326,6 +329,9 @@ export async function updateBandishSecurely(id: string, updatedBandish: any) {
   const sanitized = { ...updatedBandish };
   if ('tradition' in sanitized) sanitized.tradition = normalizeTradition(sanitized.tradition);
   if ('lay' in sanitized) sanitized.lay = normalizeLayArray(sanitized.lay);
+  if ('taal' in sanitized && typeof sanitized.taal === 'string') {
+    sanitized.taal = normalizeTaal(sanitized.taal);
+  }
 
   const { data, error: dbError } = await supabaseAdmin
     .from('bandishes')
@@ -1512,7 +1518,7 @@ export async function updateStagingBandish(
   const sanitized = {
     title: updates.title.trim(),
     raag: updates.raag.trim(),
-    taal: updates.taal.trim(),
+    taal: normalizeTaal(updates.taal),
     lay: normalizeLayArray(updates.lay),
     composer: updates.composer.trim() || 'unknown',
     tradition: normalizeTradition(updates.tradition || 'N/A'),
@@ -1569,7 +1575,7 @@ export async function approveStagingBandish(
 
   const title = finalData.title.trim();
   const raag = finalData.raag.trim();
-  const taal = finalData.taal.trim();
+  const taal = finalData.taal.trim() ? normalizeTaal(finalData.taal) : "";
   const devanagari = finalData.lyrics.devanagari.trim();
   const english = finalData.lyrics.english.trim();
 
@@ -2197,7 +2203,7 @@ export async function approveAllStagingBandishes(options: {
   for (const row of candidates) {
     const title = (row.title || "").trim();
     const raag = (row.raag || "").trim();
-    const taal = (row.taal || "").trim();
+    const taal = (row.taal || "").trim() ? normalizeTaal(row.taal) : "";
     const dev = (row.lyrics?.devanagari || "").trim();
     const eng = (row.lyrics?.english || "").trim();
 
@@ -2797,7 +2803,7 @@ export async function submitPublicBandish(payload: {
         title,
         raag,
         raag_ang: raagAng,
-        taal,
+        taal: normalizeTaal(taal),
         lay: normalizeLayArray(payload.lay),
         composer: (payload.composer || "").trim() || "unknown",
         tradition: normalizeTradition(payload.tradition || "N/A"),

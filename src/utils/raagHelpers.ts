@@ -1,51 +1,96 @@
-export type SamayBucket =
-  | "Morning"
-  | "Afternoon"
-  | "Evening"
-  | "Night"
-  | "Seasonal";
+export type PraharBucket = "Morning" | "Afternoon" | "Evening" | "Night";
 
-export const SAMAY_BUCKETS: readonly SamayBucket[] = [
+export type RituBucket =
+  | "Spring"
+  | "Summer"
+  | "Monsoon"
+  | "Autumn"
+  | "Pre-Winter"
+  | "Winter";
+
+export type SamayBucket = PraharBucket | RituBucket | "Seasonal";
+
+export const PRAHAR_BUCKETS: readonly PraharBucket[] = [
   "Morning",
   "Afternoon",
   "Evening",
   "Night",
+] as const;
+
+export const RITU_BUCKETS: readonly RituBucket[] = [
+  "Spring",
+  "Summer",
+  "Monsoon",
+  "Autumn",
+  "Pre-Winter",
+  "Winter",
+] as const;
+
+export const SAMAY_BUCKETS: readonly SamayBucket[] = [
+  ...PRAHAR_BUCKETS,
+  ...RITU_BUCKETS,
   "Seasonal",
 ] as const;
 
-export function classifySamayBucket(samay?: string | null): SamayBucket {
+export function isRituBucket(bucket: SamayBucket): bucket is RituBucket {
+  return (RITU_BUCKETS as readonly string[]).includes(bucket);
+}
+
+/**
+ * Extracts all matching daily Prahar and seasonal Ritu tags from a Samay string
+ * so dual-tagged raags (e.g. "Spring Season / Late Night", "Night / Monsoon")
+ * appear under both their daily time and their seasonal Ritu filter.
+ */
+export function classifySamayTags(samay?: string | null): SamayBucket[] {
   const s = (samay || "").toLowerCase();
-  if (!s) return "Seasonal";
-  if (
-    s.includes("any time") ||
-    s.includes("anytime") ||
-    s.includes("seasonal") ||
-    s.includes("monsoon") ||
-    s.includes("spring")
-  ) {
-    if (s.includes("morning") || s.includes("dawn")) return "Morning";
-    if (s.includes("afternoon") || s.includes("midday")) return "Afternoon";
-    if (s.includes("evening") || s.includes("twilight") || s.includes("dusk")) return "Evening";
-    if (s.includes("night") || s.includes("midnight")) return "Night";
-    return "Seasonal";
+  if (!s) return ["Seasonal"];
+
+  const tags: SamayBucket[] = [];
+
+  // Ritus (check Pre-Winter before Winter to avoid substring collision)
+  if (s.includes("spring") || s.includes("vasant") || s.includes("basant") || s.includes("holi")) {
+    tags.push("Spring");
   }
+  if (s.includes("summer") || s.includes("grishma")) {
+    tags.push("Summer");
+  }
+  if (s.includes("monsoon") || s.includes("varsha") || s.includes("rain")) {
+    tags.push("Monsoon");
+  }
+  if (s.includes("autumn") || s.includes("sharad")) {
+    tags.push("Autumn");
+  }
+  const hasPreWinter =
+    s.includes("pre-winter") || s.includes("pre winter") || s.includes("prewinter") || s.includes("hemant");
+  if (hasPreWinter) {
+    tags.push("Pre-Winter");
+  }
+  const withoutPreWinter = s.replace(/pre[-\s]?winter/g, "");
+  if (withoutPreWinter.includes("winter") || s.includes("shishir")) {
+    tags.push("Winter");
+  }
+
+  // Daily Prahars
   if (
     s.includes("dawn") ||
     s.includes("morning") ||
     s.includes("sunrise") ||
     s.includes("6 am") ||
-    s.includes("9 am – 12")
+    s.includes("9 am – 12") ||
+    s.includes("9 am - 12")
   ) {
-    return "Morning";
+    tags.push("Morning");
   }
   if (
     s.includes("afternoon") ||
     s.includes("midday") ||
     s.includes("noon") ||
     s.includes("12 pm") ||
-    s.includes("3 pm – 6")
+    s.includes("12:00 pm") ||
+    s.includes("3 pm – 6") ||
+    s.includes("3 pm - 6")
   ) {
-    return "Afternoon";
+    tags.push("Afternoon");
   }
   if (
     s.includes("evening") ||
@@ -55,20 +100,41 @@ export function classifySamayBucket(samay?: string | null): SamayBucket {
     s.includes("6 pm") ||
     s.includes("7 pm")
   ) {
-    return "Evening";
+    tags.push("Evening");
   }
   if (
     s.includes("night") ||
     s.includes("midnight") ||
     s.includes("9 pm") ||
+    s.includes("10 pm") ||
     s.includes("12 am")
   ) {
-    return "Night";
+    tags.push("Night");
   }
-  return "Seasonal";
+
+  if (tags.length === 0) {
+    return ["Seasonal"];
+  }
+  return tags;
 }
 
-export function getCurrentSamayBucket(date: Date = new Date()): "Morning" | "Afternoon" | "Evening" | "Night" {
+export function classifySamayBucket(samay?: string | null): SamayBucket {
+  const tags = classifySamayTags(samay);
+  // Prioritize Ritu for seasonal/ritu-associated raags, then daily Prahar
+  const ritu = tags.find(isRituBucket);
+  if (ritu) return ritu;
+  return tags[0] || "Seasonal";
+}
+
+export function getPraharBackdrop(samay?: string | null): PraharBucket {
+  const tags = classifySamayTags(samay);
+  const prahar = tags.find((t): t is PraharBucket =>
+    (PRAHAR_BUCKETS as readonly string[]).includes(t)
+  );
+  return prahar || "Evening";
+}
+
+export function getCurrentSamayBucket(date: Date = new Date()): PraharBucket {
   const hour = date.getHours();
   if (hour >= 5 && hour < 12) return "Morning";
   if (hour >= 12 && hour < 17) return "Afternoon";
@@ -86,6 +152,18 @@ export function getSamayIcon(bucket: SamayBucket): string {
       return "nights_stay";
     case "Night":
       return "bedtime";
+    case "Spring":
+      return "local_florist";
+    case "Summer":
+      return "light_mode";
+    case "Monsoon":
+      return "rainy";
+    case "Autumn":
+      return "eco";
+    case "Pre-Winter":
+      return "ac_unit";
+    case "Winter":
+      return "severe_cold";
     default:
       return "schedule";
   }

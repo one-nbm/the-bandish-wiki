@@ -14,11 +14,18 @@ import { BandishCard } from "@/components/BandishCard";
 import { BandishModal } from "@/components/BandishModal";
 import BandishFormModal from "@/components/BandishFormModal";
 import PublicBandishSubmitModal from "@/components/PublicBandishSubmitModal";
+import WikiInfoModal from "@/components/WikiInfoModal";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactLenis, useLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
 import { stepCardIndex, pickFirstVisibleIndex, pickHorizontalNeighbor, computeScrollDelta } from "@/lib/cardNavigation";
-import { normalizeLayItem } from "@/utils/traditionFormatters";
+import {
+  CANONICAL_LAY_PRESETS,
+  CANONICAL_TAALS,
+  normalizeLayItem,
+  parseTaalList,
+  taalMatchesFilter,
+} from "@/utils/traditionFormatters";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { useToast } from "@/components/ToastProvider";
 import { usePreferences } from "@/components/PreferencesProvider";
@@ -92,7 +99,6 @@ export default function Home() {
   const [isModalAnimating, setIsModalAnimating] = useState(false);
   const [selectedBandishRect, setSelectedBandishRect] = useState<DOMRect | null>(null);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isInfoClosing, setIsInfoClosing] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
@@ -297,11 +303,11 @@ export default function Home() {
     };
   }, [supabase, loadArchiveData]);
 
-  // Lock Background Scrolling
+  // Lock Background Scrolling (BandishModal & WikiInfoModal manage their own lock through exit animations)
   useEffect(() => {
-    if (!(selectedBandish || isInfoOpen || isAddOpen || editingBandish)) return;
+    if (!(isAddOpen || editingBandish)) return;
     return acquireScrollLock();
-  }, [selectedBandish, isInfoOpen, isAddOpen, editingBandish]);
+  }, [isAddOpen, editingBandish]);
 
   const topRaags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -323,6 +329,7 @@ export default function Home() {
     const raagCounts: Record<string, number> = {};
     const booksSet = new Set<string>();
     let audioCount = 0;
+    let totalRenditions = 0;
     const samples: SampleBandishExcerpt[] = [];
 
     for (const b of pub) {
@@ -339,7 +346,10 @@ export default function Home() {
       const renditions = Array.isArray(b.youtube_renditions) ? b.youtube_renditions : [];
       const renditionCount = renditions.length;
       const hasAudio = renditionCount > 0;
-      if (hasAudio) audioCount += 1;
+      if (hasAudio) {
+        audioCount += 1;
+        totalRenditions += renditionCount;
+      }
 
       const devRaw = (b.lyrics?.devanagari || "").trim();
       const engRaw = (b.lyrics?.english || "").trim();
@@ -390,6 +400,7 @@ export default function Home() {
       totalRaags: raagsSet.size,
       raagCounts,
       audioCount,
+      totalRenditions,
       bookCount: booksSet.size,
       sampleBandishes: samples,
     };
@@ -402,7 +413,7 @@ export default function Home() {
     setSelectedBandishRect(rect);
     setIsModalAnimating(true);
   }, []);
-  const closeInfoModal = () => { setIsInfoClosing(true); setTimeout(() => { setIsInfoOpen(false); setIsInfoClosing(false); }, 300); };
+  const closeInfoModal = () => setIsInfoOpen(false);
 
   const openEditModal = (bandish: any, versionId: string = "primary") => {
     setEditingVersionId(versionId || "primary");
@@ -426,11 +437,12 @@ export default function Home() {
     if (activeFilters.length > 0) {
       data = data.filter((bandish) => activeFilters.every((filter) => {
         if (filter.key === "raag") return bandish.raag === filter.value;
-        if (filter.key === "taal") return bandish.taal === filter.value;
+        if (filter.key === "taal") return taalMatchesFilter(bandish.taal, filter.value);
         if (filter.key === "lay") {
           if (!bandish.lay) return false;
           const lays = Array.isArray(bandish.lay) ? bandish.lay : [bandish.lay];
-          return lays.some((l: string) => l && l.trim().toLowerCase() === filter.value.trim().toLowerCase());
+          const targetLay = normalizeLayItem(filter.value).toLowerCase();
+          return lays.some((l: string) => l && normalizeLayItem(l).toLowerCase() === targetLay);
         }
         if (filter.key === "composer") return bandish.composer === filter.value;
         if (filter.key === "tradition") {
@@ -815,16 +827,17 @@ export default function Home() {
 
   const allRaags = useMemo(() => Array.from(new Set(baseData.map(b => b.raag).filter(Boolean))).sort(), [baseData]);
   const allTaals = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(CANONICAL_TAALS);
     baseData.forEach((b) => {
-      if (b.taal) set.add(b.taal.trim());
+      for (const token of parseTaalList(b.taal)) {
+        set.add(token);
+      }
     });
-    ["Tintaal", "Ektaal", "Jhaptaal", "Rupak", "Tilwada", "Jhoomra", "Deepchandi", "Ada Chautaal", "Dhamar", "Chautaal", "Keherwa", "Dadra"].forEach((t) => set.add(t));
     return Array.from(set).filter(Boolean).sort();
   }, [baseData]);
 
   const allLays = useMemo(() => {
-    const set = new Set<string>(["Vilambit", "Madhya", "Madhyalay", "Drut", "Dhrut", "Ati Drut"]);
+    const set = new Set<string>(CANONICAL_LAY_PRESETS);
     baseData.forEach((b) => {
       if (!b.lay) return;
       if (Array.isArray(b.lay)) {
@@ -1009,6 +1022,7 @@ export default function Home() {
                   totalBandishes={welcomeSummary.totalBandishes}
                   totalRaags={welcomeSummary.totalRaags}
                   audioCount={welcomeSummary.audioCount}
+                  totalRenditions={welcomeSummary.totalRenditions}
                   bookCount={welcomeSummary.bookCount}
                   isArchiveLoading={isArchiveLoading}
                   archiveError={archiveError}
@@ -1314,104 +1328,12 @@ export default function Home() {
             )}
           </AnimatePresence>
 
-      {/* --- INFO MODAL --- */}
-      {isMounted && isInfoOpen && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="How to use this Wiki"
-          data-modal-closing={isInfoClosing ? "true" : undefined}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-          onClick={closeInfoModal}
-        >
-          <div className={`absolute inset-0 bg-gray-900/20 dark:bg-black/60 backdrop-blur-sm ${isInfoClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'}`}></div>
-          <div className={`relative w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-gray-100 dark:border-m3-surface-high-dark overflow-hidden flex flex-col ${isInfoClosing ? 'animate-modal-exit' : 'animate-modal-enter'}`} onClick={(e) => e.stopPropagation()}>
-            <ReactLenis 
-              options={LENIS_OPTIONS} 
-              data-lenis-prevent="true"
-              className="w-full max-h-[90vh] overflow-y-auto m3-scrollbar overscroll-contain"
-              onWheel={(e: React.WheelEvent) => e.stopPropagation()}
-              onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
-            >
-              <div className="p-8 md:p-12">
-            <div className="absolute top-6 right-6 md:top-8 md:right-8">
-              <button onClick={closeInfoModal} className="flex items-center justify-center p-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full transition-colors duration-200">
-                <span className="material-symbols-rounded">close</span>
-              </button>
-            </div>
-            <div className="mb-4">
-              <div className="flex items-center gap-3 mb-6 pr-14">
-                <span className="material-symbols-rounded text-[2.5rem] text-m3-primary dark:text-m3-primary-dark shrink-0">info</span>
-                <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white" style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}>How to use this Wiki</h2>
-              </div>
-              <div className="space-y-4 md:space-y-5">
-                <div className="bg-m3-surface-container dark:bg-m3-surface-container-dark p-5 sm:p-6 rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-                  <h3 className="font-bold text-lg sm:text-xl text-m3-primary dark:text-m3-primary-dark flex items-center gap-2 mb-2">
-                    <span className="material-symbols-rounded text-[1.4rem]">search</span>
-                    Smart Search & Suggestions
-                  </h3>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Type anything in the search bar! The engine fuzzy-searches titles, raags, taals, and composers simultaneously, and surfaces intelligent suggestion banners when you search for specific raags or artists.
-                  </p>
-                </div>
-
-                <div className="bg-m3-surface-container dark:bg-m3-surface-container-dark p-5 sm:p-6 rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-                  <h3 className="font-bold text-lg sm:text-xl text-m3-primary dark:text-m3-primary-dark flex items-center gap-2 mb-2">
-                    <span className="material-symbols-rounded text-[1.4rem]">keyboard</span>
-                    Keyboard Navigation
-                  </h3>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Type anything in the home or browse search bar for instant fuzzy matching across titles, raags, taals, and composers. Once browsing cards, press <kbd className={KBD_CAP_CLASS}>↓</kbd> to step into the grid, use <kbd className={KBD_CAP_CLASS}>↑</kbd> <kbd className={KBD_CAP_CLASS}>↓</kbd> and <kbd className={KBD_CAP_CLASS}>←</kbd> <kbd className={KBD_CAP_CLASS}>→</kbd> to move across columns, and press <kbd className={KBD_CAP_CLASS}>Enter</kbd> to open the highlighted bandish. <kbd className={KBD_CAP_CLASS}>Esc</kbd> clears highlights or closes popovers, and <kbd className={KBD_CAP_CLASS}>Ctrl</kbd>+<kbd className={KBD_CAP_CLASS}>K</kbd> jumps back to search.
-                  </p>
-                </div>
-
-                <div className="bg-m3-surface-container dark:bg-m3-surface-container-dark p-5 sm:p-6 rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-                  <h3 className="font-bold text-lg sm:text-xl text-m3-primary dark:text-m3-primary-dark flex items-center gap-2 mb-2">
-                    <span className="material-symbols-rounded text-[1.4rem]">filter_list</span>
-                    Tag Filtering & Raag Wiki Pages
-                  </h3>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Tap any badge on a bandish card (Raag, Taal, Composer) to instantly filter the library. Click through dedicated Raag links to explore full theoretical details like Thaat, Samay, Vadi, Samvadi, and Aaroh/Avaroh.
-                  </p>
-                </div>
-
-                <div className="bg-m3-surface-container dark:bg-m3-surface-container-dark p-5 sm:p-6 rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-                  <h3 className="font-bold text-lg sm:text-xl text-m3-primary dark:text-m3-primary-dark flex items-center gap-2 mb-2">
-                    <span className="material-symbols-rounded text-[1.4rem]">translate</span>
-                    Dual-Script Lyrics
-                  </h3>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Toggle seamlessly between English phonetics and Devanagari script using the Preferences button in the top bar (Ctrl+,). You can also view lyrics in both formats inside any bandish card and copy them with one click.
-                  </p>
-                </div>
-
-                <div className="bg-m3-surface-container dark:bg-m3-surface-container-dark p-5 sm:p-6 rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-                  <h3 className="font-bold text-lg sm:text-xl text-m3-primary dark:text-m3-primary-dark flex items-center gap-2 mb-2">
-                    <span className="material-symbols-rounded text-[1.4rem]">favorite</span>
-                    Favorites & Cloud Sync
-                  </h3>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Tap the heart icon on any bandish to bookmark it. Use the &ldquo;Favorites Only&rdquo; toggle to view your curated collection. When you sign in, your favorites are securely saved to your account across all your devices.
-                  </p>
-                </div>
-
-                <div className="bg-m3-surface-container dark:bg-m3-surface-container-dark p-5 sm:p-6 rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark">
-                  <h3 className="font-bold text-lg sm:text-xl text-m3-primary dark:text-m3-primary-dark flex items-center gap-2 mb-2">
-                    <span className="material-symbols-rounded text-[1.4rem]">edit_note</span>
-                    Contributing & Editor Access
-                  </h3>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed text-sm sm:text-base">
-                    Signed-in users can add and edit notable audio/video renditions. If you would like to contribute new bandishes or revise musical notations, click your account menu and choose &ldquo;Become an Editor&rdquo;!
-                  </p>
-                </div>
-                  </div>
-                </div>
-              </div>
-            </ReactLenis>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* --- UNIFIED WIKI INFO & GUIDE MODAL --- */}
+      <WikiInfoModal
+        isOpen={isInfoOpen}
+        onClose={closeInfoModal}
+        initialTab="wiki"
+      />
 
 
       {/* --- ADD BANDISH MODAL --- */}
@@ -1458,17 +1380,41 @@ export default function Home() {
 
       {/* --- EXPANDED BANDISH MODAL (GPU-accelerated FLIP animation) --- */}
       <AnimatePresence onExitComplete={() => setIsModalAnimating(false)}>
-        {selectedBandish && !editingBandish && (
-          <BandishModal
-            key={`modal-${selectedBandish.id}`}
-            bandish={selectedBandish}
-            sourceRect={selectedBandishRect}
-            isAdmin={isAdmin}
-            userRole={userRole}
-            onClose={closeModal}
-            onEdit={openEditModal}
-          />
-        )}
+        {selectedBandish && !editingBandish && (() => {
+          const currentIdx = processedData.findIndex((b) => b.id === selectedBandish.id);
+          const canPrev = currentIdx > 0;
+          const canNext = currentIdx >= 0 && currentIdx < processedData.length - 1;
+          const handleStepModal = (delta: -1 | 1) => {
+            if (currentIdx < 0) return;
+            const nextIdx = currentIdx + delta;
+            if (nextIdx < 0 || nextIdx >= processedData.length) return;
+            const nextBandish = processedData[nextIdx];
+            if (nextIdx >= renderLimit - RENDER_PREFETCH_MARGIN) {
+              setRenderLimit((limit) => Math.max(limit, nextIdx + RENDER_BATCH));
+            }
+            const nextEl = document.querySelector<HTMLElement>(
+              `[data-bandish-id="${CSS.escape(String(nextBandish.id))}"]`
+            );
+            setSelectedBandishRect(nextEl ? nextEl.getBoundingClientRect() : null);
+            setSelectedBandish(nextBandish);
+          };
+          return (
+            <BandishModal
+              key={`modal-${selectedBandish.id}`}
+              bandish={selectedBandish}
+              sourceRect={selectedBandishRect}
+              isAdmin={isAdmin}
+              userRole={userRole}
+              isFavorited={favorites.includes(selectedBandish.id)}
+              onToggleFavorite={toggleFavorite}
+              onNavigateRelative={currentIdx >= 0 ? handleStepModal : undefined}
+              canNavigatePrev={canPrev}
+              canNavigateNext={canNext}
+              onClose={closeModal}
+              onEdit={openEditModal}
+            />
+          );
+        })()}
       </AnimatePresence>
 
       {/* --- CUSTOM CONFIRM DIALOG --- */}

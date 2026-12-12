@@ -11,7 +11,7 @@ import SurNotationGuideButton from "@/components/SurNotationGuideButton";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
 import type { Metadata } from "next";
 import { getUserRole } from "@/app/actions";
-import { classifySamayBucket, isSafeHttpUrl } from "@/utils/raagHelpers";
+import { classifySamayBucket, getPraharBackdrop, isSafeHttpUrl } from "@/utils/raagHelpers";
 
 interface FurtherReadingLink {
   title: string;
@@ -200,7 +200,7 @@ export default async function RaagPage({
     : [];
 
   const samayBucket = classifySamayBucket(raag.samay);
-  const backdropSamay = samayBucket === "Seasonal" ? "Evening" : samayBucket;
+  const backdropSamay = getPraharBackdrop(raag.samay);
   const audioBandishCount = associatedBandishes.filter((b) => b.renditionCount > 0).length;
 
   const raagJsonLd = {

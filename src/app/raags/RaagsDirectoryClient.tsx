@@ -11,16 +11,23 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Fuse from "fuse.js";
+import { useLenis } from "lenis/react";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { usePreferences } from "@/components/PreferencesProvider";
+import RaagTermsGuideButton from "@/components/RaagTermsGuideButton";
 import RaagAlphaScrubber from "./RaagAlphaScrubber";
 import {
+  PRAHAR_BUCKETS,
+  RITU_BUCKETS,
   SAMAY_BUCKETS,
   type SamayBucket,
   classifySamayBucket,
+  classifySamayTags,
   formatConciseSamay,
   formatVadiSamvadiCompact,
   getCurrentSamayBucket,
   getSamayIcon,
+  isRituBucket,
   normalizePhoneticSearch,
 } from "@/utils/raagHelpers";
 
@@ -41,6 +48,7 @@ type SamayFilter = "All" | SamayBucket;
 
 interface EnrichedRaagItem extends DirectoryRaagItem {
   samayBucket: SamayBucket;
+  samayTags: SamayBucket[];
   conciseSamay: string;
   vadiSamvadiText: string | null;
   phoneticSearchText: string;
@@ -59,7 +67,13 @@ const SAMAY_ORDER: Record<SamayBucket, number> = {
   Afternoon: 1,
   Evening: 2,
   Night: 3,
-  Seasonal: 4,
+  Spring: 4,
+  Summer: 5,
+  Monsoon: 6,
+  Autumn: 7,
+  "Pre-Winter": 8,
+  Winter: 9,
+  Seasonal: 10,
 };
 
 interface RaagsDirectoryClientProps {
@@ -71,6 +85,26 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { enableGlur } = usePreferences();
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  const syncScrollState = useCallback(() => {
+    const next = typeof window !== "undefined" && window.scrollY > 8;
+    setIsScrolled((prev) => (prev === next ? prev : next));
+  }, []);
+
+  useLenis(() => {
+    syncScrollState();
+  });
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(syncScrollState);
+    window.addEventListener("scroll", syncScrollState, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", syncScrollState);
+    };
+  }, [syncScrollState]);
 
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -138,51 +172,63 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     [activeSamay, activeThaat, sortBy, syncUrl, withBandishesOnly]
   );
 
-  const updateThaat = (val: string) => {
-    setActiveThaat(val);
-    syncUrl({
-      q: query,
-      thaat: val,
-      samay: activeSamay,
-      sort: sortBy,
-      withBandishes: withBandishesOnly,
-    });
-  };
+  const updateThaat = useCallback(
+    (val: string) => {
+      setActiveThaat(val);
+      syncUrl({
+        q: query,
+        thaat: val,
+        samay: activeSamay,
+        sort: sortBy,
+        withBandishes: withBandishesOnly,
+      });
+    },
+    [activeSamay, query, sortBy, syncUrl, withBandishesOnly]
+  );
 
-  const updateSamay = (val: SamayFilter) => {
-    setActiveSamay(val);
-    syncUrl({
-      q: query,
-      thaat: activeThaat,
-      samay: val,
-      sort: sortBy,
-      withBandishes: withBandishesOnly,
-    });
-  };
+  const updateSamay = useCallback(
+    (val: SamayFilter) => {
+      setActiveSamay(val);
+      syncUrl({
+        q: query,
+        thaat: activeThaat,
+        samay: val,
+        sort: sortBy,
+        withBandishes: withBandishesOnly,
+      });
+    },
+    [activeThaat, query, sortBy, syncUrl, withBandishesOnly]
+  );
 
-  const updateSort = (val: SortMode) => {
-    setSortBy(val);
-    syncUrl({
-      q: query,
-      thaat: activeThaat,
-      samay: activeSamay,
-      sort: val,
-      withBandishes: withBandishesOnly,
-    });
-  };
+  const updateSort = useCallback(
+    (val: SortMode) => {
+      setSortBy(val);
+      syncUrl({
+        q: query,
+        thaat: activeThaat,
+        samay: activeSamay,
+        sort: val,
+        withBandishes: withBandishesOnly,
+      });
+    },
+    [activeSamay, activeThaat, query, syncUrl, withBandishesOnly]
+  );
 
-  const updateWithBandishes = (val: boolean) => {
-    setWithBandishesOnly(val);
-    syncUrl({
-      q: query,
-      thaat: activeThaat,
-      samay: activeSamay,
-      sort: sortBy,
-      withBandishes: val,
-    });
-  };
+  const updateWithBandishes = useCallback(
+    (val: boolean) => {
+      setWithBandishesOnly(val);
+      syncUrl({
+        q: query,
+        thaat: activeThaat,
+        samay: activeSamay,
+        sort: sortBy,
+        withBandishes: val,
+      });
+    },
+    [activeSamay, activeThaat, query, sortBy, syncUrl]
+  );
 
-  const resetAllFilters = () => {
+  const resetAllFilters = useCallback(() => {
     setQuery("");
     setActiveThaat("All");
     setActiveSamay("All");
@@ -194,9 +240,9 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
       sort: sortBy,
       withBandishes: false,
     });
-  };
+  }, [sortBy, syncUrl]);
 
-  // Power-user keyboard shortcuts: `/` focuses search, `Esc` clears or blurs
+  // Keyboard shortcuts: Ctrl+K / Cmd+K or `/` focuses search, `Esc` clears or blurs
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -206,7 +252,10 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         target?.tagName === "SELECT" ||
         target?.isContentEditable;
 
-      if (e.key === "/" && !isEditing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === "/" && !isEditing && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === "Escape" && document.activeElement === searchInputRef.current) {
@@ -228,6 +277,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
       raags.map((r) => ({
         ...r,
         samayBucket: classifySamayBucket(r.samay),
+        samayTags: classifySamayTags(r.samay),
         conciseSamay: formatConciseSamay(r.samay),
         vadiSamvadiText: formatVadiSamvadiCompact(r.vadi, r.samvadi),
         phoneticSearchText: normalizePhoneticSearch(
@@ -237,6 +287,15 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         ),
       })),
     [raags]
+  );
+
+  // Relevant Ritus present in the catalog (Spring, Summer, Monsoon, Autumn, Pre-Winter, Winter)
+  const availableRitus = useMemo(
+    () =>
+      RITU_BUCKETS.filter((ritu) =>
+        enrichedRaags.some((r) => r.samayTags.includes(ritu))
+      ),
+    [enrichedRaags]
   );
 
   // Fuse.js fuzzy + phonetic search index
@@ -305,7 +364,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         ) {
           return false;
         }
-        if (opts.samay !== "All" && r.samayBucket !== opts.samay) {
+        if (opts.samay !== "All" && !r.samayTags.includes(opts.samay)) {
           return false;
         }
         if (opts.withBandishes && r.bandishCount === 0) {
@@ -414,9 +473,14 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         map.get(r.samayBucket)?.push(r);
       }
       return SAMAY_BUCKETS.map((bucket) => ({
-        id: `raag-samay-${bucket.toLowerCase()}`,
+        id: `raag-samay-${bucket.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
         key: bucket,
-        label: bucket === "Seasonal" ? "Seasonal & Anytime" : `${bucket} Samay`,
+        label:
+          bucket === "Seasonal"
+            ? "Seasonal & Anytime"
+            : isRituBucket(bucket)
+              ? `${bucket} Ritu`
+              : `${bucket} Samay`,
         items: map.get(bucket) || [],
       })).filter((s) => s.items.length > 0);
     }
@@ -433,261 +497,403 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   const renderCard = (raag: EnrichedRaagItem) => {
     const isStub = raag.bandishCount === 0;
     const samayIcon = getSamayIcon(raag.samayBucket);
+    const raagHref = `/raag/${raag.slug}`;
+
     return (
-      <Link
+      <article
         key={raag.slug}
-        href={`/raag/${raag.slug}`}
-        className={`group p-5 bg-white dark:bg-m3-surface-container-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 transition-[transform,border-color,opacity] duration-200 ease-out hover:-translate-y-1 motion-reduce:transition-none motion-reduce:hover:translate-y-0 flex flex-col justify-between gap-4 ${FOCUS_RING} ${
+        onClick={() => router.push(raagHref)}
+        className={`group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 transition-[transform,border-color,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 flex flex-col justify-between gap-4 ${
           isStub ? "opacity-80 hover:opacity-100" : ""
         }`}
       >
-        <div className="space-y-2.5">
-          {/* Row 1: Title + Clear Bandish Count Metric */}
-          <div className="flex items-start justify-between gap-3">
-            <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors text-balance leading-snug">
-              {raag.name}
+        <div>
+          {/* Top Row: Bold Title + Quiet Bandish Count Metric (mirrors BandishCard) */}
+          <div className="flex items-start justify-between gap-3 mb-3.5">
+            <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words [overflow-wrap:anywhere]">
+              <Link
+                href={raagHref}
+                onClick={(e) => e.stopPropagation()}
+                className={`hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
+              >
+                {raag.name}
+              </Link>
             </h3>
             {raag.bandishCount > 0 ? (
-              <span className="shrink-0 whitespace-nowrap tabular-nums text-xs font-bold px-2.5 py-1 rounded-full bg-m3-primary/12 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark">
-                {raag.bandishCount} {raag.bandishCount === 1 ? "bandish" : "bandishes"}
+              <span
+                title={`${raag.bandishCount} documented ${raag.bandishCount === 1 ? "bandish" : "bandishes"}`}
+                className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400 shrink-0 pt-1 tabular-nums"
+              >
+                <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">
+                  library_music
+                </span>
+                <span className="text-xs font-semibold leading-none">{raag.bandishCount}</span>
               </span>
             ) : (
-              <span className="shrink-0 whitespace-nowrap text-xs font-medium text-gray-600 dark:text-gray-400 pt-1">
+              <span className="shrink-0 whitespace-nowrap text-xs font-medium text-gray-500 dark:text-gray-400 pt-1">
                 Reference
               </span>
             )}
           </div>
 
-          {/* Row 2: Clean Typographic Musical Fingerprint (no pill soup or height jitter) */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-700 dark:text-gray-300">
+          {/* Borderless Tinted M3 Metadata Pills (mirrors BandishCard palette & click-to-filter) */}
+          <div className="flex flex-wrap gap-2">
             {raag.thaat && (
-              <span className="font-bold text-m3-secondary dark:text-m3-secondary-dark">
-                {raag.thaat}
-              </span>
-            )}
-            {raag.thaat && (
-              <span aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-                ·
-              </span>
-            )}
-            <span
-              title={raag.samay || undefined}
-              className="inline-flex items-center gap-1 min-w-0 truncate"
-            >
-              <span
-                className="material-symbols-rounded text-[14px] text-gray-600 dark:text-gray-400 shrink-0"
-                aria-hidden="true"
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  updateThaat(activeThaat === raag.thaat ? "All" : raag.thaat!);
+                }}
+                className={`bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
               >
+                {raag.thaat}
+              </button>
+            )}
+            <button
+              type="button"
+              title={raag.samay || undefined}
+              onClick={(e) => {
+                e.stopPropagation();
+                updateSamay(activeSamay === raag.samayBucket ? "All" : raag.samayBucket);
+              }}
+              className={`inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95 max-w-full cursor-pointer ${FOCUS_RING}`}
+            >
+              <span className="material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">
                 {samayIcon}
               </span>
               <span className="truncate">{raag.conciseSamay}</span>
-            </span>
+            </button>
             {raag.angNames.length > 0 && (
-              <>
-                <span aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-                  ·
-                </span>
-                <span className="font-semibold text-m3-primary dark:text-m3-primary-dark whitespace-nowrap">
-                  {raag.angNames.length} {raag.angNames.length === 1 ? "Ang" : "Angs"}
-                </span>
-              </>
+              <span className="bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide whitespace-nowrap">
+                {raag.angNames.length} {raag.angNames.length === 1 ? "Ang" : "Angs"}
+              </span>
+            )}
+            {raag.vadiSamvadiText && (
+              <span className="bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide truncate max-w-full">
+                {raag.vadiSamvadiText}
+              </span>
             )}
           </div>
         </div>
 
-        {/* Row 3: Complete Vadi / Samvadi Polarity + Subtle Hover Arrow */}
-        <div className="flex items-center justify-between gap-2 pt-3 border-t border-m3-surface-high/60 dark:border-m3-surface-high-dark/80 text-xs text-gray-600 dark:text-gray-400">
-          <span className="font-medium truncate">
-            {raag.vadiSamvadiText || "Grammar documented"}
-          </span>
+        {/* Hover Reveal Link (mirrors "Read Full Bandish →" on BandishCard) */}
+        <Link
+          href={raagHref}
+          onClick={(e) => e.stopPropagation()}
+          className={`group/link pt-1 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity duration-200 w-fit rounded-lg ${FOCUS_RING}`}
+        >
+          <span className="group-hover/link:underline">Explore Raag</span>
           <span
-            className="material-symbols-rounded text-base text-gray-400 dark:text-gray-500 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 shrink-0"
+            className="material-symbols-rounded text-[1.15rem] ml-1 transition-transform duration-200 group-hover/link:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0"
             aria-hidden="true"
           >
             arrow_forward
           </span>
-        </div>
-      </Link>
+        </Link>
+      </article>
     );
   };
 
   return (
-    <div id="raags-directory-top" className="space-y-6">
-      {/* Compact Hindustani-First Filter Toolbar (zero 11-pill choice wall, mobile-slim) */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-3xl p-4 sm:p-5 space-y-3.5 animate-page-enter animate-page-delay-2">
-        <div className="flex flex-col sm:flex-row gap-3">
-          {/* Search Input (16px on mobile to prevent iOS zoom, explicit 44px Clear button, `/` shortcut) */}
-          <div className="relative flex-1">
-            <span
-              className="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-xl pointer-events-none"
-              aria-hidden="true"
-            >
-              search
-            </span>
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={query}
-              onChange={(e) => updateQuery(e.target.value)}
-              aria-label="Search raags by name, thaat, samay, vadi, or ang"
-              placeholder="Search raag, thaat, time, or ang..."
-              className={`w-full min-h-[44px] pl-11 pr-11 py-2 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium [&::-webkit-search-cancel-button]:hidden ${FOCUS_RING}`}
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => {
-                  updateQuery("");
-                  searchInputRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className={`absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] rounded-full inline-flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:scale-105 active:scale-95 transition-[transform,background-color,color] duration-150 ease-out motion-reduce:transition-none motion-reduce:transform-none cursor-pointer ${FOCUS_RING}`}
-              >
-                <span className="material-symbols-rounded text-lg" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            ) : (
-              <kbd
-                aria-hidden="true"
-                className="hidden sm:inline-flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md text-xs font-mono font-semibold text-gray-500 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark pointer-events-none"
-              >
-                /
-              </kbd>
-            )}
-          </div>
-
-          {/* Sort Mode (radiogroup with arrow keys, full width on mobile) */}
-          <SegmentedControl<SortMode>
-            ariaLabel="Sort raags"
-            role="radiogroup"
-            size="sm"
-            surface="surface"
-            className="w-full sm:w-auto shrink-0"
-            buttonClassName="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[38px] px-3.5"
-            value={sortBy}
-            onChange={updateSort}
-            options={[
-              { value: "name", label: "A–Z" },
-              { value: "count", label: "Most Bandishes" },
-              { value: "samay", label: "By Samay" },
-            ]}
-          />
-        </div>
-
-        {/* Row 2: Samay (Time of Day) + Count-Aware Thaat Selector + With Bandishes Toggle */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* 4-Period Samay Filter + Live "Now" Shortcut */}
+    <div className="w-full">
+      {/* --- STICKY SEARCH & FILTER HEADER WITH COMPRESSED 6-OCTAVE PROGRESSIVE GLUR --- */}
+      <div className="sticky top-0 z-40 mb-4 md:mb-6">
+        {enableGlur ? (
           <div
-            role="group"
-            aria-label="Filter by Time of Day (Samay)"
-            className="flex items-center gap-1 max-w-full overflow-x-auto no-scrollbar py-0.5"
+            aria-hidden="true"
+            className={`absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] md:h-[calc(100%+2.75rem)] pointer-events-none z-0 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+              isScrolled ? "opacity-100" : "opacity-0"
+            }`}
           >
-            {(["All", "Morning", "Afternoon", "Evening", "Night"] as const).map((period) => {
-              const active = activeSamay === period;
-              const isNow = currentSamay === period;
-              return (
-                <button
-                  key={period}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => updateSamay(period)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
-                    active
-                      ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 hover:bg-m3-primary/90 dark:hover:bg-m3-primary-dark/90"
-                      : "bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border border-m3-surface-high dark:border-m3-surface-high-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 hover:text-gray-900 dark:hover:text-white"
-                  }`}
+            <div className="absolute inset-0 bg-gradient-to-b from-m3-surface-container/68 from-62% via-m3-surface-container/24 via-82% to-transparent dark:from-m3-surface-dark/72 dark:from-62% dark:via-m3-surface-dark/26 dark:via-82% dark:to-transparent" />
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(1.5px)",
+                WebkitBackdropFilter: "blur(1.5px)",
+                maskImage: "linear-gradient(to bottom, black 93%, transparent 100%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 93%, transparent 100%)",
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(3px)",
+                WebkitBackdropFilter: "blur(3px)",
+                maskImage: "linear-gradient(to bottom, black 87%, transparent 94%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 87%, transparent 94%)",
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(6px)",
+                WebkitBackdropFilter: "blur(6px)",
+                maskImage: "linear-gradient(to bottom, black 81%, transparent 89%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 81%, transparent 89%)",
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(12px)",
+                WebkitBackdropFilter: "blur(12px)",
+                maskImage: "linear-gradient(to bottom, black 75%, transparent 83%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 75%, transparent 83%)",
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(22px)",
+                WebkitBackdropFilter: "blur(22px)",
+                maskImage: "linear-gradient(to bottom, black 68%, transparent 77%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 68%, transparent 77%)",
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: "blur(36px)",
+                WebkitBackdropFilter: "blur(36px)",
+                maskImage: "linear-gradient(to bottom, black 60%, transparent 70%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 60%, transparent 70%)",
+              }}
+            />
+          </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className={`absolute inset-0 pointer-events-none z-0 bg-m3-surface-container dark:bg-m3-surface-dark border-b border-m3-surface-high/30 dark:border-m3-surface-high-dark/40 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+              isScrolled ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        )}
+
+        <div className="relative z-10 pt-3 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24">
+          <div className="flex flex-col gap-2.5 md:gap-3">
+            {/* Row 1: Back Button + Pill Search Input + Circular Raag Terms Guide Button */}
+            <div className="flex flex-row items-center gap-2 md:gap-3 px-1 md:px-2">
+              <Link
+                href="/"
+                aria-label="Return to Bandish Wiki home"
+                title="Return to Welcome Overview"
+                className={`group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0 ${FOCUS_RING}`}
+              >
+                <span
+                  className="material-symbols-rounded text-[1.3rem] transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+                  aria-hidden="true"
                 >
-                  {isNow && (
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        active
-                          ? "bg-white dark:bg-gray-950"
-                          : "bg-m3-tertiary dark:bg-m3-tertiary-dark"
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>{period === "All" ? "All Times" : period}</span>
-                  {isNow && (
-                    <span className="text-xs opacity-85 font-semibold hidden sm:inline">
-                      Now
+                  arrow_back
+                </span>
+              </Link>
+
+              <div className="relative flex-1 group transition-all duration-300">
+                <div className="absolute inset-y-0 left-0 flex items-center pl-4 md:pl-5 pointer-events-none z-10">
+                  <span
+                    className="material-symbols-rounded transition-colors duration-300 text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark text-xl"
+                    aria-hidden="true"
+                  >
+                    search
+                  </span>
+                </div>
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  value={query}
+                  onChange={(e) => updateQuery(e.target.value)}
+                  aria-label="Search raags by name, thaat, samay, vadi, or ang"
+                  placeholder="Search raag, thaat, time, or ang... (Ctrl+K)"
+                  className="w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3.25rem] md:pl-[3.75rem] pr-12 py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden"
+                />
+                {query.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateQuery("");
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search query"
+                    className="absolute inset-y-0 right-1.5 my-auto w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                  >
+                    <span className="material-symbols-rounded text-xl" aria-hidden="true">
+                      close
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 sm:ml-auto w-full sm:w-auto">
-            {/* Count-Aware Thaat Selector (1 Tab stop instead of 11-pill choice wall) */}
-            {thaatOptions.length > 1 && (
-              <div className="relative flex-1 sm:flex-initial min-w-[155px]">
-                <label htmlFor="raags-thaat-select" className="sr-only">
-                  Filter by Scale Family (Thaat)
-                </label>
-                <select
-                  id="raags-thaat-select"
-                  value={activeThaat}
-                  onChange={(e) => updateThaat(e.target.value)}
-                  className={`w-full sm:w-auto min-h-[44px] sm:min-h-[36px] pl-3.5 pr-8 py-1.5 rounded-full text-base sm:text-xs font-bold bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING}`}
-                >
-                  <option value="All">All Thaats ({enrichedRaags.length})</option>
-                  {thaatOptions.map(([thaatName, count]) => (
-                    <option key={thaatName} value={thaatName}>
-                      {thaatName} Thaat ({count})
-                    </option>
-                  ))}
-                </select>
+                  </button>
+                )}
               </div>
-            )}
 
-            {/* With Bandishes Repertoire Toggle */}
-            <button
-              type="button"
-              aria-pressed={withBandishesOnly}
-              onClick={() => updateWithBandishes(!withBandishesOnly)}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer shrink-0 tabular-nums ${BUTTON_MOTION} ${FOCUS_RING} ${
-                withBandishesOnly
-                  ? "bg-m3-secondary dark:bg-m3-secondary-dark text-white dark:text-gray-950 hover:bg-m3-secondary/90 dark:hover:bg-m3-secondary-dark/90"
-                  : "bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 border border-m3-surface-high dark:border-m3-surface-high-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60 hover:text-gray-900 dark:hover:text-white"
-              }`}
-            >
-              <span className="material-symbols-rounded text-sm" aria-hidden="true">
-                library_music
-              </span>
-              <span>With bandishes ({populatedCount})</span>
-            </button>
+              <RaagTermsGuideButton variant="icon" />
+            </div>
+
+            {/* Row 2: Distilled Summary + Facet Controls + Sort SegmentedControl (open, borderless) */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-2 pt-0.5 text-xs md:text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <p
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  className="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+                >
+                  <span className="font-bold text-gray-900 dark:text-white">
+                    {filteredRaags.length}
+                  </span>{" "}
+                  raag{filteredRaags.length !== 1 ? "s" : ""}
+                  <span className="mx-2 opacity-30">·</span>
+                  <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
+                  with bandishes
+                </p>
+
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  {/* With Bandishes Switch Pill (matches Bandish Search Page Favorites switch) */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={withBandishesOnly}
+                    onClick={() => updateWithBandishes(!withBandishesOnly)}
+                    className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
+                      withBandishesOnly
+                        ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
+                        : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
+                    }`}
+                  >
+                    <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
+                      library_music
+                    </span>
+                    <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
+                  </button>
+
+                  {/* Count-Aware Thaat Selector */}
+                  {thaatOptions.length > 1 && (
+                    <div className="relative flex-1 sm:flex-initial min-w-0">
+                      <label htmlFor="raags-thaat-select" className="sr-only">
+                        Filter by Scale Family (Thaat)
+                      </label>
+                      <select
+                        id="raags-thaat-select"
+                        value={activeThaat}
+                        onChange={(e) => updateThaat(e.target.value)}
+                        className={`w-full sm:w-auto h-8 pl-3 pr-7 rounded-full text-xs font-bold bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
+                      >
+                        <option value="All">All Thaats ({enrichedRaags.length})</option>
+                        {thaatOptions.map(([thaatName, count]) => (
+                          <option key={thaatName} value={thaatName}>
+                            {thaatName} Thaat ({count})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Sort Mode SegmentedControl */}
+              <SegmentedControl<SortMode>
+                ariaLabel="Sort raags"
+                role="radiogroup"
+                size="sm"
+                surface="container"
+                className="w-full sm:w-auto shrink-0"
+                buttonClassName="flex-1 sm:flex-initial min-h-[36px] sm:min-h-[32px] px-3"
+                value={sortBy}
+                onChange={updateSort}
+                options={[
+                  { value: "name", label: "A–Z" },
+                  { value: "count", label: "Most Bandishes" },
+                  { value: "samay", label: "By Samay" },
+                ]}
+              />
+            </div>
+
+            {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+              <div
+                role="group"
+                aria-label="Filter by Time of Day (Samay) and Season (Ritu)"
+                className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar py-0.5"
+              >
+                {(["All", ...PRAHAR_BUCKETS] as const).map((period) => {
+                  const active = activeSamay === period;
+                  const isNow = currentSamay === period;
+                  return (
+                    <button
+                      key={period}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => updateSamay(period)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                        active
+                          ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                          : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {isNow && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            active
+                              ? "bg-white dark:bg-gray-950"
+                              : "bg-m3-tertiary dark:bg-m3-tertiary-dark"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{period === "All" ? "All Times" : period}</span>
+                      {isNow && (
+                        <span className="text-[11px] opacity-85 font-semibold hidden sm:inline">
+                          Now
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {availableRitus.length > 0 && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
+                    />
+                    {availableRitus.map((ritu) => {
+                      const active = activeSamay === ritu;
+                      return (
+                        <button
+                          key={ritu}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updateSamay(active ? "All" : ritu)}
+                          className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                            active
+                              ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                              : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
+                          }`}
+                        >
+                          <span
+                            className="material-symbols-rounded text-[14px] shrink-0"
+                            aria-hidden="true"
+                          >
+                            {getSamayIcon(ritu)}
+                          </span>
+                          <span>{ritu}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className={`text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-1 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
-
-      {/* Live Status Bar + A–Z Jump Strip */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <p
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 tabular-nums"
-          >
-            Showing {filteredRaags.length} of {enrichedRaags.length} Raags
-            {activeSamay !== "All" ? ` · ${activeSamay} Samay` : ""}
-            {activeThaat !== "All" ? ` · ${activeThaat} Thaat` : ""}
-          </p>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className={`group inline-flex items-center gap-1 min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/12 dark:hover:bg-m3-primary-dark/18 cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING}`}
-            >
-              <span className="material-symbols-rounded text-sm transition-transform duration-200 group-hover:-rotate-45 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true">
-                restart_alt
-              </span>
-              <span>Reset filters</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -703,112 +909,117 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         />
       )}
 
-      {/* Results Grid or Diagnostic Empty State */}
-      {filteredRaags.length === 0 ? (
-        <div className="p-10 sm:p-12 rounded-3xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
-          <span
-            className="material-symbols-rounded text-4xl text-gray-500 dark:text-gray-400"
-            aria-hidden="true"
-          >
-            search_off
-          </span>
-          <div className="space-y-1">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-              No raags match
-              {query.trim() ? ` “${query.trim()}”` : " your current filters"}
-              {activeThaat !== "All" ? ` in ${activeThaat} Thaat` : ""}
-              {activeSamay !== "All" ? ` (${activeSamay} Samay)` : ""}
-            </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-300 max-w-md mx-auto">
-              Try relaxing a filter below or checking another spelling.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-            {recoveryOptions && recoveryOptions.withoutThaat > 0 && (
-              <button
-                type="button"
-                onClick={() => updateThaat("All")}
-                className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark hover:bg-m3-primary/90 dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-950 text-xs font-bold cursor-pointer tabular-nums ${BUTTON_MOTION} ${FOCUS_RING}`}
-              >
-                Search across all Thaats ({recoveryOptions.withoutThaat} matches)
-              </button>
-            )}
-            {recoveryOptions && recoveryOptions.withoutSamay > 0 && (
-              <button
-                type="button"
-                onClick={() => updateSamay("All")}
-                className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full bg-m3-primary/12 dark:bg-m3-primary-dark/15 hover:bg-m3-primary/20 dark:hover:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark text-xs font-bold cursor-pointer tabular-nums ${BUTTON_MOTION} ${FOCUS_RING}`}
-              >
-                Show all times of day ({recoveryOptions.withoutSamay} matches)
-              </button>
-            )}
-            {recoveryOptions && recoveryOptions.includingStubs > 0 && (
-              <button
-                type="button"
-                onClick={() => updateWithBandishes(false)}
-                className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full bg-m3-secondary/12 dark:bg-m3-secondary-dark/15 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark text-xs font-bold cursor-pointer tabular-nums ${BUTTON_MOTION} ${FOCUS_RING}`}
-              >
-                Include reference-only raags ({recoveryOptions.includingStubs} matches)
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING}`}
+      {/* --- RAAG DIRECTORY GRID (aligned width & spacing with Bandish Search Page) --- */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pb-10">
+        {filteredRaags.length === 0 ? (
+          <div className="p-10 sm:p-12 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
+            <span
+              className="material-symbols-rounded text-4xl text-gray-500 dark:text-gray-400"
+              aria-hidden="true"
             >
-              Show all {enrichedRaags.length} raags
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div
-          className={`space-y-9 ${
-            showLetterGrouping && groupedSections.length > 3 ? "pr-8 sm:pr-10 xl:pr-0" : ""
-          }`}
-        >
-          {groupedSections.map((section) => (
-            <section key={section.id} id={section.id} className="scroll-mt-24 space-y-4">
-              {section.label && (
-                <div className="flex items-center gap-3">
-                  <h2 className="text-sm font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark shrink-0">
-                    {section.label}
-                  </h2>
-                  <div className="h-px flex-1 bg-m3-surface-high dark:bg-m3-surface-high-dark" />
-                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums shrink-0">
-                    {section.items.length}
-                  </span>
-                </div>
+              search_off
+            </span>
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                No raags match
+                {query.trim() ? ` “${query.trim()}”` : " your current filters"}
+                {activeThaat !== "All" ? ` in ${activeThaat} Thaat` : ""}
+                {activeSamay !== "All" ? ` (${activeSamay} Samay)` : ""}
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-300 max-w-md mx-auto">
+                Try relaxing a filter below or checking another spelling.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              {recoveryOptions && recoveryOptions.withoutThaat > 0 && (
+                <button
+                  type="button"
+                  onClick={() => updateThaat("All")}
+                  className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark hover:bg-m3-primary/90 dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-950 text-xs font-bold cursor-pointer tabular-nums ${BUTTON_MOTION} ${FOCUS_RING}`}
+                >
+                  Search across all Thaats ({recoveryOptions.withoutThaat} matches)
+                </button>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-                {section.items.map(renderCard)}
-              </div>
-            </section>
-          ))}
-
-          {/* Quiet Directory Footer: Back to Top + Community Contribution */}
-          <footer className="pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400">
-            <p className="leading-relaxed">
-              Missing a rare raag or bandish?{" "}
-              <Link
-                href="/editor"
-                className={`font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap ${FOCUS_RING}`}
+              {recoveryOptions && recoveryOptions.withoutSamay > 0 && (
+                <button
+                  type="button"
+                  onClick={() => updateSamay("All")}
+                  className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full bg-m3-primary/12 dark:bg-m3-primary-dark/15 hover:bg-m3-primary/20 dark:hover:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark text-xs font-bold cursor-pointer tabular-nums ${BUTTON_MOTION} ${FOCUS_RING}`}
+                >
+                  Show all times of day ({recoveryOptions.withoutSamay} matches)
+                </button>
+              )}
+              {recoveryOptions && recoveryOptions.includingStubs > 0 && (
+                <button
+                  type="button"
+                  onClick={() => updateWithBandishes(false)}
+                  className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full bg-m3-secondary/12 dark:bg-m3-secondary-dark/15 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark text-xs font-bold cursor-pointer tabular-nums ${BUTTON_MOTION} ${FOCUS_RING}`}
+                >
+                  Include reference-only raags ({recoveryOptions.includingStubs} matches)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className={`inline-flex items-center min-h-[44px] px-5 py-2 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING}`}
               >
-                Contribute to the archive&nbsp;→
-              </Link>
-            </p>
-            <a
-              href="#raags-directory-top"
-              className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 text-gray-800 dark:text-gray-200 font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
-            >
-              <span className="material-symbols-rounded text-base transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true">
-                arrow_upward
-              </span>
-              <span>Back to top</span>
-            </a>
-          </footer>
-        </div>
-      )}
+                Show all {enrichedRaags.length} raags
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`space-y-9 ${
+              showLetterGrouping && groupedSections.length > 3 ? "pr-8 sm:pr-10 xl:pr-0" : ""
+            }`}
+          >
+            {groupedSections.map((section) => (
+              <section key={section.id} id={section.id} className="scroll-mt-48 sm:scroll-mt-44 space-y-4">
+                {section.label && (
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-sm font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark shrink-0">
+                      {section.label}
+                    </h2>
+                    <div className="h-px flex-1 bg-m3-surface-high dark:bg-m3-surface-high-dark" />
+                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums shrink-0">
+                      {section.items.length}
+                    </span>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {section.items.map(renderCard)}
+                </div>
+              </section>
+            ))}
+
+            {/* Quiet Directory Footer: Back to Top + Community Contribution */}
+            <footer className="pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400">
+              <p className="leading-relaxed">
+                Missing a rare raag or bandish?{" "}
+                <Link
+                  href="/editor"
+                  className={`font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap ${FOCUS_RING}`}
+                >
+                  Contribute to the archive&nbsp;→
+                </Link>
+              </p>
+              <a
+                href="#raags-directory-top"
+                className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 text-gray-800 dark:text-gray-200 font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
+              >
+                <span
+                  className="material-symbols-rounded text-base transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+                  aria-hidden="true"
+                >
+                  arrow_upward
+                </span>
+                <span>Back to top</span>
+              </a>
+            </footer>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

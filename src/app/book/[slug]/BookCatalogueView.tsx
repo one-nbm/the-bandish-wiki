@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useCallback, useEffect, useDeferredValue } from "react";
 import { BandishCard } from "@/components/BandishCard";
+import { parseTaalList, taalMatchesFilter } from "@/utils/traditionFormatters";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { getUserRole, UserRole } from "@/app/actions";
@@ -181,7 +182,9 @@ export function BookCatalogueView({
     const set = new Set<string>();
     bandishes.forEach((b) => {
       if (!isAdmin && b.is_published === false) return;
-      if (b.taal) set.add(b.taal);
+      for (const token of parseTaalList(b.taal)) {
+        set.add(token);
+      }
     });
     return Array.from(set).sort();
   }, [bandishes, isAdmin]);
@@ -227,7 +230,7 @@ export function BookCatalogueView({
       if (activeRaag && b.raag !== activeRaag) return false;
 
       // 3. Taal Filter
-      if (activeTaal && b.taal !== activeTaal) return false;
+      if (activeTaal && !taalMatchesFilter(b.taal, activeTaal)) return false;
 
       // 4. Composer Filter
       if (activeComposer && b.composer !== activeComposer) return false;

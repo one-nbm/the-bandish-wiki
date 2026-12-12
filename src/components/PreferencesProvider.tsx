@@ -562,16 +562,15 @@ export function GlobalSettingsButton() {
       aria-haspopup="dialog"
       aria-expanded={isSettingsOpen}
       title="Preferences (Ctrl+,)"
-      className={`min-w-[44px] min-h-[44px] sm:px-3.5 rounded-full inline-flex items-center justify-center gap-1.5 border transition-all duration-200 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
+      className={`w-11 h-11 rounded-full inline-flex items-center justify-center border transition-all duration-200 hover:scale-[1.04] active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
         isSettingsOpen
           ? "opacity-0 scale-90 pointer-events-none bg-m3-primary/15 dark:bg-m3-primary-dark/20 border-m3-primary/45 dark:border-m3-primary-dark/45 text-m3-primary dark:text-m3-primary-dark"
           : "opacity-100 scale-100 bg-m3-primary/5 dark:bg-m3-primary-dark/10 border-m3-primary/20 dark:border-m3-primary-dark/20 text-gray-800 dark:text-gray-100 hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/20 hover:text-m3-primary dark:hover:text-m3-primary-dark"
       }`}
     >
-      <span aria-hidden="true" className="material-symbols-rounded text-lg">
+      <span aria-hidden="true" className="material-symbols-rounded text-[1.25rem]">
         tune
       </span>
-      <span className="hidden md:inline text-xs font-bold">Preferences</span>
     </button>
   );
 }

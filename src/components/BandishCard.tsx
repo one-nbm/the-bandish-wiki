@@ -1,6 +1,7 @@
 import React, { memo, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { parseTaalList } from "@/utils/traditionFormatters";
 import { useRouter } from "next/navigation";
 
 export const BandishCard = memo(({
@@ -52,7 +53,10 @@ export const BandishCard = memo(({
         ref={cardRef}
         onClick={handleClick}
         data-bandish-id={bandish.id}
-        className="bandish-card group relative bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-gray-100 dark:border-m3-surface-high-dark flex flex-col cursor-pointer overflow-hidden min-w-0"
+        aria-hidden={isSelected || undefined}
+        className={`bandish-card group relative bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark flex flex-col cursor-pointer overflow-hidden min-w-0 transition-opacity duration-200 ${
+          isSelected ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
       >
         {/* Top Right Action Icons */}
         <div className="absolute top-5 right-5 z-10 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -137,15 +141,19 @@ export const BandishCard = memo(({
           >
             {bandish.raag}
             {bandish.raag_ang && (
-              <span className="ml-1.5 font-semibold opacity-80">? {bandish.raag_ang}</span>
+              <span className="ml-1.5 font-semibold opacity-80">· {bandish.raag_ang}</span>
             )}
           </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onToggleFilter("taal", bandish.taal); }}
-            className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95"
-          >
-            {bandish.taal}
-          </button>
+          {parseTaalList(bandish.taal).map((taalItem, i) => (
+            <button
+              key={`taal-${i}`}
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onToggleFilter("taal", taalItem); }}
+              className="bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95"
+            >
+              {taalItem}
+            </button>
+          ))}
           {bandish.lay?.map((l: string, i: number) => (
             <button
               key={`lay-${i}`}

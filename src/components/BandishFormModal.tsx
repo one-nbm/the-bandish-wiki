@@ -24,9 +24,12 @@ import {
   submitBandishEdit,
 } from "@/app/actions";
 import {
+  CANONICAL_LAY_PRESETS,
+  CANONICAL_TAALS,
   normalizeTradition,
   normalizeLayArray,
   normalizeTaal,
+  parseTaalList,
 } from "@/utils/traditionFormatters";
 import {
   cleanDevanagariLyrics,
@@ -136,6 +139,8 @@ export default function BandishFormModal({
   const [formComposer, setFormComposer] = useState("");
   const [formTradition, setFormTradition] = useState("");
   const [formBook, setFormBook] = useState("");
+  const [formSourcePage, setFormSourcePage] = useState("");
+  const [formScanImageUrl, setFormScanImageUrl] = useState<string | null>(null);
   const [formEnglish, setFormEnglish] = useState("");
   const [formDevanagari, setFormDevanagari] = useState("");
   const [formIsPublished, setFormIsPublished] = useState(true);
@@ -228,21 +233,23 @@ export default function BandishFormModal({
     [allBooks, defaultBooks]
   );
 
-  const taalSuggestions = useMemo(
-    () =>
-      allTaals.length > 0
-        ? allTaals
-        : ["Tintaal", "Ektaal", "Jhaptaal", "Rupak", "Tilwada", "Jhoomra", "Ada Chautaal", "Keherwa", "Dadra"],
-    [allTaals]
-  );
+  const taalSuggestions = useMemo(() => {
+    const set = new Set<string>(CANONICAL_TAALS);
+    for (const raw of allTaals) {
+      for (const token of parseTaalList(raw)) {
+        set.add(token);
+      }
+    }
+    return Array.from(set).sort();
+  }, [allTaals]);
 
-  const laySuggestions = useMemo(
-    () =>
-      allLays.length > 0
-        ? allLays
-        : ["Vilambit", "Madhyalay", "Drut", "Ati Drut"],
-    [allLays]
-  );
+  const laySuggestions = useMemo(() => {
+    const set = new Set<string>(CANONICAL_LAY_PRESETS);
+    for (const item of normalizeLayArray(allLays)) {
+      set.add(item);
+    }
+    return Array.from(set);
+  }, [allLays]);
 
   // Initialize form state whenever opening or switching target bandish / initialVersionId
   useEffect(() => {
@@ -268,6 +275,8 @@ export default function BandishFormModal({
             : bandish.tradition || ""
         );
         setFormBook(bandish.book || "");
+        setFormSourcePage(bandish.source_page || "");
+        setFormScanImageUrl(bandish.scan_image_url || null);
         setFormEnglish(bandish.lyrics?.english || "");
         setFormDevanagari(bandish.lyrics?.devanagari || "");
         setFormIsPublished(bandish.is_published !== false);
@@ -307,6 +316,8 @@ export default function BandishFormModal({
         setFormComposer("");
         setFormTradition("");
         setFormBook("");
+        setFormSourcePage("");
+        setFormScanImageUrl(null);
         setFormEnglish("");
         setFormDevanagari("");
         setFormIsPublished(true);
@@ -374,6 +385,115 @@ export default function BandishFormModal({
     if (!window.confirm(`Remove "${label}" from this bandish?`)) return;
     setFormVersions((prev) => prev.filter((v) => v.id !== activeAltVersion.id));
     setActiveVersionTab("primary");
+  };
+
+  const handleMakeActiveVersionPrimary = () => {
+    if (!activeAltVersion) return;
+
+    const promotedDev = (activeAltVersion.devanagari || "").trim();
+    const promotedEng =
+      (activeAltVersion.english || "").trim() ||
+      (promotedDev ? transliterateDevanagari(promotedDev) : "");
+
+    if (!promotedDev && !promotedEng) {
+      showToast({
+        message: "Add Devanagari or English lyrics to this version before making it Primary.",
+        type: "error",
+      });
+      return;
+    }
+
+    const oldPrimaryBook = formBook.trim() && formBook.trim() !== "N/A" ? formBook.trim() : "";
+    const oldPrimaryPage = formSourcePage.trim();
+    const oldPrimaryTrad = formTradition.trim();
+    const oldPrimaryHasLyrics = Boolean(formDevanagari.trim() || formEnglish.trim());
+
+    const demotedLabel = oldPrimaryBook
+      ? oldPrimaryPage
+        ? `${oldPrimaryBook} (${oldPrimaryPage})`
+        : oldPrimaryBook
+      : oldPrimaryTrad &&
+          !["n/a", "traditional", "unknown"].includes(oldPrimaryTrad.toLowerCase())
+        ? `${oldPrimaryTrad} Gharana`
+        : "Previous Primary Version";
+
+    const altTaal = (activeAltVersion.taal || "").trim();
+    const altLay = Array.isArray(activeAltVersion.lay)
+      ? activeAltVersion.lay.filter((x) => x && x.trim())
+      : [];
+    const altComposer = (activeAltVersion.composer || "").trim();
+    const altTradition = (activeAltVersion.tradition || "").trim();
+    const altBook =
+      (activeAltVersion.source_book || "").trim() &&
+      (activeAltVersion.source_book || "").trim() !== "N/A"
+        ? (activeAltVersion.source_book || "").trim()
+        : "";
+    const altSourcePage = (activeAltVersion.source_page || "").trim();
+    const altScanUrl = activeAltVersion.scan_image_url || null;
+    const altSourceType: "human" | "ocr" =
+      activeAltVersion.source_type === "ocr" ? "ocr" : "human";
+
+    const nextPrimaryTaal = altTaal || formTaal;
+    const nextPrimaryLay = altLay.length > 0 ? altLay.join(", ") : formLay;
+    const nextPrimaryComposer = altComposer || formComposer;
+    const nextPrimaryTradition = altTradition || formTradition;
+
+    const demotedOldPrimary: BandishLyricVersion = {
+      id: activeAltVersion.id,
+      label: demotedLabel,
+      devanagari: formDevanagari.trim() || null,
+      english: formEnglish.trim() || null,
+      taal:
+        formTaal.trim() && formTaal.trim().toLowerCase() !== nextPrimaryTaal.trim().toLowerCase()
+          ? formTaal.trim()
+          : null,
+      lay:
+        formLay.trim() && formLay.trim().toLowerCase() !== nextPrimaryLay.trim().toLowerCase()
+          ? normalizeLayArray(formLay)
+          : null,
+      composer:
+        formComposer.trim() &&
+        formComposer.trim().toLowerCase() !== nextPrimaryComposer.trim().toLowerCase()
+          ? formComposer.trim()
+          : null,
+      tradition:
+        oldPrimaryTrad &&
+        oldPrimaryTrad.toLowerCase() !== nextPrimaryTradition.trim().toLowerCase()
+          ? oldPrimaryTrad
+          : null,
+      source_book: oldPrimaryBook || null,
+      source_page: oldPrimaryPage || null,
+      source_type: formSourceType,
+      scan_image_url: formScanImageUrl,
+      notes: null,
+      contributor: bandish?.contributor || contributorName,
+    };
+
+    // Promote selected alternate version into Primary fields
+    setFormDevanagari(promotedDev);
+    setFormEnglish(promotedEng);
+    setFormTaal(nextPrimaryTaal);
+    setFormLay(nextPrimaryLay);
+    setFormComposer(nextPrimaryComposer);
+    setFormTradition(nextPrimaryTradition);
+    setFormBook(altBook);
+    setFormSourcePage(altSourcePage);
+    setFormScanImageUrl(altScanUrl);
+    setFormSourceType(altSourceType);
+
+    // Replace the promoted alt version with the demoted Primary (or drop if old Primary was blank)
+    setFormVersions((prev) =>
+      oldPrimaryHasLyrics
+        ? prev.map((v) => (v.id === activeAltVersion.id ? demotedOldPrimary : v))
+        : prev.filter((v) => v.id !== activeAltVersion.id)
+    );
+    setActiveVersionTab("primary");
+
+    const promotedName = activeAltVersion.label?.trim() || "Alternate version";
+    showToast({
+      type: "success",
+      message: `Swapped "${promotedName}" to Primary Version. Click Save Changes to apply.`,
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -460,6 +580,8 @@ export default function BandishFormModal({
       composer: formComposer.trim() || "unknown",
       tradition: normalizeTradition(formTradition),
       book: formBook.trim() && formBook.trim() !== "N/A" ? formBook.trim() : null,
+      source_page: formSourcePage.trim() || null,
+      scan_image_url: formScanImageUrl || null,
       is_published: formIsPublished,
       source_type: formSourceType,
       lyrics: {
@@ -718,18 +840,21 @@ export default function BandishFormModal({
                       ]}
                     />
                     <FormCombobox
-                      label="Taal"
+                      label="Taal (Comma Separated)"
                       value={formTaal}
                       onChange={setFormTaal}
                       suggestions={taalSuggestions}
-                      placeholder="e.g. Tintaal"
+                      placeholder="e.g. Tintaal, Ektaal"
                       required
+                      isMulti
                       quickPills={[
                         "Tintaal",
                         "Ektaal",
                         "Jhaptaal",
                         "Rupak",
                         "Tilwada",
+                        "Ada Chautaal",
+                        "Jhoomra",
                         "Keherwa",
                         "Dadra",
                       ]}
@@ -739,9 +864,9 @@ export default function BandishFormModal({
                       value={formLay}
                       onChange={setFormLay}
                       suggestions={laySuggestions}
-                      placeholder="e.g. Vilambit, Drut"
+                      placeholder="e.g. Vilambit, Dheema, Madhyalay, Drut"
                       isMulti
-                      quickPills={["Vilambit", "Madhya", "Drut", "Ati Drut"]}
+                      quickPills={[...CANONICAL_LAY_PRESETS]}
                     />
                     <FormCombobox
                       label="Composer"
@@ -962,21 +1087,36 @@ export default function BandishFormModal({
                         overrides below.
                       </p>
                     </div>
-                    {userRole === "admin" && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={handleRemoveActiveVersion}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-xs font-bold bg-m3-error/10 dark:bg-m3-error-dark/15 text-m3-error dark:text-m3-error-dark border border-m3-error/30 hover:opacity-85 cursor-pointer"
+                        onClick={handleMakeActiveVersionPrimary}
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-xs font-bold bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 hover:opacity-90 active:scale-95 transition-all duration-150 cursor-pointer"
                       >
                         <span
                           className="material-symbols-rounded text-base"
                           aria-hidden="true"
                         >
-                          delete
+                          swap_vert
                         </span>
-                        <span>Remove Version</span>
+                        <span>Make Primary</span>
                       </button>
-                    )}
+                      {userRole === "admin" && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveActiveVersion}
+                          className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-xs font-bold bg-m3-error/10 dark:bg-m3-error-dark/15 text-m3-error dark:text-m3-error-dark border border-m3-error/30 hover:opacity-85 active:scale-95 transition-all duration-150 cursor-pointer"
+                        >
+                          <span
+                            className="material-symbols-rounded text-base"
+                            aria-hidden="true"
+                          >
+                            delete
+                          </span>
+                          <span>Remove Version</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Version Label */}
@@ -1033,13 +1173,14 @@ export default function BandishFormModal({
                     </div>
 
                     <FormCombobox
-                      label="Taal Override (Optional)"
+                      label="Taal Override (Optional, Comma Separated)"
                       value={activeAltVersion.taal || ""}
                       onChange={(val) =>
                         updateActiveVersionField({ taal: val })
                       }
                       suggestions={taalSuggestions}
-                      placeholder={`Defaults to ${formTaal || "Primary Taal"}`}
+                      placeholder={`Defaults to ${formTaal || "Primary Taal"} (e.g. Tintaal, Ektaal)`}
+                      isMulti
                       quickPills={["Tintaal", "Ektaal", "Jhaptaal", "Rupak"]}
                     />
 

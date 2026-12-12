@@ -6,11 +6,13 @@ import { useToast } from "./ToastProvider";
 interface CopyButtonProps {
   textToCopy: string;
   label?: string;
+  showLabel?: boolean;
 }
 
 export default function CopyButton({
   textToCopy,
   label = "Copy to clipboard",
+  showLabel = false,
 }: CopyButtonProps) {
   const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
   const { showToast } = useToast();
@@ -57,48 +59,53 @@ export default function CopyButton({
           status === "copied"
             ? `${label} — copied`
             : status === "error"
-            ? `${label} — copy failed`
-            : label
+              ? `${label} — copy failed`
+              : label
         }
         aria-pressed={status === "copied"}
         title={
           status === "copied"
             ? "Copied!"
             : status === "error"
-            ? "Copy failed — please select text manually"
-            : label
+              ? "Copy failed — please select text manually"
+              : label
         }
-        className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 gap-1.5 rounded-full border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+        className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] ${
+          showLabel ? "px-3.5" : "px-2.5"
+        } gap-1.5 rounded-full border transition-[transform,background-color,border-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
           status === "copied"
-            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+            ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
             : status === "error"
-            ? "bg-m3-error/10 dark:bg-m3-error-dark/15 border-m3-error/30 dark:border-m3-error-dark/30 text-m3-error dark:text-m3-error-dark"
-            : "border-transparent text-gray-600 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark hover:border-m3-surface-high dark:hover:border-m3-surface-high-dark"
+              ? "bg-m3-error/10 dark:bg-m3-error-dark/15 border-m3-error/35 dark:border-m3-error-dark/35 text-m3-error dark:text-m3-error-dark"
+              : showLabel
+                ? "bg-white dark:bg-m3-surface-container-dark border-m3-primary/25 dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60"
+                : "border-transparent text-gray-600 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark hover:border-m3-surface-high dark:hover:border-m3-surface-high-dark"
         }`}
       >
         <span
-          className="material-symbols-rounded text-[1.2rem]"
+          className="material-symbols-rounded text-[1.15rem]"
           aria-hidden="true"
         >
           {status === "copied"
             ? "check"
             : status === "error"
-            ? "error"
-            : "content_copy"}
+              ? "error"
+              : "content_copy"}
         </span>
-        {status === "copied" && (
-          <span className="text-xs font-bold pr-1">Copied</span>
-        )}
-        {status === "error" && (
-          <span className="text-xs font-bold pr-1">Failed</span>
-        )}
+        {status === "copied" ? (
+          <span className="text-xs font-bold pr-0.5">Copied</span>
+        ) : status === "error" ? (
+          <span className="text-xs font-bold pr-0.5">Failed</span>
+        ) : showLabel ? (
+          <span className="text-xs font-bold pr-0.5">Copy</span>
+        ) : null}
       </button>
       <span className="sr-only" aria-live="polite" role="status">
         {status === "copied"
           ? "Copied to clipboard."
           : status === "error"
-          ? "Could not copy to clipboard automatically. Please select and copy the text manually."
-          : ""}
+            ? "Could not copy to clipboard automatically. Please select and copy the text manually."
+            : ""}
       </span>
     </div>
   );

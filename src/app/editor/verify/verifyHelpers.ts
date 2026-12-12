@@ -1,5 +1,6 @@
 import type { DiffChunk } from "@/utils/devanagariTransliterator";
 import type { StagingBandishRecord } from "@/app/actions";
+import { CANONICAL_LAY_PRESETS, CANONICAL_TAALS } from "@/utils/traditionFormatters";
 
 export interface ExistingBandishRef {
   id: string;
@@ -11,24 +12,9 @@ export interface ExistingBandishRef {
   is_published?: boolean;
 }
 
-export const LAY_OPTIONS = ["Vilambit", "Madhyalay", "Drut"] as const;
+export const LAY_OPTIONS = CANONICAL_LAY_PRESETS;
 
-export const COMMON_TAALS = [
-  "Tintaal",
-  "Ektaal",
-  "Jhaptaal",
-  "Rupak",
-  "Ada Chautaal",
-  "Chautaal",
-  "Tilwada",
-  "Jhoomra",
-  "Dhamar",
-  "Dadra",
-  "Keherwa",
-  "Deepchandi",
-  "Sooltaal",
-  "Teevra",
-];
+export const COMMON_TAALS: string[] = [...CANONICAL_TAALS];
 
 export function formatCanonicalStatus(status: StagingBandishRecord["status"]): string {
   switch (status) {

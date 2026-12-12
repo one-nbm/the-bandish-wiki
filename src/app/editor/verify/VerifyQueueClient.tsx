@@ -35,6 +35,7 @@ import {
   cleanDevanagariLyrics,
   computeWordDiff,
 } from "@/utils/devanagariTransliterator";
+import { normalizeSingleTaal } from "@/utils/traditionFormatters";
 import ScanAuditPane, {
   ZoomMode,
   VERIFY_SPRING_PILL,
@@ -403,10 +404,34 @@ function BandishReviewPane({
     () => checkCanonicalTerm(raag, canonicalRaags),
     [raag, canonicalRaags]
   );
-  const taalCheck = useMemo(
-    () => checkCanonicalTerm(taal, COMMON_TAALS),
-    [taal]
-  );
+  const taalCheck = useMemo(() => {
+    const trimmed = taal.trim();
+    if (!trimmed) return { isCanonical: true, suggestion: null as string | null };
+    const rawTokens = trimmed
+      .split(/[,;/&]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (rawTokens.length === 0) return { isCanonical: true, suggestion: null as string | null };
+
+    let allCanonical = true;
+    const suggestedTokens: string[] = [];
+    for (const token of rawTokens) {
+      const normalized = normalizeSingleTaal(token);
+      const check = checkCanonicalTerm(normalized, COMMON_TAALS);
+      if (normalized.toLowerCase() !== token.toLowerCase() && COMMON_TAALS.includes(normalized)) {
+        allCanonical = false;
+        suggestedTokens.push(normalized);
+      } else if (!check.isCanonical) {
+        allCanonical = false;
+        suggestedTokens.push(check.suggestion || normalized);
+      } else {
+        suggestedTokens.push(normalized);
+      }
+    }
+    const deduped = Array.from(new Set(suggestedTokens.filter((t) => t && t !== "unknown")));
+    const suggestion = !allCanonical && deduped.length > 0 ? deduped.join(", ") : null;
+    return { isCanonical: allCanonical, suggestion };
+  }, [taal]);
 
   // Field-level validation guards
   const fieldErrors = useMemo(() => {
@@ -1102,13 +1127,14 @@ function BandishReviewPane({
                 htmlFor="verify-taal"
                 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 block mb-1.5"
               >
-                Taal
+                Taal (Comma Separated)
               </label>
               <input
                 ref={taalInputRef}
                 id="verify-taal"
                 type="text"
                 list="common-taals-datalist"
+                placeholder="e.g. Tintaal, Ektaal"
                 value={taal}
                 aria-invalid={Boolean(fieldErrors.taal)}
                 onChange={(e) => setTaal(e.target.value)}
