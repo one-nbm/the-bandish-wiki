@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import { getCachedBookDirectoryStats } from "@/utils/supabase/cachedQueries";
 import { getUserRole } from "@/app/actions";
-import Link from "next/link";
-import Image from "next/image";
 import type { Metadata } from "next";
+import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
+import BooksDirectoryClient, { type DirectoryBookItem } from "./BooksDirectoryClient";
 import {
   CURATED_BOOKS,
   BookMetadata,
@@ -29,13 +30,6 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-interface DirectoryBookEntry {
-  book: BookMetadata;
-  publishedCount: number;
-  privateCount: number;
-  raagCount: number;
-}
-
 function normalizeBookKey(title: string): string {
   return title.split(",")[0].trim().toLowerCase();
 }
@@ -55,7 +49,7 @@ export default async function BooksDirectoryPage() {
     }
   }
 
-  const bookMap = new Map<string, DirectoryBookEntry>();
+  const bookMap = new Map<string, DirectoryBookItem>();
   for (const st of cachedStats) {
     const visibleTotal = st.publishedCount + (isAdmin ? st.privateCount : 0);
     if (visibleTotal === 0) continue;
@@ -64,15 +58,14 @@ export default async function BooksDirectoryPage() {
     bookMap.set(st.key, {
       book: meta,
       publishedCount: st.publishedCount,
-      privateCount: st.privateCount,
+      privateCount: isAdmin ? st.privateCount : 0,
+      totalCount: visibleTotal,
       raagCount: st.raagCount,
     });
   }
 
   const directoryBooks = Array.from(bookMap.values()).sort((a, b) => {
-    const totalA = a.publishedCount + a.privateCount;
-    const totalB = b.publishedCount + b.privateCount;
-    if (totalB !== totalA) return totalB - totalA;
+    if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
     return a.book.title.localeCompare(b.book.title);
   });
 
@@ -105,7 +98,7 @@ export default async function BooksDirectoryPage() {
   };
 
   return (
-    <main className="min-h-screen bg-transparent relative">
+    <main className="min-h-screen bg-transparent relative overflow-x-clip">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -115,142 +108,32 @@ export default async function BooksDirectoryPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-8 md:py-12 relative z-10">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-          <nav aria-label="Breadcrumb">
-            <ol className="flex items-center gap-1.5 text-sm font-bold text-gray-600 dark:text-gray-400">
-              <li>
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
-                >
-                  <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
-                    arrow_back
-                  </span>
-                  <span>Wiki</span>
-                </Link>
-              </li>
-              <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-                /
-              </li>
-              <li aria-current="page" className="text-gray-900 dark:text-white px-1">
-                Books
-              </li>
-            </ol>
-          </nav>
+      <HeroSamayBackdrop samay="Evening" />
 
-          <span className="text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider">
-            {directoryBooks.length} Books Catalogued
-          </span>
+      <div id="books-directory-top" className="relative z-10 w-full">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pt-2 sm:pt-3 pb-1 animate-page-enter">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 md:px-2">
+            <h1
+              className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance"
+              style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 50' }}
+            >
+              Book Directory
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium text-pretty">
+              Explore classical treatises, notation anthologies, and archival songbooks.
+            </p>
+          </div>
         </div>
 
-        <header className="mb-10 text-left">
-          <h1
-            className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-3 tracking-tight leading-tight"
-            style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
-          >
-            Book Directory
-          </h1>
-          <p className="text-base sm:text-lg text-gray-700 dark:text-gray-300 max-w-2xl leading-relaxed text-pretty">
-            Browse foundational Hindustani classical treatises, notation anthologies, and archival songbooks preserved across The Bandish Wiki.
-          </p>
-        </header>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
-          {directoryBooks.map(({ book, publishedCount, privateCount, raagCount }) => {
-            const totalCount = publishedCount + privateCount;
-            const authorLabel = book.authors?.[0] || "Archival Compilation";
-
-            return (
-              <Link
-                key={book.slug}
-                href={`/book/${book.slug}`}
-                className="group p-5 bg-white dark:bg-m3-surface-container-dark hover:bg-white dark:hover:bg-m3-surface-high-dark rounded-3xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
-              >
-                <div>
-                  <div className="flex items-start gap-3.5 mb-3">
-                    <div
-                      className="w-12 h-16 rounded-xl shrink-0 border border-black/10 dark:border-white/10 overflow-hidden flex items-center justify-center relative"
-                      style={{ background: book.coverTheme.primaryBg }}
-                    >
-                      {book.coverImage ? (
-                        <Image
-                          src={book.coverImage}
-                          alt={`${book.title} cover`}
-                          fill
-                          sizes="48px"
-                          unoptimized
-                          className="object-cover"
-                        />
-                      ) : (
-                        <span
-                          className="material-symbols-rounded text-xl"
-                          style={{ color: book.coverTheme.textColor }}
-                          aria-hidden="true"
-                        >
-                          menu_book
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <h2 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors leading-snug text-balance">
-                          {book.title}
-                        </h2>
-                        <span
-                          className="material-symbols-rounded text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors shrink-0 text-[1.2rem]"
-                          aria-hidden="true"
-                        >
-                          arrow_outward
-                        </span>
-                      </div>
-                      {book.originalTitleDevanagari &&
-                        book.originalTitleDevanagari !== book.title && (
-                          <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mt-0.5 truncate">
-                            {book.originalTitleDevanagari}
-                          </p>
-                        )}
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-gray-700 dark:text-gray-300 line-clamp-2 mb-3 leading-relaxed">
-                    {book.description}
-                  </p>
-
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-m3-tertiary/10 text-m3-tertiary dark:text-m3-tertiary-dark truncate max-w-full">
-                      {authorLabel}
-                    </span>
-                    {book.publicationYear && (
-                      <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-m3-surface-high/70 dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200">
-                        {book.publicationYear}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 font-medium gap-2">
-                  <span className="flex items-center gap-1.5 tabular-nums">
-                    <span>
-                      {totalCount.toLocaleString()} bandish{totalCount !== 1 ? "es" : ""}
-                    </span>
-                    {privateCount > 0 && (
-                      <span className="inline-flex items-center gap-0.5 text-xs text-gray-600 dark:text-gray-400">
-                        · {publishedCount.toLocaleString()} public
-                      </span>
-                    )}
-                  </span>
-                  {raagCount > 0 && (
-                    <span className="truncate tabular-nums">
-                      {raagCount.toLocaleString()} raag{raagCount !== 1 ? "s" : ""}
-                    </span>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
+        <Suspense
+          fallback={
+            <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 py-6">
+              <div className="h-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse" />
+            </div>
+          }
+        >
+          <BooksDirectoryClient books={directoryBooks} isAdmin={isAdmin} />
+        </Suspense>
       </div>
     </main>
   );

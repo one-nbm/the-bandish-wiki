@@ -24,6 +24,8 @@ interface BandishScanViewerProps {
     english?: string | null;
   } | null;
   compact?: boolean;
+  /** Renders only an "Open Original Scan" button that opens the full lightbox on click. */
+  triggerOnly?: boolean;
 }
 
 const emptySubscribe = () => () => {};
@@ -37,6 +39,7 @@ export function BandishScanViewer({
   bandishTitle,
   lyrics,
   compact = false,
+  triggerOnly = false,
 }: BandishScanViewerProps) {
   const { isDarkMode } = useTheme();
   const dialogTitleId = useId();
@@ -158,9 +161,12 @@ export function BandishScanViewer({
 
   const darkGlareClass = !invertScan ? "dark:brightness-90" : "";
 
-  const citationLabel = [bookTitle, sourcePage ? `Page ${sourcePage}` : null]
-    .filter(Boolean)
-    .join(" · ");
+  const formattedPage = sourcePage?.trim()
+    ? /^(vol\.|p\.|pp\.|page\b)/i.test(sourcePage.trim())
+      ? sourcePage.trim()
+      : `Page ${sourcePage.trim()}`
+    : null;
+  const citationLabel = [bookTitle, formattedPage].filter(Boolean).join(" · ");
 
   const imageSrcWithRetry =
     retryKey > 0
@@ -270,6 +276,22 @@ export function BandishScanViewer({
 
   return (
     <>
+      {triggerOnly ? (
+        <button
+          ref={previewRef}
+          type="button"
+          onClick={(e) => openLightbox(e.currentTarget)}
+          className="group inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/70 dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-gray-100 text-sm font-bold transition-[transform,background-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+        >
+          <span
+            className="material-symbols-rounded text-[1.15rem] text-m3-tertiary dark:text-m3-tertiary-dark shrink-0"
+            aria-hidden="true"
+          >
+            document_scanner
+          </span>
+          <span>Open Original Scan</span>
+        </button>
+      ) : (
       <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden">
         {/* Top Controls Bar */}
         <div className="px-5 py-4 border-b border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-3">
@@ -425,6 +447,7 @@ export function BandishScanViewer({
           )}
         </div>
       </div>
+      )}
 
       {/* Portaled Fullscreen Lightbox (z-50 on document.body, flat borders, no transform on blur backdrop) */}
       {isExpanded &&

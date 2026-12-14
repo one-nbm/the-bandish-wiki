@@ -192,6 +192,13 @@ export function BandishModal({
   const activeBook = activeAltVersion
     ? activeAltVersion.source_book || null
     : bandish.book;
+  const activeSourcePage = (() => {
+    const raw = (activeAltVersion ? activeAltVersion.source_page : bandish.source_page) || "";
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (/^(vol\.|p\.|pp\.|page\b)/i.test(trimmed)) return trimmed;
+    return `p. ${trimmed}`;
+  })();
   const activeSourceType: BandishSourceType = activeAltVersion
     ? activeAltVersion.source_type || (activeAltVersion.scan_image_url ? "ocr" : "human")
     : bandish.source_type;
@@ -827,7 +834,12 @@ export function BandishModal({
                       <span className="material-symbols-rounded text-sm shrink-0" aria-hidden="true">
                         menu_book
                       </span>
-                      <span className="truncate">{cleanBook}</span>
+                      <span className="truncate">
+                        {cleanBook}
+                        {activeSourcePage && !cleanBook.toLowerCase().includes(activeSourcePage.toLowerCase())
+                          ? ` · ${activeSourcePage}`
+                          : ""}
+                      </span>
                       <span
                         className="material-symbols-rounded text-[0.9rem] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none"
                         aria-hidden="true"

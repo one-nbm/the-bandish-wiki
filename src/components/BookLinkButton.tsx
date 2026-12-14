@@ -9,9 +9,17 @@ import { useBookTransition } from "./BookTransitionContext";
 interface BookLinkButtonProps {
   bookTitle: string;
   book: BookMetadata;
+  sourcePage?: string | null;
 }
 
-export function BookLinkButton({ bookTitle, book }: BookLinkButtonProps) {
+function formatSourcePageLabel(sourcePage?: string | null): string | null {
+  const trimmed = (sourcePage || "").trim();
+  if (!trimmed) return null;
+  if (/^(vol\.|p\.|pp\.|page\b)/i.test(trimmed)) return trimmed;
+  return `p. ${trimmed}`;
+}
+
+export function BookLinkButton({ bookTitle, book, sourcePage }: BookLinkButtonProps) {
   const router = useRouter();
   const { startBookTransition, isTransitioning } = useBookTransition();
   const thumbnailRef = useRef<HTMLDivElement>(null);
@@ -119,6 +127,11 @@ export function BookLinkButton({ bookTitle, book }: BookLinkButtonProps) {
             arrow_forward
           </span>
         </span>
+        {formatSourcePageLabel(sourcePage) && (
+          <span className="text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-300 block mt-0.5">
+            {formatSourcePageLabel(sourcePage)}
+          </span>
+        )}
       </div>
     </a>
   );

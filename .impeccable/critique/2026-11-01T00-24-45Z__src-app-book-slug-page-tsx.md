@@ -4,6 +4,7 @@ target_fingerprint: "sha256:7ee8e4b9f1fb67561f22b9374acb32e73429225a06d117d6c5c7
 target_path: "C:\\Users\\neill\\bandish-wiki\\src\\app\\book\\[slug]\\page.tsx"
 timestamp: 2026-11-01T00-24-45Z
 slug: src-app-book-slug-page-tsx
+closed: true
 ---
 ### Design Health Score
 

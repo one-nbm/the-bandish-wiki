@@ -1,0 +1,52 @@
+export default function BooksDirectoryLoading() {
+  return (
+    <main className="min-h-screen bg-transparent relative">
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pt-3 pb-10 relative z-10 space-y-6"
+      >
+        <span className="sr-only">Loading book directory...</span>
+
+        <div className="h-9 w-56 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark animate-pulse" />
+
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 md:gap-3">
+            <div className="w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse shrink-0" />
+            <div className="h-[3rem] md:h-[3.25rem] flex-1 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse" />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <div className="h-7 w-40 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark animate-pulse" />
+            </div>
+            <div className="h-9 w-56 rounded-full bg-white dark:bg-m3-surface-container-dark animate-pulse" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="p-6 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high/80 dark:border-m3-surface-high-dark space-y-4"
+            >
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-[62px] rounded-[4px] bg-m3-surface-container dark:bg-m3-surface-high-dark animate-pulse shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-6 w-44 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark animate-pulse" />
+                  <div className="h-4 w-28 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark animate-pulse" />
+                </div>
+              </div>
+              <div className="h-10 w-full rounded-xl bg-m3-surface-container dark:bg-m3-surface-high-dark animate-pulse" />
+              <div className="flex flex-wrap gap-2">
+                <div className="h-7 w-28 rounded-2xl bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 animate-pulse" />
+                <div className="h-7 w-20 rounded-2xl bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 animate-pulse" />
+                <div className="h-7 w-24 rounded-2xl bg-m3-primary/10 dark:bg-m3-primary-dark/10 animate-pulse" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}

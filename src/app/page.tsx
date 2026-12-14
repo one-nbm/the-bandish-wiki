@@ -15,6 +15,11 @@ import { BandishModal } from "@/components/BandishModal";
 import BandishFormModal from "@/components/BandishFormModal";
 import PublicBandishSubmitModal from "@/components/PublicBandishSubmitModal";
 import WikiInfoModal from "@/components/WikiInfoModal";
+import {
+  ArchiveFilterPanel,
+  compileFilterGroups,
+  matchesCompiledFilters,
+} from "@/components/ArchiveFilterPanel";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactLenis, useLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
@@ -24,7 +29,6 @@ import {
   CANONICAL_TAALS,
   normalizeLayItem,
   parseTaalList,
-  taalMatchesFilter,
 } from "@/utils/traditionFormatters";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
 import { useToast } from "@/components/ToastProvider";
@@ -75,6 +79,7 @@ export default function Home() {
   const [hasStartedBrowsing, setHasStartedBrowsing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isUrlHydrated, setIsUrlHydrated] = useState(false);
+  const [isInitialUrlBrowse, setIsInitialUrlBrowse] = useState(false);
   if (
     hasStartedBrowsing &&
     !hasSearched &&
@@ -99,6 +104,7 @@ export default function Home() {
   const [isModalAnimating, setIsModalAnimating] = useState(false);
   const [selectedBandishRect, setSelectedBandishRect] = useState<DOMRect | null>(null);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
@@ -108,6 +114,7 @@ export default function Home() {
   const activeCardRef = useRef<{ id: string; el: HTMLElement } | null>(null);
   const processedDataRef = useRef<any[]>([]);
   const headerRef = useRef<HTMLDivElement>(null);
+  const filterAreaRef = useRef<HTMLDivElement>(null);
   const scrollDestRef = useRef<number | null>(null);
   const lenis = useLenis();
   const lenisRef = useRef(lenis);
@@ -157,6 +164,7 @@ export default function Home() {
       } else {
         window.dispatchEvent(new Event("reset-browsing"));
       }
+      setIsInitialUrlBrowse((prev) => prev || browseParam);
       setIsUrlHydrated(true);
     };
 
@@ -428,49 +436,48 @@ export default function Home() {
   }, [baseData]);
 
   // --- 7. DATA PROCESSING ---
-  const preSearchData = useMemo(() => {
+  const visibleBaseData = useMemo(() => {
     let data = baseData;
     if (isAdmin && !showUnpublished) {
       data = data.filter((bandish) => bandish.is_published !== false);
     }
     if (showFavoritesOnly) data = data.filter((bandish) => favorites.includes(bandish.id));
-    if (activeFilters.length > 0) {
-      data = data.filter((bandish) => activeFilters.every((filter) => {
-        if (filter.key === "raag") return bandish.raag === filter.value;
-        if (filter.key === "taal") return taalMatchesFilter(bandish.taal, filter.value);
-        if (filter.key === "lay") {
-          if (!bandish.lay) return false;
-          const lays = Array.isArray(bandish.lay) ? bandish.lay : [bandish.lay];
-          const targetLay = normalizeLayItem(filter.value).toLowerCase();
-          return lays.some((l: string) => l && normalizeLayItem(l).toLowerCase() === targetLay);
-        }
-        if (filter.key === "composer") return bandish.composer === filter.value;
-        if (filter.key === "tradition") {
-          if (!bandish.tradition) return false;
-          const traditions = bandish.tradition.split(",").map((t: string) => t.trim().toLowerCase());
-          return traditions.includes(filter.value.trim().toLowerCase());
-        }
-        return true;
-      }));
-    }
     return data;
-  }, [baseData, isAdmin, showUnpublished, showFavoritesOnly, favorites, activeFilters]);
+  }, [baseData, isAdmin, showUnpublished, showFavoritesOnly, favorites]);
 
-  const fuseBandishes = useMemo(
-    () =>
-      new Fuse(preSearchData, {
-        keys: ["title", "raag", "raag_ang", "composer", "taal", "lay", "tradition"],
-        threshold: 0.4,
-      }),
-    [preSearchData]
+  const deferredFilters = useDeferredValue(activeFilters);
+
+  const compiledFilters = useMemo(
+    () => compileFilterGroups(activeFilters),
+    [activeFilters]
   );
 
+  const compiledDeferredFilters = useMemo(
+    () => compileFilterGroups(deferredFilters),
+    [deferredFilters]
+  );
+
+  const preSearchData = useMemo(() => {
+    if (compiledDeferredFilters.length === 0) return visibleBaseData;
+    return visibleBaseData.filter((bandish) => matchesCompiledFilters(bandish, compiledDeferredFilters));
+  }, [visibleBaseData, compiledDeferredFilters]);
+
+  const trimmedDeferredQuery = deferredQuery.trim();
+
+  // Lazily build Fuse index ONLY when there is an active search query (0ms cost during pure filter clicks)
+  const fuseBandishes = useMemo(() => {
+    if (!trimmedDeferredQuery) return null;
+    return new Fuse(preSearchData, {
+      keys: ["title", "raag", "raag_ang", "composer", "taal", "lay", "tradition", "book"],
+      threshold: 0.4,
+    });
+  }, [preSearchData, trimmedDeferredQuery]);
+
   const heroLiveSearch = useMemo(() => {
-    const trimmed = deferredQuery.trim();
-    if (!trimmed || hasStartedBrowsing) {
+    if (!trimmedDeferredQuery || hasStartedBrowsing || !fuseBandishes) {
       return { matches: [] as HeroSearchMatch[], total: 0 };
     }
-    const results = fuseBandishes.search(trimmed);
+    const results = fuseBandishes.search(trimmedDeferredQuery);
     const matches: HeroSearchMatch[] = results.slice(0, 5).map(({ item }) => ({
       id: String(item.id),
       title: item.title || "Untitled Bandish",
@@ -480,14 +487,14 @@ export default function Home() {
       hasAudio: Array.isArray(item.youtube_renditions) && item.youtube_renditions.length > 0,
     }));
     return { matches, total: results.length };
-  }, [deferredQuery, hasStartedBrowsing, fuseBandishes]);
+  }, [trimmedDeferredQuery, hasStartedBrowsing, fuseBandishes]);
 
   const processedData = useMemo(() => {
-    if (deferredQuery) {
-      return fuseBandishes.search(deferredQuery).map((result) => result.item);
+    if (trimmedDeferredQuery && fuseBandishes) {
+      return fuseBandishes.search(trimmedDeferredQuery).map((result) => result.item);
     }
     return preSearchData;
-  }, [preSearchData, deferredQuery, fuseBandishes]);
+  }, [preSearchData, trimmedDeferredQuery, fuseBandishes]);
 
   // Restart from the first batch only when the *result set definition* changes (search / filters / favorites view).
   // Keyed on a string, not array identity, so toggling a favorite never collapses the grid and jumps the scroll.
@@ -518,7 +525,10 @@ export default function Home() {
   }, [hasMoreCards, sentinelEl, renderLimit]);
 
   const bandishCount = processedData.length;
-  const uniqueRaagsCount = new Set(processedData.map((b) => b.raag)).size;
+  const uniqueRaagsCount = useMemo(
+    () => new Set(processedData.map((b) => b.raag)).size,
+    [processedData]
+  );
 
   const handleBandishModalSuccess = useCallback((action: "add" | "edit" | "delete", data?: any, id?: string) => {
     archiveSessionCache = null;
@@ -600,6 +610,18 @@ export default function Home() {
     return () => window.removeEventListener("pointerdown", onPointerDown, { capture: true });
   }, [clearActiveCard]);
 
+  // Close the Filter panel on click outside
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const onOutsidePointerDown = (e: PointerEvent) => {
+      if (filterAreaRef.current && e.target instanceof Node && !filterAreaRef.current.contains(e.target)) {
+        setIsFilterOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", onOutsidePointerDown, { capture: true });
+    return () => window.removeEventListener("pointerdown", onOutsidePointerDown, { capture: true });
+  }, [isFilterOpen]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const isModalOpen = Boolean(selectedBandish || isAddOpen || editingBandish);
@@ -608,6 +630,7 @@ export default function Home() {
         if (confirmDialog) setConfirmDialog(null);
         else if (isSettingsOpen) closeSettings();
         else if (isInfoOpen) closeInfoModal();
+        else if (isFilterOpen) setIsFilterOpen(false);
         else if (!isModalOpen) clearActiveCard(); // closing the bandish modal with Esc keeps the highlight
         return;
       }
@@ -615,6 +638,7 @@ export default function Home() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         clearActiveCard();
+        setIsFilterOpen(false);
         // Focus whichever search input is currently mounted (WelcomeScreen or Browse header) without dropping focus
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
@@ -622,7 +646,7 @@ export default function Home() {
       }
 
       // Arrow / Enter navigation across cards while browsing
-      if (!hasStartedBrowsing || isModalOpen || isInfoOpen || confirmDialog || isSettingsOpen) return;
+      if (!hasStartedBrowsing || isModalOpen || isInfoOpen || isFilterOpen || confirmDialog || isSettingsOpen) return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 
       const key = e.key;
@@ -769,6 +793,7 @@ export default function Home() {
 
     const handleResetBrowsing = () => {
       setHasStartedBrowsing(false);
+      setIsFilterOpen(false);
       setQuery("");
       setActiveFilters([]);
       clearActiveCard();
@@ -780,7 +805,7 @@ export default function Home() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("reset-browsing", handleResetBrowsing);
     };
-  }, [confirmDialog, isSettingsOpen, closeSettings, isInfoOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
+  }, [confirmDialog, isSettingsOpen, closeSettings, isInfoOpen, isFilterOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
 
   const clearAllFiltersWithUndo = useCallback(() => {
     if (activeFilters.length === 0) return;
@@ -960,8 +985,7 @@ export default function Home() {
           </div>
         )}
 
-        <AnimatePresence mode="popLayout">
-          {visibleData.map((bandish, index) => (
+        {visibleData.map((bandish, index) => (
             <BandishCard
               key={bandish.id}
               bandish={bandish}
@@ -976,7 +1000,6 @@ export default function Home() {
               onToggleFilter={toggleFilter}
             />
           ))}
-        </AnimatePresence>
       </div>
       {hasMoreCards && <div ref={setSentinelEl} aria-hidden="true" className="h-px w-full" />}
       </>
@@ -985,13 +1008,12 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-transparent transition-colors duration-500 relative font-sans">
-      <AnimatePresence mode="wait">
             {!hasStartedBrowsing ? (
               <motion.div
                 key="welcome"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10, transition: { duration: 0.2 } }}
+                transition={{ duration: 0.25 }}
                 className="w-full"
               >
                 <WelcomeScreen
@@ -1039,9 +1061,9 @@ export default function Home() {
             ) : (
               <motion.div
                 key="search"
-                initial={{ opacity: 0, y: 10 }}
+                initial={isInitialUrlBrowse ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: 0.1 }}
+                transition={isInitialUrlBrowse ? { duration: 0 } : { duration: 0.4, delay: 0.1 }}
                 className="w-full"
               >
                 {/* --- HERO SEARCH SECTION --- */}
@@ -1069,14 +1091,16 @@ export default function Home() {
                   {!enableGlur && (
                     <div className="absolute inset-0 pointer-events-none z-0 bg-m3-surface-container dark:bg-m3-surface-dark border-b border-m3-surface-high/30 dark:border-m3-surface-high-dark/40" />
                   )}
-                  <div className="relative z-10 pt-3 pb-2 md:pt-5 md:pb-3 max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24">
+                  <div ref={filterAreaRef} className="relative z-10 pt-3 pb-2 md:pt-5 md:pb-3 max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24">
                     <div className="flex flex-col gap-2 md:gap-3 mb-1 md:mb-2">
                       {/* Search Bar + Controls */}
                       <div className="flex flex-row items-center gap-2 md:gap-3 px-1 md:px-2">
                         {/* Return to Overview / Welcome Button */}
                         <button
                           onClick={() => {
+                            setIsInitialUrlBrowse(false);
                             setHasStartedBrowsing(false);
+                            setIsFilterOpen(false);
                             setQuery("");
                             setActiveFilters([]);
                             setShowFavoritesOnly(false);
@@ -1106,7 +1130,7 @@ export default function Home() {
                                 setQuery("");
                               }
                             }}
-                            className="w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3.25rem] md:pl-[3.75rem] pr-12 py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400"
+                            className={`w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3rem] md:pl-[3.75rem] ${query.trim().length > 0 ? "pr-12" : "pr-4"} py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400`}
                           />
                           {query.trim().length > 0 && (
                             <button
@@ -1122,6 +1146,30 @@ export default function Home() {
                             </button>
                           )}
                         </div>
+
+                        {/* Filter Drawer Trigger Button */}
+                        <button
+                          type="button"
+                          onClick={() => setIsFilterOpen((prev) => !prev)}
+                          aria-expanded={isFilterOpen}
+                          aria-controls="archive-filter-panel"
+                          className={`group relative flex items-center justify-center gap-1.5 w-[3rem] h-[3rem] md:w-auto md:h-[3.25rem] md:px-4 rounded-full border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
+                            isFilterOpen || activeFilters.length > 0
+                              ? "bg-m3-primary/12 dark:bg-m3-primary-dark/18 text-m3-primary dark:text-m3-primary-dark border-m3-primary/40 dark:border-m3-primary-dark/40"
+                              : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50"
+                          }`}
+                          title={isFilterOpen ? "Close filters" : "Filter by Raag, Taal, Lay, Composer, Book, or Gharana"}
+                        >
+                          <span className="material-symbols-rounded text-[1.3rem]" aria-hidden="true">
+                            filter_list
+                          </span>
+                          <span className="hidden md:inline font-bold text-sm">Filters</span>
+                          {activeFilters.length > 0 && (
+                            <span className="absolute -top-1 -right-1 md:static inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-[11px] font-extrabold tabular-nums">
+                              {activeFilters.length}
+                            </span>
+                          )}
+                        </button>
 
                         {/* Info Button (Hidden on Mobile Search Row) */}
                         <button onClick={() => setIsInfoOpen(true)} className="group hidden sm:flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0" title="How to use the wiki">
@@ -1242,17 +1290,36 @@ export default function Home() {
                           <div className="flex flex-wrap justify-start gap-2 md:gap-3 pt-1 px-2">
                             {activeFilters.map((filter) => (
                               <div key={`${filter.key}-${filter.value}`} className="inline-flex items-center gap-1.5 h-8 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 pl-3 pr-2 rounded-full text-xs font-bold leading-none transition-transform duration-300 hover:scale-105">
-                                <span className="capitalize opacity-80 font-medium">{filter.key}:</span><span>{filter.value}</span>
-                                <button onClick={() => toggleFilter(filter.key, filter.value)} className="flex items-center justify-center hover:rotate-90 hover:bg-white/20 dark:hover:bg-black/10 rounded-full p-0.5 transition-all duration-300 cursor-pointer"><span className="material-symbols-rounded text-[15px] leading-none">close</span></button>
+                                {filter.key === "audio" ? (
+                                  <span>With recordings</span>
+                                ) : (
+                                  <>
+                                    <span className="capitalize opacity-80 font-medium">
+                                      {filter.key === "tradition" ? "Gharana" : filter.key}:
+                                    </span>
+                                    <span>{filter.value}</span>
+                                  </>
+                                )}
+                                <button onClick={() => toggleFilter(filter.key, filter.value)} aria-label={`Remove ${filter.key} filter ${filter.value}`} className="flex items-center justify-center hover:rotate-90 hover:bg-white/20 dark:hover:bg-black/10 rounded-full p-0.5 transition-all duration-300 cursor-pointer"><span className="material-symbols-rounded text-[15px] leading-none">close</span></button>
                               </div>
                             ))}
                             {activeFilters.length > 1 && (
-                              <button onClick={clearAllFiltersWithUndo} className="text-xs md:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 active:scale-95 transition-transform duration-200">Clear All</button>
+                              <button onClick={clearAllFiltersWithUndo} className="text-xs md:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 active:scale-95 transition-transform duration-200 cursor-pointer">Clear All</button>
                             )}
                           </div>
                         </div>
                       </div>
                     </div>
+
+                    {/* Floating Multi-Facet Filter Popover (position: absolute -> zero Glur expansion & zero grid reflow) */}
+                    <ArchiveFilterPanel
+                      isOpen={isFilterOpen}
+                      onClose={() => setIsFilterOpen(false)}
+                      visibleBaseData={visibleBaseData}
+                      activeFilters={activeFilters}
+                      compiledFilters={compiledFilters}
+                      onToggleFilter={toggleFilter}
+                    />
                   </div>
                 </div>
                 {/* --- BANDISH GRID --- */}
@@ -1326,7 +1393,6 @@ export default function Home() {
                 </div>
               </motion.div>
             )}
-          </AnimatePresence>
 
       {/* --- UNIFIED WIKI INFO & GUIDE MODAL --- */}
       <WikiInfoModal

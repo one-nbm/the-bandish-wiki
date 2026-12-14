@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useCallback, useEffect, useDeferredValue } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useDeferredValue, useRef } from "react";
+import Link from "next/link";
 import { BandishCard } from "@/components/BandishCard";
 import { parseTaalList, taalMatchesFilter } from "@/utils/traditionFormatters";
 import { SegmentedControl } from "@/components/SegmentedControl";
@@ -35,6 +36,7 @@ export function BookCatalogueView({
 
   const [searchQuery, setSearchQuery] = useState("");
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [activeRaag, setActiveRaag] = useState<string | null>(null);
   const [activeTaal, setActiveTaal] = useState<string | null>(null);
   const [activeComposer, setActiveComposer] = useState<string | null>(null);
@@ -53,6 +55,25 @@ export function BookCatalogueView({
   useEffect(() => {
     setRenderLimit(RENDER_BATCH);
   }, [searchQuery, activeRaag, activeTaal, activeComposer, visibilityFilter]);
+
+  // Keyboard shortcuts: Ctrl+K / Cmd+K focuses catalogue search; Esc clears or blurs
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (e.key === "Escape" && document.activeElement === searchInputRef.current) {
+        if (searchQuery) {
+          setSearchQuery("");
+        } else {
+          searchInputRef.current?.blur();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [searchQuery]);
 
   // Synchronize composer selection from external pills (e.g. book header)
   useEffect(() => {
@@ -282,51 +303,63 @@ export function BookCatalogueView({
   const actualTotalCount = bandishes.length;
 
   return (
-    <section id="book-catalogue-section" className="w-full mt-16 pt-12 border-t border-gray-200 dark:border-gray-800 animate-page-enter scroll-mt-24">
+    <section id="book-catalogue-section" className="w-full pt-12 md:pt-16 animate-page-enter scroll-mt-24">
       {/* Catalogue Header & Controls Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-            <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-[1.8rem]" aria-hidden="true">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5 tracking-tight">
+            <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-[1.7rem]" aria-hidden="true">
               library_music
             </span>
             <span>Compositions in this Book</span>
           </h2>
           {isAdmin ? (
             hasActiveFilters ? (
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty">
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty tabular-nums"
+              >
                 Showing{" "}
                 <span className="font-bold text-gray-900 dark:text-white">
-                  {filteredBandishes.length}
+                  {filteredBandishes.length.toLocaleString()}
                 </span>{" "}
-                of {actualTotalCount} bandishes ({actualPublishedCount} public, {actualPrivateCount} private) from {bookTitle}
+                of {actualTotalCount.toLocaleString()} bandishes ({actualPublishedCount.toLocaleString()} public, {actualPrivateCount.toLocaleString()} drafts) from {bookTitle}
               </p>
             ) : (
-              <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty">
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty tabular-nums"
+              >
                 Showing{" "}
                 <span className="font-bold text-gray-900 dark:text-white">
-                  {actualPublishedCount}
+                  {actualPublishedCount.toLocaleString()}
                 </span>{" "}
-                publicly catalogued bandish{actualPublishedCount !== 1 ? "es" : ""}{" "}
+                published bandish{actualPublishedCount !== 1 ? "es" : ""}{" "}
                 {actualPrivateCount > 0 && (
                   <>
                     and{" "}
                     <span className="font-bold text-amber-700 dark:text-amber-400">
-                      {actualPrivateCount}
+                      {actualPrivateCount.toLocaleString()}
                     </span>{" "}
-                    private bandish{actualPrivateCount !== 1 ? "es" : ""}{" "}
+                    draft{actualPrivateCount !== 1 ? "s" : ""}{" "}
                   </>
                 )}
                 from {bookTitle}
               </p>
             )
           ) : (
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium text-pretty tabular-nums"
+            >
               Showing{" "}
               <span className="font-bold text-gray-900 dark:text-white">
-                {filteredBandishes.length}
+                {filteredBandishes.length.toLocaleString()}
               </span>{" "}
-              of {actualPublishedCount} publicly catalogued bandish{actualPublishedCount !== 1 ? "es" : ""} from {bookTitle}
+              of {actualPublishedCount.toLocaleString()} published bandish{actualPublishedCount !== 1 ? "es" : ""} from {bookTitle}
             </p>
           )}
         </div>
@@ -342,11 +375,11 @@ export function BookCatalogueView({
               value={visibilityFilter}
               onChange={setVisibilityFilter}
               options={[
-                { value: "all", label: `All (${actualTotalCount})` },
-                { value: "public", label: `Public (${actualPublishedCount})` },
+                { value: "all", label: `All (${actualTotalCount.toLocaleString()})` },
+                { value: "public", label: `Public (${actualPublishedCount.toLocaleString()})` },
                 {
                   value: "private",
-                  label: `Private (${actualPrivateCount})`,
+                  label: `Drafts (${actualPrivateCount.toLocaleString()})`,
                   activePillClassName: "bg-amber-500",
                   activeTextClassName: "text-white",
                   inactiveTextClassName:
@@ -372,83 +405,85 @@ export function BookCatalogueView({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col gap-3 mb-8">
-        {/* Search Input */}
-        <div className="relative w-full">
-          <span className="absolute inset-y-0 left-4 flex items-center pointer-events-none text-gray-400 dark:text-gray-500">
-            <span className="material-symbols-rounded text-xl">search</span>
+      <div className="flex flex-col gap-3 mb-7">
+        {/* Search Input (aligned with /raags & /books pill search input) */}
+        <div className="relative w-full group">
+          <span className="absolute inset-y-0 left-4 md:left-5 flex items-center pointer-events-none text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark transition-colors">
+            <span className="material-symbols-rounded text-xl" aria-hidden="true">search</span>
           </span>
           <input
+            ref={searchInputRef}
             type="search"
+            enterKeyHint="search"
             aria-label={`Search bandishes in ${bookTitle}`}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Search ${isAdmin ? actualTotalCount : actualPublishedCount} bandishes in ${bookTitle}...`}
-            className="w-full min-h-[44px] pl-11 pr-10 py-3 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-colors"
+            placeholder={`Search ${(isAdmin ? actualTotalCount : actualPublishedCount).toLocaleString()} bandishes in ${bookTitle}... (Ctrl+K)`}
+            className="w-full min-h-[48px] pl-12 md:pl-14 pr-12 py-3 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm sm:text-base font-medium focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-colors [&::-webkit-search-cancel-button]:hidden"
           />
           {searchQuery && (
             <button
               type="button"
               aria-label="Clear search query"
-              onClick={() => setSearchQuery("")}
-              className="absolute inset-y-0 right-2 flex items-center justify-center w-9 h-9 my-auto text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
+              onClick={() => {
+                setSearchQuery("");
+                searchInputRef.current?.focus();
+              }}
+              className="absolute inset-y-0 right-1.5 flex items-center justify-center w-10 h-10 my-auto rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
             >
               <span className="material-symbols-rounded text-lg" aria-hidden="true">close</span>
             </button>
           )}
         </div>
 
-        {/* Quick Filter Chips (Raag, Taal, Composer) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5 scrollbar-none text-xs">
+        {/* Quick Filter Chips (borderless tonal pills matching /raags & /books) */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 no-scrollbar text-xs">
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold hover:bg-rose-500/20 shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-m3-error/12 dark:bg-m3-error-dark/18 text-m3-error dark:text-m3-error-dark font-bold hover:bg-m3-error/20 dark:hover:bg-m3-error-dark/28 shrink-0 transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
             >
-              <span className="material-symbols-rounded text-sm">filter_alt_off</span>
-              <span>Reset</span>
+              <span className="material-symbols-rounded text-sm" aria-hidden="true">filter_alt_off</span>
+              <span>Clear All</span>
             </button>
           )}
 
           {/* Active filter badges */}
           {activeRaag && (
-            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 font-bold shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveRaag(null)}
+              aria-label={`Remove Raag filter: ${activeRaag}`}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 font-bold shrink-0 transition-[transform,opacity] duration-200 hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+            >
               <span>Raag: {activeRaag}</span>
-              <button
-                type="button"
-                onClick={() => setActiveRaag(null)}
-                className="hover:opacity-75 cursor-pointer ml-0.5"
-              >
-                <span className="material-symbols-rounded text-sm">close</span>
-              </button>
-            </span>
+              <span className="material-symbols-rounded text-sm" aria-hidden="true">close</span>
+            </button>
           )}
 
           {activeTaal && (
-            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-m3-secondary/10 dark:bg-m3-secondary-dark/15 text-m3-secondary dark:text-m3-secondary-dark border border-m3-secondary/30 font-bold shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTaal(null)}
+              aria-label={`Remove Taal filter: ${activeTaal}`}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-m3-secondary dark:bg-m3-secondary-dark text-white dark:text-gray-950 font-bold shrink-0 transition-[transform,opacity] duration-200 hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+            >
               <span>Taal: {activeTaal}</span>
-              <button
-                type="button"
-                onClick={() => setActiveTaal(null)}
-                className="hover:opacity-75 cursor-pointer ml-0.5"
-              >
-                <span className="material-symbols-rounded text-sm">close</span>
-              </button>
-            </span>
+              <span className="material-symbols-rounded text-sm" aria-hidden="true">close</span>
+            </button>
           )}
 
           {activeComposer && (
-            <span className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-amber-500/10 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveComposer(null)}
+              aria-label={`Remove Composer filter: ${activeComposer}`}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-m3-tertiary dark:bg-m3-tertiary-dark text-white dark:text-gray-950 font-bold shrink-0 transition-[transform,opacity] duration-200 hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+            >
               <span>Composer: {activeComposer}</span>
-              <button
-                type="button"
-                onClick={() => setActiveComposer(null)}
-                className="hover:opacity-75 cursor-pointer ml-0.5"
-              >
-                <span className="material-symbols-rounded text-sm">close</span>
-              </button>
-            </span>
+              <span className="material-symbols-rounded text-sm" aria-hidden="true">close</span>
+            </button>
           )}
 
           {/* Suggested Quick Raag Chips (Top 8) */}
@@ -457,7 +492,7 @@ export function BookCatalogueView({
               key={`quick-raag-${raag}`}
               type="button"
               onClick={() => setActiveRaag(raag)}
-              className="px-3 py-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300 font-medium hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 shrink-0 transition-colors cursor-pointer"
+              className="inline-flex items-center h-8 px-3 rounded-full bg-white/85 dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-300 font-bold hover:bg-m3-surface-high/70 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white shrink-0 transition-[transform,background-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
             >
               {raag}
             </button>
@@ -491,45 +526,69 @@ export function BookCatalogueView({
               ref={setSentinelEl}
               className="w-full py-10 flex flex-col items-center justify-center gap-3 mt-4"
             >
-              <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                <span className="w-4 h-4 border-2 border-m3-primary/30 dark:border-m3-primary-dark/30 border-t-m3-primary dark:border-t-m3-primary-dark rounded-full animate-spin" />
+              <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums">
+                <span className="w-4 h-4 border-2 border-m3-primary/30 dark:border-m3-primary-dark/30 border-t-m3-primary dark:border-t-m3-primary-dark rounded-full animate-spin" aria-hidden="true" />
                 <span>
-                  Loading more compositions... ({visibleBandishes.length} of {filteredBandishes.length} shown)
+                  Loading more compositions... ({visibleBandishes.length.toLocaleString()} of {filteredBandishes.length.toLocaleString()} shown)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setRenderLimit((prev) => prev + RENDER_BATCH)}
-                className="px-4 py-2 rounded-full text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 transition-colors cursor-pointer"
+                className="min-h-[40px] px-5 py-2 rounded-full text-xs font-bold text-gray-800 dark:text-gray-200 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
               >
                 Load next {Math.min(RENDER_BATCH, filteredBandishes.length - visibleBandishes.length)} bandishes
               </button>
             </div>
           )}
+
+          {/* Quiet Footer matching /books & /raags */}
+          <footer className="mt-12 pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400">
+            <p className="leading-relaxed">
+              Exploring the archive?{" "}
+              <Link
+                href="/books"
+                className="font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+              >
+                Browse all books&nbsp;→
+              </Link>
+            </p>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="group inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 text-gray-800 dark:text-gray-200 font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark transition-[transform,border-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+            >
+              <span
+                className="material-symbols-rounded text-base transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+                aria-hidden="true"
+              >
+                arrow_upward
+              </span>
+              <span>Back to top</span>
+            </button>
+          </footer>
         </>
       ) : (
-        /* Empty Search State */
-        <div className="flex flex-col items-center justify-center p-12 text-center rounded-3xl bg-white/50 dark:bg-m3-surface-container-dark/50 border border-m3-surface-high dark:border-m3-surface-high-dark">
-          <div className="w-14 h-14 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-4 text-gray-400">
-            <span className="material-symbols-rounded text-3xl">search_off</span>
+        /* Open Unboxed Empty Search State */
+        <div className="flex flex-col items-center justify-center py-14 px-4 text-center space-y-3">
+          <span className="material-symbols-rounded text-4xl text-gray-400 dark:text-gray-500" aria-hidden="true">search_off</span>
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+              No compositions found
+            </h3>
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 max-w-sm">
+              No bandishes in {bookTitle} match your current search query or active filters.
+            </p>
           </div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
-            No compositions found
-          </h3>
-          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 max-w-sm mb-4">
-            No bandishes in {bookTitle} match your current search query or active filters.
-          </p>
           <button
             type="button"
             onClick={clearFilters}
-            className="px-4 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
+            className="min-h-[44px] px-5 py-2 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-xs font-bold hover:opacity-90 transition-[transform,opacity] duration-200 hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
           >
             Clear All Filters
           </button>
         </div>
       )}
-
-
     </section>
   );
 }

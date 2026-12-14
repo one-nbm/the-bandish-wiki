@@ -3,20 +3,20 @@
 > Run `npm run roadmap:sync` anytime to refresh live database counts, countdowns, and auto-verified checkboxes. Manual tasks (`[ ]` without an `<!-- auto:... -->` tag) are preserved across syncs.
 
 <!-- BEGIN:LIVE_STATUS -->
-## Live Status _(auto-synced 2026-12-09 06:02 UTC)_
+## Live Status _(auto-synced 2026-12-13 22:20 UTC)_
 
-- **Overall Progress:** `█░░░░░░░░░░░░░░░░░░░ 7% (4/54)`
-- **Latest Git Tag:** `beta-5.3.10` · **Hardcoded `vercel.app` refs left:** `47`
-- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **54 days remaining**
+- **Overall Progress:** `██░░░░░░░░░░░░░░░░░░ 9% (5/54)`
+- **Latest Git Tag:** `beta-5.3.16` · **Hardcoded `vercel.app` refs left:** `47`
+- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **50 days remaining**
 - **Live Domain:** `bandish.wiki` ⏳ Not live yet · `vercel.app → bandish.wiki` 301 ⏳ Pending
 
 | Archive Metric | Live Count |
 |---|---:|
-| Public Bandishes | **198** (127 with recordings · **64%**) |
-| Total Bandishes in DB | **2,703** (2,505 private archival) |
-| Raag Pages | **146** (55 with public bandishes · 91 empty) |
-| Open OCR Staging Queue | **2,821** |
-| Books Indexed (Total DB Rows) | Kalpadruma: **1,984** · Kramik: **424** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
+| Public Bandishes | **202** (135 with recordings · **67%**) |
+| Total Bandishes in DB | **3,411** (3,209 private archival) |
+| Raag Pages | **146** (56 with public bandishes · 90 empty) |
+| Open OCR Staging Queue | **2,820** |
+| Books Indexed (Total DB Rows) | Kalpadruma: **1,940** · Kramik: **1,172** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
 <!-- END:LIVE_STATUS -->
 
 ---
@@ -65,7 +65,7 @@
 - [ ] Add GitHub Actions CI workflow (`.github/workflows/ci.yml` running `tsc`, `lint`, `build`) <!-- auto:ci_workflow -->
 
 ### Track B — \$300 API Credit Sprint (Batch 1)
-- [ ] Run overnight OCR on **Kramik Pustak Malika Vols 3 & 4** (`>= 800` total Kramik rows in DB) <!-- auto:db_kramik_batch1 -->
+- [x] Run overnight OCR on **Kramik Pustak Malika Vols 3 & 4** (`>= 800` total Kramik rows in DB) <!-- auto:db_kramik_batch1 -->
 - [ ] Run newline repair + Pass-2 mudra normalization + missing raag seeding on new Kramik rows
 
 ---

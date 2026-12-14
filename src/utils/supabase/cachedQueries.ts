@@ -185,42 +185,27 @@ export const getCachedBookDirectoryStats = unstable_cache(
 );
 
 /**
- * Cached public visible catalogue + aggregate stats for `/book/[slug]`.
+ * Cached lightweight aggregate stats for `/book/[slug]` (no full lyrics payload).
  */
 export const getCachedPublicBookDetail = unstable_cache(
   async (cleanBookPrefix: string) => {
-    const publicSupabase = getPublicSupabase();
     const statsSupabase = getStatsSupabase();
 
-    const [visibleBandishes, fullBookStatsRows] = await Promise.all([
-      fetchAllBandishes((from, to, countExact) =>
-        publicSupabase
-          .from("bandishes")
-          .select(
-            "id, title, raag, raag_ang, taal, composer, tradition, lyrics, youtube_renditions, is_published, lay, book, source_type, source_page",
-            countExact ? { count: "exact" } : undefined
-          )
-          .ilike("book", `${cleanBookPrefix}%`)
-          .neq("is_published", false)
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
-      fetchAllBandishes<CachedBookDetailStatRow>((from, to, countExact) =>
+    const fullBookStatsRows = await fetchAllBandishes<CachedBookDetailStatRow>(
+      (from, to, countExact) =>
         statsSupabase
           .from("bandishes")
           .select("raag, taal, composer, is_published", countExact ? { count: "exact" } : undefined)
           .ilike("book", `${cleanBookPrefix}%`)
           .order("id", { ascending: true })
           .range(from, to)
-      ),
-    ]);
+    );
 
     return {
-      visibleBandishes: visibleBandishes || [],
       fullBookStatsRows: fullBookStatsRows || [],
     };
   },
-  ["public-book-detail-v1"],
+  ["public-book-detail-v2"],
   { tags: [CACHE_TAG_BANDISHES], revalidate: 3600 }
 );
 

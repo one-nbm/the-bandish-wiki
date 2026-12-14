@@ -20,6 +20,7 @@ const INDEPENDENT_VOWELS: Record<string, string> = {
   "औ": "au",
   "ऑ": "o",
   "ऍ": "e",
+  "ॐ": "om",
 };
 
 const MATRAS: Record<string, string> = {
@@ -136,7 +137,19 @@ function isMatra(ch: string): boolean {
 export function cleanDevanagariLyrics(raw: string): string {
   if (!raw) return "";
 
-  const normalized = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const normalized = raw
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    // Repair malformed OCR/PDF Devanagari matra & nukta sequences
+    .replace(/([क-हक़-य़])\s+([\u093e-\u094c])/gu, "$1$2")
+    .replace(/([क़-य़])\u093c+/gu, "$1")
+    .replace(/\u093c{2,}/gu, "\u093c")
+    .replace(/\u093e\u0947|\u0947\u093e/gu, "\u094b") // ाे / ेा -> ो
+    .replace(/\u093e\u0948|\u0948\u093e/gu, "\u094c") // ाै / ैा -> ौ
+    .replace(/\u093e{2,}/gu, "\u093e")               // ाा -> ा
+    .replace(/\u0942\u0945/gu, "\u0942\u0901")       // ूॅ -> ूँ
+    .replace(/([\u093e-\u094c])[\u093e-\u094c]+/gu, "$1") // collapse remaining double matras
+    .replace(/([अ-औ])[\u093e-\u094c]+/gu, "$1");     // drop orphaned matra after independent vowel
   const rawStanzas = normalized.split(/\n\s*\n/);
   const cleanedStanzas: string[][] = [];
 
@@ -252,8 +265,8 @@ function transliterateWord(word: string): string {
       let base = CONSONANTS[ch];
       i += 1;
 
-      // Handle combining nukta
-      if (i < n && chars[i] === NUKTA) {
+      // Handle one or more combining nuktas (including redundant nukta after precomposed nukta consonants)
+      while (i < n && chars[i] === NUKTA) {
         base = NUKTA_MAP[ch] || base;
         i += 1;
       }
@@ -335,6 +348,13 @@ function transliterateWord(word: string): string {
     }
 
     if (ch === "।" || ch === "॥") {
+      i += 1;
+      continue;
+    }
+
+    // Never leak orphaned Devanagari combining marks, matras, halants, nuktas,
+    // or Vedic/svara accents (e.g. ॑) into English transliteration.
+    if (/[\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962-\u0963\u200c\u200d]/.test(ch)) {
       i += 1;
       continue;
     }

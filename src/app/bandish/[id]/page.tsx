@@ -2,7 +2,8 @@ import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ProvenanceBadge, BandishSourceType } from "@/components/ProvenanceBadge";
-import { BookLinkButton } from "@/components/BookLinkButton";
+import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
+import { BookEditorialBand, BookBackToTopButton } from "@/components/BookEditorialBand";
 import BandishLyricsViewer from "./BandishLyricsViewer";
 import RenditionsSectionClient from "./RenditionsSectionClient";
 import HeroListenButton from "./HeroListenButton";
@@ -12,8 +13,9 @@ import { BandishRendition } from "./RenditionFormModal";
 import type { Metadata } from "next";
 import { getUserRole, type BandishLyricVersion } from "@/app/actions";
 import { getRecommendedBandishes } from "@/lib/recommendations";
-import { formatGharanaDisplay } from "@/utils/traditionFormatters";
+import { formatGharanaDisplay, parseTaalList } from "@/utils/traditionFormatters";
 import { getBookBySlug, sanitizeBandishScans, slugifyBookTitle } from "@/data/books";
+import { getPraharBackdrop } from "@/utils/raagHelpers";
 
 interface BandishRecord {
   id: string;
@@ -42,6 +44,16 @@ const MERGED_BANDISH_REDIRECTS: Record<string, string> = {
   "8e609c09-2b4b-4144-a1f5-2c945fc6668f": "0008",
 };
 
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2";
+
+const SAMAY_GLOW_COLOR: Record<string, string> = {
+  Morning: "var(--color-m3-tertiary)",
+  Afternoon: "var(--color-m3-secondary)",
+  Evening: "var(--color-m3-primary)",
+  Night: "var(--color-m3-primary)",
+};
+
 interface RelatedBandishTitleRow {
   id: string;
   title: string;
@@ -53,6 +65,22 @@ function formatLayDisplay(lay: string | string[] | null | undefined): string | n
     .map((item) => item.trim())
     .filter((item) => item.length > 0 && item.toLowerCase() !== "unknown");
   return parts.length > 0 ? parts.join(", ") : null;
+}
+
+function formatEditorialReason(label: string): string {
+  const trimmed = label.trim();
+  if (/^same composer:/i.test(trimmed)) return "Same composer";
+  const taalTempoMatch = trimmed.match(/^same taal & tempo:\s*([^(]+?)(?:\s*\(([^)]+)\))?$/i);
+  if (taalTempoMatch) {
+    const taal = taalTempoMatch[1].trim();
+    const tempo = taalTempoMatch[2]?.trim();
+    return tempo ? `${taal} · ${tempo}` : `Same taal · ${taal}`;
+  }
+  const sameRhythmMatch = trimmed.match(/^same rhythm:\s*(.+)$/i);
+  if (sameRhythmMatch) return `Same taal · ${sameRhythmMatch[1].trim()}`;
+  const sharedTempoMatch = trimmed.match(/^shared tempo:\s*(.+)$/i);
+  if (sharedTempoMatch) return `Same lay · ${sharedTempoMatch[1].trim()}`;
+  return trimmed;
 }
 
 export async function generateStaticParams() {
@@ -164,6 +192,7 @@ export default async function BandishPage({
     !["unknown", "n/a"].includes(bandish.taal.trim().toLowerCase())
       ? bandish.taal.trim()
       : null;
+  const primaryTaal = taalDisplay ? parseTaalList(taalDisplay)[0] || taalDisplay : null;
   const composerDisplay =
     bandish.composer &&
     bandish.composer.trim().length > 0 &&
@@ -246,7 +275,7 @@ export default async function BandishPage({
     }
   }
 
-  // Fetch candidate pool and raags for recommendations
+  // Fetch candidate pool and raags (including samay for ambient wash)
   let candidatesQuery = supabase
     .from("bandishes")
     .select(
@@ -258,22 +287,32 @@ export default async function BandishPage({
 
   const [candidatesRes, raagsRes] = await Promise.all([
     candidatesQuery,
-    supabase.from("raags").select("name, thaat"),
+    supabase.from("raags").select("name, thaat, samay"),
   ]);
 
   const raagToThaatMap: Record<string, string> = {};
   const allRaagNames: string[] = [];
+  let currentRaagSamay: string | null = null;
+  const normRaagName = raagName.toLowerCase();
+
   if (raagsRes.data) {
     for (const r of raagsRes.data) {
       if (r.name) {
         allRaagNames.push(r.name);
+        const key = r.name.trim().toLowerCase();
         if (r.thaat) {
-          raagToThaatMap[r.name.trim().toLowerCase()] = r.thaat.trim();
+          raagToThaatMap[key] = r.thaat.trim();
+        }
+        if (key === normRaagName && r.samay) {
+          currentRaagSamay = r.samay;
         }
       }
     }
   }
   allRaagNames.sort();
+
+  const backdropSamay = getPraharBackdrop(currentRaagSamay);
+  const glowColor = SAMAY_GLOW_COLOR[backdropSamay || "Evening"] || "var(--color-m3-primary)";
 
   const {
     data: { user: currentUser },
@@ -304,8 +343,22 @@ export default async function BandishPage({
       ? getBookBySlug(slugifyBookTitle(bandish.book), bandish.book)
       : null;
 
+  const formattedSourcePage = (() => {
+    const trimmed = (safeBandish.source_page || "").trim();
+    if (!trimmed) return null;
+    if (/^(vol\.|p\.|pp\.|page\b)/i.test(trimmed)) return trimmed;
+    return `p. ${trimmed}`;
+  })();
+
+  const filterHref = (key: string, value: string) => {
+    const p = new URLSearchParams();
+    p.set("view", "browse");
+    p.append("filter", `${key}:${value}`);
+    return `/?${p.toString()}`;
+  };
+
   return (
-    <main className="min-h-screen bg-transparent relative">
+    <main className="min-h-screen bg-transparent relative overflow-x-clip">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
@@ -316,23 +369,18 @@ export default async function BandishPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
 
-      {/* Ambient Background Glow (Pulled up to bleed behind the transparent navbar) */}
-      <div
-        aria-hidden="true"
-        className="absolute -top-24 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-m3-primary/20 dark:bg-m3-primary-dark/10 blur-[100px] rounded-full pointer-events-none opacity-50"
-      />
+      {/* Samay-Aware Subtle Atmospheric Wash */}
+      <HeroSamayBackdrop samay={backdropSamay} />
 
-      <div className="max-w-5xl mx-auto p-6 md:p-12 relative z-10 mt-4 md:mt-8">
+      {/* ================= SECTION 1 — OPEN EDITORIAL COMPOSITION CANVAS ================= */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 md:px-12 pt-3 sm:pt-6 pb-14 sm:pb-20 relative z-10">
         {/* Visible Breadcrumb Trail matching JSON-LD */}
-        <nav
-          aria-label="Breadcrumb"
-          className="mb-8 animate-page-enter"
-        >
+        <nav aria-label="Breadcrumb" className="mb-8 md:mb-10 animate-page-enter">
           <ol className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-gray-600 dark:text-gray-400">
             <li>
               <Link
                 href="/"
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors ${FOCUS_RING}`}
               >
                 <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">
                   arrow_back
@@ -346,7 +394,7 @@ export default async function BandishPage({
             <li>
               <Link
                 href={`/raag/${raagSlug}`}
-                className="inline-flex items-center min-h-[36px] px-2 rounded-full text-m3-secondary dark:text-m3-secondary-dark hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
+                className={`inline-flex items-center min-h-[36px] px-2 rounded-full text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors ${FOCUS_RING}`}
               >
                 Raag {raagName}
               </Link>
@@ -356,18 +404,18 @@ export default async function BandishPage({
             </li>
             <li
               aria-current="page"
-              className="text-gray-800 dark:text-gray-200 truncate max-w-[220px] sm:max-w-xs px-1"
+              className="text-gray-900 dark:text-white truncate max-w-[220px] sm:max-w-xs px-1"
             >
               {bandish.title}
             </li>
           </ol>
         </nav>
 
-        {/* Hero Header */}
-        <header className="mb-10 animate-page-enter animate-page-delay-1">
+        {/* Unboxed Editorial Header */}
+        <header className="mb-10 animate-page-enter animate-page-delay-1 space-y-5">
           {bandish.is_published === false && (
-            <div className="mb-4">
-              <span className="inline-flex items-center gap-1.5 bg-amber-500/10 dark:bg-amber-400/10 text-amber-800 dark:text-amber-300 border border-amber-500/30 dark:border-amber-400/30 px-4 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase">
+            <div>
+              <span className="inline-flex items-center gap-1.5 bg-amber-500/12 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 px-3.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
                 <span className="material-symbols-rounded text-sm" aria-hidden="true">
                   lock
                 </span>
@@ -376,81 +424,118 @@ export default async function BandishPage({
             </div>
           )}
 
-          <h1
-            className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6 tracking-tight leading-tight break-words [overflow-wrap:anywhere]"
-            style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
-          >
-            {bandish.title}
-          </h1>
-
-          {/* Structured Musical Metadata Strip (Raag · Taal · Lay · Composer · Gharana) */}
-          <div className="flex flex-wrap items-center gap-2.5 mb-5">
-            <Link
-              href={`/raag/${raagSlug}`}
-              className="group inline-flex items-center gap-1.5 bg-m3-secondary/10 hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/15 dark:hover:bg-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark border border-m3-secondary/25 dark:border-m3-secondary-dark/30 px-4 min-h-[40px] rounded-full text-sm font-bold tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
+          <div className="space-y-3.5">
+            <h1
+              className="text-4xl sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.08] text-balance break-words [overflow-wrap:anywhere]"
+              style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 45' }}
             >
-              <span>Raag {raagName}</span>
-              <span
-                className="material-symbols-rounded text-[1rem] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                aria-hidden="true"
-              >
-                arrow_outward
-              </span>
-            </Link>
+              {bandish.title}
+            </h1>
 
-            {bandish.raag_ang && bandish.raag_ang.trim() && (
-              <span
-                title={`Melodic ang / variant within Raag ${raagName}`}
-                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 text-sm font-bold"
+            {/* Unboxed Inline Editorial Metadata Strip (zero outlined pills) */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm sm:text-[0.95rem] font-semibold text-gray-700 dark:text-gray-300">
+              <Link
+                href={`/raag/${raagSlug}`}
+                className={`group inline-flex items-center gap-1 font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
               >
-                <span>{bandish.raag_ang.trim()}</span>
-              </span>
-            )}
+                <span>Raag {raagName}</span>
+                <span
+                  className="material-symbols-rounded text-[0.95rem] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                >
+                  arrow_outward
+                </span>
+              </Link>
 
-            {(taalDisplay || layDisplay) && (
-              <div className="inline-flex flex-wrap items-center gap-2 px-4 min-h-[40px] rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-sm font-semibold text-gray-800 dark:text-gray-200">
-                {taalDisplay && <span>{taalDisplay}</span>}
-                {taalDisplay && layDisplay && (
-                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-                    ·
+              {bandish.raag_ang && bandish.raag_ang.trim() && (
+                <>
+                  <span aria-hidden="true" className="opacity-35 select-none">·</span>
+                  <span className="text-m3-primary dark:text-m3-primary-dark font-bold">
+                    {bandish.raag_ang.trim()}
                   </span>
-                )}
-                {layDisplay && (
-                  <span className="text-gray-700 dark:text-gray-300">{layDisplay}</span>
-                )}
-              </div>
-            )}
+                </>
+              )}
 
-            {composerDisplay && (
-              <span className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-full bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark border border-m3-tertiary/20 dark:border-m3-tertiary-dark/25 text-sm font-bold">
-                {composerDisplay}
-              </span>
-            )}
+              {taalDisplay && (
+                <>
+                  <span aria-hidden="true" className="opacity-35 select-none">·</span>
+                  <Link
+                    href={filterHref("taal", primaryTaal || taalDisplay)}
+                    className={`hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                  >
+                    {taalDisplay}
+                  </Link>
+                </>
+              )}
 
-            {traditionList.map((g, i) => (
-              <span
-                key={`tradition-${i}`}
-                className="inline-flex items-center px-4 min-h-[40px] rounded-full bg-m3-surface-high/60 dark:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 border border-m3-surface-high dark:border-m3-surface-high-dark text-sm font-semibold"
-              >
-                {g}
-              </span>
-            ))}
+              {layDisplay && (
+                <>
+                  <span aria-hidden="true" className="opacity-35 select-none">·</span>
+                  <span className="text-gray-600 dark:text-gray-400">{layDisplay}</span>
+                </>
+              )}
+
+              {composerDisplay && (
+                <>
+                  <span aria-hidden="true" className="opacity-35 select-none">·</span>
+                  <Link
+                    href={filterHref("composer", composerDisplay)}
+                    className={`font-bold text-m3-tertiary dark:text-m3-tertiary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                  >
+                    {composerDisplay}
+                  </Link>
+                </>
+              )}
+
+              {traditionList.map((g, i) => (
+                <span key={`tradition-${i}`} className="inline-flex items-center gap-2.5">
+                  <span aria-hidden="true" className="opacity-35 select-none">·</span>
+                  <Link
+                    href={filterHref("tradition", g.replace(/\s+gharana$/i, "").trim())}
+                    className={`hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                  >
+                    {g}
+                  </Link>
+                </span>
+              ))}
+            </div>
           </div>
 
-          {/* Primary Action & Provenance Row */}
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Primary Action & Provenance Row — uniform 44px borderless rounded-full pills */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <HeroListenButton
               renditionCount={renditions.length}
               firstArtist={renditions[0]?.artist}
             />
 
+            {bandish.book && bandish.book.trim() && bookMetadata && (
+              <Link
+                href={`/book/${bookMetadata.slug}`}
+                className={`group inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-tertiary/12 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/14 dark:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark text-xs sm:text-sm font-bold transition-[transform,background-color] duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${FOCUS_RING}`}
+              >
+                <span className="material-symbols-rounded text-[1.1rem] shrink-0" aria-hidden="true">
+                  menu_book
+                </span>
+                <span>
+                  {bandish.book.trim()}
+                  {formattedSourcePage ? ` · ${formattedSourcePage}` : ""}
+                </span>
+                <span
+                  className="material-symbols-rounded text-[0.95rem] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                >
+                  arrow_outward
+                </span>
+              </Link>
+            )}
+
             <ProvenanceBadge
               sourceType={safeBandish.source_type}
-              scanAnchorHref={safeBandish.scan_image_url ? "#source-scan" : undefined}
+              scanAnchorHref={safeBandish.scan_image_url ? "#source-book" : undefined}
             />
 
-            {/* If OCR bandish has no visible scan image (missing or copyright-restricted), expose correction modal directly here */}
-            {safeBandish.source_type === "ocr" && !safeBandish.scan_image_url && (
+            {/* If OCR bandish has no visible scan image and no book section, expose correction modal directly */}
+            {safeBandish.source_type === "ocr" && !safeBandish.scan_image_url && !bookMetadata && (
               <OcrCorrectionModal
                 bandishId={safeBandish.id}
                 bandishTitle={safeBandish.title}
@@ -462,7 +547,7 @@ export default async function BandishPage({
           </div>
         </header>
 
-        {/* Lyrics Section followed by Notable Renditions, Source Book, and Original Book Scan */}
+        {/* Lyrics Section followed by Notable Renditions and Unified Source Book + Original Scan */}
         <BandishLyricsViewer
           bandish={{
             ...safeBandish,
@@ -485,156 +570,154 @@ export default async function BandishPage({
             titleToIdMap={titleToIdMap}
             role={role}
           />
+        </BandishLyricsViewer>
+      </div>
 
-          {/* Source Book Section (Only rendered when a book exists) */}
-          {bandish.book && bandish.book.trim() && bookMetadata && (
-            <section className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                  <span
-                    className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
-                    aria-hidden="true"
-                  >
-                    menu_book
-                  </span>
-                  <span>Source Book</span>
+      {/* ================= SECTION 2 — FULL-BLEED EDITORIAL COMPANION BAND WITH POINTER GLOW ================= */}
+      <BookEditorialBand
+        id="bandish-further-reading"
+        ariaLabel="Further compositions in the archive"
+        glowColor={glowColor}
+      >
+        <div className="max-w-5xl mx-auto px-4 sm:px-8 md:px-12 py-14 sm:py-20 space-y-12">
+          {recommendations.length > 0 && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-4">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark">
+                  Further in the Archive
                 </h2>
+                <Link
+                  href={filterHref("raag", raagName)}
+                  className={`group inline-flex items-center gap-1 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
+                >
+                  <span>All Raag {raagName} bandishes</span>
+                  <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                </Link>
               </div>
 
-              <BookLinkButton bookTitle={bandish.book} book={bookMetadata} />
-            </section>
-          )}
-        </BandishLyricsViewer>
+              {/* 3 Open Unboxed Editorial Columns (Hairline Top Rule Only — Zero Card Boxes or Outlined Badges) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-8">
+                {recommendations.map(({ bandish: rec, reasonBadge }) => {
+                  const recRaagSlug = rec.raag
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/(^-|-$)+/g, "");
+                  const renditionCount = rec.youtube_renditions?.length ?? 0;
+                  const recLayText = formatLayDisplay(rec.lay);
+                  const recComposer =
+                    rec.composer && rec.composer.toLowerCase() !== "unknown"
+                      ? rec.composer.trim()
+                      : null;
+                  const reasonText = formatEditorialReason(reasonBadge.label);
 
-        {/* Bandishes You Might Like Section */}
-        {recommendations.length > 0 && (
-          <section className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-4">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span
-                  className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-[1.8rem]"
-                  aria-hidden="true"
-                >
-                  auto_awesome
-                </span>
-                <span>Bandishes You Might Like</span>
-              </h2>
-            </div>
+                  return (
+                    <article
+                      key={rec.id}
+                      className="group pt-5 border-t border-m3-primary/15 dark:border-m3-surface-high-dark flex flex-col justify-between gap-3 min-w-0"
+                    >
+                      <div className="space-y-2 min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                          {reasonText}
+                        </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {recommendations.map(({ bandish: rec, reasonBadge }) => {
-                const recRaagSlug = rec.raag
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "-")
-                  .replace(/(^-|-$)+/g, "");
-                const renditionCount = rec.youtube_renditions?.length ?? 0;
-                const recLayText = formatLayDisplay(rec.lay);
-
-                return (
-                  <article
-                    key={rec.id}
-                    className="group relative bg-white dark:bg-m3-surface-container-dark p-6 rounded-[2rem] border border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col justify-between transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] hover:-translate-y-1 hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 overflow-hidden"
-                  >
-                    {/* Bandish Title & Details */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 leading-snug break-words [overflow-wrap:anywhere] line-clamp-2 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
-                        <Link
-                          href={`/bandish/${rec.id}`}
-                          aria-label={`View ${rec.title} in Raag ${rec.raag}`}
-                          className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
-                        >
-                          <span className="absolute inset-0 z-10" aria-hidden="true" />
-                          {rec.title}
-                        </Link>
-                      </h3>
-
-                      {/* Raag link and Composer */}
-                      <div className="flex flex-wrap items-center gap-2 mb-3 text-xs font-semibold">
-                        <Link
-                          href={`/raag/${recRaagSlug}`}
-                          className="group/raag relative z-20 inline-flex items-center gap-1 text-m3-secondary dark:text-m3-secondary-dark font-bold rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
-                        >
-                          <span className="group-hover/raag:underline">{rec.raag}</span>
-                          <span
-                            className="material-symbols-rounded text-[0.85rem] transition-transform duration-200 group-hover/raag:translate-x-0.5 group-hover/raag:-translate-y-0.5"
-                            aria-hidden="true"
+                        <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug break-words [overflow-wrap:anywhere]">
+                          <Link
+                            href={`/bandish/${rec.id}`}
+                            className={`inline-flex items-baseline gap-1.5 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
                           >
-                            arrow_outward
-                          </span>
-                        </Link>
-                        {rec.composer && rec.composer.toLowerCase() !== "unknown" && (
-                          <>
-                            <span aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-                              •
+                            <span>{rec.title}</span>
+                            <span
+                              aria-hidden="true"
+                              className="text-sm opacity-0 -translate-x-0.5 group-hover:opacity-80 group-hover:translate-x-0 transition-all duration-200 shrink-0"
+                            >
+                              →
                             </span>
-                            <span className="text-gray-600 dark:text-gray-400 truncate max-w-[170px]">
-                              {rec.composer}
+                          </Link>
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[13px] font-medium text-gray-600 dark:text-gray-400">
+                          <Link
+                            href={`/raag/${recRaagSlug}`}
+                            className={`font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                          >
+                            Raag {rec.raag}
+                          </Link>
+                          {rec.taal && (
+                            <>
+                              <span aria-hidden="true" className="opacity-40 select-none">·</span>
+                              <span className="text-gray-700 dark:text-gray-300">{rec.taal}</span>
+                            </>
+                          )}
+                          {recLayText && (
+                            <>
+                              <span aria-hidden="true" className="opacity-40 select-none">·</span>
+                              <span>{recLayText}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {(recComposer || renditionCount > 0) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-gray-600 dark:text-gray-400">
+                          {recComposer ? (
+                            <span className="font-semibold text-m3-tertiary dark:text-m3-tertiary-dark truncate max-w-[200px]">
+                              {recComposer}
                             </span>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Always-accessible Recommendation Reason Badge */}
-                      <div className="mb-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 max-w-full">
-                          <span
-                            className="material-symbols-rounded text-[0.95rem] shrink-0"
-                            aria-hidden="true"
-                          >
-                            {reasonBadge.icon}
-                          </span>
-                          <span className="truncate">{reasonBadge.label}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Bottom Metadata Bar (Taal, Lay, Rendition Count) */}
-                    <div className="pt-4 mt-1 border-t border-m3-surface-high/80 dark:border-m3-surface-high-dark flex items-center justify-between gap-2 text-xs">
-                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        {rec.taal && (
-                          <span className="bg-m3-surface-container dark:bg-m3-surface-dark px-2.5 py-1 rounded-full font-bold text-gray-800 dark:text-gray-200 border border-m3-surface-high dark:border-m3-surface-high-dark">
-                            {rec.taal}
-                          </span>
-                        )}
-                        {recLayText && (
-                          <span className="bg-m3-surface-high/60 dark:bg-m3-surface-high-dark px-2.5 py-1 rounded-full font-bold text-gray-700 dark:text-gray-300">
-                            {recLayText}
-                          </span>
-                        )}
-                      </div>
-
-                      {renditionCount > 0 && (
-                        <div
-                          className="flex items-center gap-1 text-gray-600 dark:text-gray-400 font-bold shrink-0"
-                          title={`${renditionCount} rendition${
-                            renditionCount !== 1 ? "s" : ""
-                          }`}
-                        >
-                          <span
-                            className="material-symbols-rounded text-[1rem]"
-                            style={{ fontVariationSettings: '"FILL" 1' }}
-                            aria-hidden="true"
-                          >
-                            play_circle
-                          </span>
-                          <span>{renditionCount}</span>
+                          ) : (
+                            <span />
+                          )}
+                          {renditionCount > 0 && (
+                            <span className="inline-flex items-center gap-1 font-semibold tabular-nums shrink-0">
+                              <span
+                                className="material-symbols-rounded text-[15px]"
+                                style={{ fontVariationSettings: '"FILL" 1' }}
+                                aria-hidden="true"
+                              >
+                                play_circle
+                              </span>
+                              <span>{renditionCount}</span>
+                            </span>
+                          )}
                         </div>
                       )}
-                    </div>
-                  </article>
-                );
-              })}
+                    </article>
+                  );
+                })}
+              </div>
             </div>
-          </section>
-        )}
+          )}
 
-        {/* Contributor Footer */}
-        <footer className="mt-16 pt-8 text-center border-t border-m3-surface-high dark:border-m3-surface-high-dark">
-          <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-            Contributed by: {bandish.contributor || "Anonymous"}
-          </p>
-        </footer>
-      </div>
+          {/* Editorial Footer Row (mirrors Book & Raag pages) */}
+          <div
+            className={`${
+              recommendations.length > 0
+                ? "pt-8 border-t border-m3-primary/15 dark:border-m3-surface-high-dark"
+                : ""
+            } flex flex-wrap items-center justify-between gap-4`}
+          >
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <Link
+                href={`/raag/${raagSlug}`}
+                className={`group inline-flex items-center gap-1.5 min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+              >
+                <span>Raag {raagName} guide</span>
+                <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+              </Link>
+              <Link
+                href="/?view=browse"
+                className={`inline-flex items-center gap-1.5 min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
+              >
+                <span>Browse archive</span>
+                <span aria-hidden="true">→</span>
+              </Link>
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                Contributed by {bandish.contributor || "Anonymous"}
+              </span>
+            </div>
+            <BookBackToTopButton />
+          </div>
+        </div>
+      </BookEditorialBand>
     </main>
   );
 }

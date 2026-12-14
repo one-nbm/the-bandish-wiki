@@ -7,6 +7,7 @@ import { SegmentedControl } from "@/components/SegmentedControl";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { useToast } from "@/components/ToastProvider";
 import { BandishScanViewer } from "@/components/BandishScanViewer";
+import { BookLinkButton } from "@/components/BookLinkButton";
 import { ProvenanceBadge, type BandishSourceType } from "@/components/ProvenanceBadge";
 import BandishFormModal, { type BandishFormRecord } from "@/components/BandishFormModal";
 import OcrCorrectionModal from "./OcrCorrectionModal";
@@ -15,7 +16,12 @@ import {
   type BandishLyricVersion,
   type UserRole,
 } from "@/app/actions";
-import { canViewBookScan, isBookPublicDomain } from "@/data/books";
+import {
+  canViewBookScan,
+  getBookBySlug,
+  isBookPublicDomain,
+  slugifyBookTitle,
+} from "@/data/books";
 
 type ScriptMode = "both" | "devanagari" | "english";
 
@@ -97,6 +103,10 @@ export default function BandishLyricsViewer({
   const activeBookTitle = activeAltVersion
     ? activeAltVersion.source_book || activeAltVersion.label
     : bandishState.book || null;
+  const activeBookMetadata =
+    activeBookTitle && activeBookTitle.trim()
+      ? getBookBySlug(slugifyBookTitle(activeBookTitle), activeBookTitle)
+      : null;
   const scanPolicyBookTitle = activeAltVersion
     ? activeAltVersion.source_book || activeAltVersion.label || bandishState.book
     : bandishState.book;
@@ -412,30 +422,27 @@ export default function BandishLyricsViewer({
 
       {children}
 
-      {/* Original Book Scan Section — rendered after Source Book, synced to active lyric version */}
-      {activeScanUrl && (
+      {/* Unified Source Book & Original Book Scan Section — synced to active lyric version */}
+      {(activeBookMetadata || activeScanUrl) && (
         <section
-          id="source-scan"
+          id="source-book"
           className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-                <span
-                  className="material-symbols-rounded text-amber-600 dark:text-amber-400 text-[1.8rem]"
-                  aria-hidden="true"
-                >
-                  document_scanner
+              <h2 className="text-xs font-bold uppercase tracking-widest text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <span className="material-symbols-rounded text-base" aria-hidden="true">
+                  menu_book
                 </span>
                 <span>
-                  Original Book Scan
+                  Source Book
                   {activeAltVersion ? ` — ${activeAltVersion.label}` : ""}
                 </span>
               </h2>
               {isScanAdminOnly && (
                 <span
-                  title="This book is still under copyright. This scan section is visible only to admins and hidden from public visitors."
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark border border-m3-tertiary/25 dark:border-m3-tertiary-dark/30"
+                  title="This book is still under copyright. This scan is visible only to admins and hidden from public visitors."
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/15 text-m3-tertiary dark:text-m3-tertiary-dark"
                 >
                   <span className="material-symbols-rounded text-sm leading-none" aria-hidden="true">
                     lock
@@ -445,25 +452,40 @@ export default function BandishLyricsViewer({
               )}
             </div>
 
-            <OcrCorrectionModal
-              bandishId={bandishState.id}
-              bandishTitle={bandishState.title}
-              initialDevanagari={activeDevanagari || ""}
-              initialEnglish={activeEnglish || ""}
-              userRole={userRole}
-            />
+            {(activeScanUrl || activeSourceType === "ocr") && (
+              <OcrCorrectionModal
+                bandishId={bandishState.id}
+                bandishTitle={bandishState.title}
+                initialDevanagari={activeDevanagari || ""}
+                initialEnglish={activeEnglish || ""}
+                userRole={userRole}
+              />
+            )}
           </div>
 
-          <BandishScanViewer
-            scanImageUrl={activeScanUrl}
-            bookTitle={activeBookTitle}
-            sourcePage={activeSourcePage}
-            bandishTitle={bandishState.title}
-            lyrics={{
-              devanagari: activeDevanagari,
-              english: activeEnglish,
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-4">
+            {activeBookTitle && activeBookMetadata && (
+              <BookLinkButton
+                bookTitle={activeBookTitle}
+                book={activeBookMetadata}
+                sourcePage={activeSourcePage}
+              />
+            )}
+
+            {activeScanUrl && (
+              <BandishScanViewer
+                triggerOnly
+                scanImageUrl={activeScanUrl}
+                bookTitle={activeBookTitle}
+                sourcePage={activeSourcePage}
+                bandishTitle={bandishState.title}
+                lyrics={{
+                  devanagari: activeDevanagari,
+                  english: activeEnglish,
+                }}
+              />
+            )}
+          </div>
         </section>
       )}
 

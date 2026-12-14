@@ -44,8 +44,8 @@ export function ProvenanceBadge({
 
   const paddingClass =
     size === "sm"
-      ? "min-h-[44px] sm:min-h-[34px] px-2.5 sm:px-3.5 py-1.5 text-xs"
-      : "min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs sm:text-sm";
+      ? "min-h-[36px] px-3 py-1 text-xs"
+      : "min-h-[44px] px-4 py-2 text-xs sm:text-sm";
   const iconClass = size === "sm" ? "text-[1rem]" : "text-[1.1rem]";
   const tooltipVisibility = isTapOpen
     ? "opacity-100 pointer-events-auto"
@@ -54,7 +54,7 @@ export function ProvenanceBadge({
   const tooltipClass = `${tooltipVisibility} transition-opacity duration-200 motion-reduce:transition-none absolute left-0 top-[calc(100%+0.45rem)] z-30 w-60 max-w-[min(15.5rem,calc(100vw-3rem))] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-primary/25 dark:border-m3-surface-high-dark text-xs font-medium text-gray-700 dark:text-gray-200 leading-relaxed text-left`;
 
   if (isOcr) {
-    const baseTriggerClass = `inline-flex items-center gap-1.5 bg-m3-surface-container/80 dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-300 border border-m3-primary/20 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 hover:text-gray-900 dark:hover:text-white ${paddingClass} rounded-full font-medium tracking-normal transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark`;
+    const baseTriggerClass = `inline-flex items-center gap-1.5 bg-m3-surface-container/80 hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/60 dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white ${paddingClass} rounded-full font-semibold tracking-normal transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark`;
 
     const content = (
       <>
@@ -64,7 +64,7 @@ export function ProvenanceBadge({
         >
           document_scanner
         </span>
-        <span>{inModal ? "OCR scan" : "Scanned using OCR · May not be accurate"}</span>
+        <span>{inModal ? "OCR scan" : "Scanned via OCR"}</span>
         {scanAnchorHref && (
           <span
             className={`material-symbols-rounded ${iconClass} opacity-70 shrink-0`}
@@ -118,7 +118,7 @@ export function ProvenanceBadge({
         aria-describedby={tooltipId}
         aria-expanded={isTapOpen}
         onClick={() => setIsTapOpen((v) => !v)}
-        className={`inline-flex items-center gap-1.5 bg-m3-surface-container/80 dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-300 border border-m3-primary/20 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 hover:text-gray-900 dark:hover:text-white ${paddingClass} rounded-full font-medium tracking-normal cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark`}
+        className={`inline-flex items-center gap-1.5 bg-m3-surface-container/80 hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/60 dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white ${paddingClass} rounded-full font-semibold tracking-normal cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark`}
       >
         <span
           className={`material-symbols-rounded ${iconClass} opacity-80 shrink-0`}
