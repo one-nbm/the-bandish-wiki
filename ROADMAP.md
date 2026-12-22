@@ -3,20 +3,20 @@
 > Run `npm run roadmap:sync` anytime to refresh live database counts, countdowns, and auto-verified checkboxes. Manual tasks (`[ ]` without an `<!-- auto:... -->` tag) are preserved across syncs.
 
 <!-- BEGIN:LIVE_STATUS -->
-## Live Status _(auto-synced 2026-12-13 22:20 UTC)_
+## Live Status _(auto-synced 2026-12-15 06:41 UTC)_
 
-- **Overall Progress:** `██░░░░░░░░░░░░░░░░░░ 9% (5/54)`
-- **Latest Git Tag:** `beta-5.3.16` · **Hardcoded `vercel.app` refs left:** `47`
-- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **50 days remaining**
+- **Overall Progress:** `██░░░░░░░░░░░░░░░░░░ 11% (6/54)`
+- **Latest Git Tag:** `beta-5.3.17` · **Hardcoded `vercel.app` refs left:** `47`
+- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **48 days remaining**
 - **Live Domain:** `bandish.wiki` ⏳ Not live yet · `vercel.app → bandish.wiki` 301 ⏳ Pending
 
 | Archive Metric | Live Count |
 |---|---:|
-| Public Bandishes | **202** (135 with recordings · **67%**) |
-| Total Bandishes in DB | **3,411** (3,209 private archival) |
-| Raag Pages | **146** (56 with public bandishes · 90 empty) |
-| Open OCR Staging Queue | **2,820** |
-| Books Indexed (Total DB Rows) | Kalpadruma: **1,940** · Kramik: **1,172** · Raag Sarita: **162** · Bhatkhande Shastra: **0** · Sangeetanjali: **0** |
+| Public Bandishes | **217** (148 with recordings · **68%**) |
+| Total Bandishes in DB | **3,460** (3,243 private archival) |
+| Raag Pages | **146** (58 with public bandishes · 88 empty) |
+| Open OCR Staging Queue | **2,446** |
+| Books Indexed (Total DB Rows) | Kalpadruma: **1,891** · Kramik: **1,168** · Raag Sarita: **159** · Bhatkhande Shastra: **0** · Sangeetanjali: **75** |
 <!-- END:LIVE_STATUS -->
 
 ---
@@ -96,7 +96,7 @@
 ## Week 4: Dec 24 – Dec 30, 2026 — Tag `rc-1` & Two-Tier Archival UX
 
 ### Track A — Release Candidate 1
-- [ ] Add `"With Recordings"` filter toggle chip on `/` (`src/app/page.tsx`) <!-- auto:with_recordings_filter -->
+- [x] Add `"With Recordings"` filter toggle chip on `/` (`src/app/page.tsx`) <!-- auto:with_recordings_filter -->
 - [ ] Add *"No reference recording linked yet — Suggest one"* CTA card on `/bandish/[id]` when `youtube_renditions` is empty
 - [ ] Separate **Verified / Recorded** vs. **Archival Book Corpus** sections on `/raag/[slug]`
 - [ ] Run `/impeccable audit` across `/`, `/bandish/[id]`, `/raag/[slug]`, `/book/[slug]`, `/editor`

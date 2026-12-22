@@ -137,7 +137,13 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
 
       {/* Submission Detail Modal */}
       {selectedSubmission && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" onClick={() => setSelectedSubmission(null)}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-lenis-prevent="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overscroll-none"
+          onClick={() => setSelectedSubmission(null)}
+        >
           <div className="absolute inset-0 bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm" />
           <div
             className="relative w-full max-w-xl max-h-[85vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-gray-200 dark:border-m3-surface-high-dark p-6 sm:p-8 flex flex-col overflow-hidden"
@@ -161,7 +167,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-4 pr-1 text-xs sm:text-sm">
+            <div data-lenis-prevent="true" className="flex-1 overflow-y-auto overscroll-contain space-y-4 pr-1 text-xs sm:text-sm">
               <div className="flex items-center justify-between p-3 rounded-xl bg-m3-surface-container/50 dark:bg-m3-surface-high-dark/30 border border-gray-100 dark:border-m3-surface-high-dark">
                 <span className="font-bold text-gray-500">Current Status:</span>
                 <div>{getStatusBadge(selectedSubmission.status)}</div>

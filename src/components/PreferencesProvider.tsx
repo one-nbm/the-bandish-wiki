@@ -252,24 +252,15 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     };
 
     const handleResize = () => measureMorphOrigin();
-    const handleWheel = (e: WheelEvent) => {
-      const panel = panelRef.current;
-      if (panel && panel.contains(e.target as Node) && panel.scrollHeight > panel.clientHeight) {
-        return;
-      }
-      e.preventDefault();
-    };
 
     window.addEventListener("keydown", handleKeyDownCapture, true);
     window.addEventListener("resize", handleResize);
-    window.addEventListener("wheel", handleWheel, { passive: false });
 
     return () => {
       cancelAnimationFrame(rafId);
       releaseScrollLock();
       window.removeEventListener("keydown", handleKeyDownCapture, true);
       window.removeEventListener("resize", handleResize);
-      window.removeEventListener("wheel", handleWheel);
     };
   }, [isSettingsOpen, closeSettings, measureMorphOrigin]);
 

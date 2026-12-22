@@ -111,7 +111,7 @@ export default async function BooksDirectoryPage() {
       <HeroSamayBackdrop samay="Evening" />
 
       <div id="books-directory-top" className="relative z-10 w-full">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pt-2 sm:pt-3 pb-1 animate-page-enter">
+        <div className="max-w-7xl mx-auto dir-safe-x pt-2 sm:pt-3 pb-1 animate-page-enter">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 md:px-2">
             <h1
               className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance"
@@ -127,7 +127,7 @@ export default async function BooksDirectoryPage() {
 
         <Suspense
           fallback={
-            <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 py-6">
+            <div className="max-w-7xl mx-auto dir-safe-x py-6">
               <div className="h-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse" />
             </div>
           }

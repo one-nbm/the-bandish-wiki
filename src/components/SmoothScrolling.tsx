@@ -3,6 +3,7 @@
 import { ReactLenis, useLenis } from 'lenis/react';
 import React, { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { acquireScrollLock, isScrollLocked, subscribeScrollLock } from '@/utils/scrollLock';
 
 export const LENIS_OPTIONS = {
   lerp: 0.10,
@@ -14,6 +15,94 @@ export const LENIS_OPTIONS = {
 };
 
 const EASE_OUT_EXPO = (t: number) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
+const OPEN_MODAL_SELECTOR = '[aria-modal="true"]:not([data-modal-closing="true"])';
+
+/**
+ * Coordinates Lenis smooth-scroll locking with `scrollLock.ts` AND automatically locks
+ * background scrolling whenever any accessible modal (`aria-modal="true"`) is present in
+ * the DOM — preventing wheel, trackpad, touch, or momentum scroll from leaking behind any
+ * open modal (including backdrops, pinned modal headers/footers, and stacked dialogs).
+ */
+function GlobalModalScrollLock() {
+  const pathname = usePathname();
+  const lenis = useLenis();
+  const lenisRef = useRef(lenis);
+  const observerLockReleaseRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    lenisRef.current = lenis;
+    if (!lenis) return;
+    if (isScrollLocked()) {
+      lenis.stop();
+    } else {
+      lenis.start();
+    }
+  }, [lenis]);
+
+  // Keep Lenis stopped whenever ANY scroll lock is active
+  useEffect(() => {
+    return subscribeScrollLock((locked) => {
+      const activeLenis = lenisRef.current;
+      if (!activeLenis) return;
+      if (locked) {
+        activeLenis.stop();
+      } else {
+        activeLenis.start();
+      }
+    });
+  }, []);
+
+  // Automatically acquire/release a reference-counted lock whenever any modal is mounted
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const syncModalLock = () => {
+      const hasOpenModal = Boolean(document.body.querySelector(OPEN_MODAL_SELECTOR));
+      if (hasOpenModal && !observerLockReleaseRef.current) {
+        observerLockReleaseRef.current = acquireScrollLock();
+      } else if (!hasOpenModal && observerLockReleaseRef.current) {
+        const release = observerLockReleaseRef.current;
+        observerLockReleaseRef.current = null;
+        release();
+      }
+    };
+
+    const observer = new MutationObserver(syncModalLock);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["aria-modal", "data-modal-closing"],
+    });
+
+    syncModalLock();
+
+    return () => {
+      observer.disconnect();
+      if (observerLockReleaseRef.current) {
+        const release = observerLockReleaseRef.current;
+        observerLockReleaseRef.current = null;
+        release();
+      }
+    };
+  }, []);
+
+  // Re-sync after route navigation so a destination page is never stranded locked
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const hasOpenModal = Boolean(document.body.querySelector(OPEN_MODAL_SELECTOR));
+    if (!hasOpenModal && observerLockReleaseRef.current) {
+      const release = observerLockReleaseRef.current;
+      observerLockReleaseRef.current = null;
+      release();
+    }
+    if (!isScrollLocked()) {
+      lenisRef.current?.start();
+    }
+  }, [pathname]);
+
+  return null;
+}
 
 /**
  * Global scroll-hover guard (mirrors & enhances the main search screen fix across ALL routes:
@@ -40,6 +129,7 @@ function GlobalScrollHoverGuard() {
   };
 
   const markScrolling = () => {
+    if (isScrollLocked()) return;
     if (!activeRef.current) {
       activeRef.current = true;
       document.body.classList.add("is-scrolling");
@@ -50,12 +140,18 @@ function GlobalScrollHoverGuard() {
 
   // Track Lenis smooth-scroll momentum coasting after wheel input ends
   useLenis((lenis) => {
-    if (Math.abs(lenis.velocity) > 0.35) {
+    if (!isScrollLocked() && Math.abs(lenis.velocity) > 0.35) {
       markScrolling();
     }
   });
 
-  // Always clear on route navigation
+  // Always clear when a modal opens or on route navigation
+  useEffect(() => {
+    return subscribeScrollLock((locked) => {
+      if (locked) stopScrolling();
+    });
+  }, []);
+
   useEffect(() => {
     stopScrolling();
   }, [pathname]);
@@ -174,6 +270,7 @@ export default function SmoothScrolling({ children }: { children: React.ReactNod
       autoRaf={true}
       options={LENIS_OPTIONS}
     >
+      <GlobalModalScrollLock />
       <GlobalScrollHoverGuard />
       <GlobalAnchorSmoothScroll />
       <BookRouteScrollReset />

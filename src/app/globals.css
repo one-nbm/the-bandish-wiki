@@ -353,8 +353,126 @@ html.lenis, html.lenis body {
 
 /* Hide keyboard-only shortcut hints on touch-primary devices without hover */
 @media (pointer: coarse) and (hover: none) {
-  .verify-kb-hint {
-    display: none;
+  .verify-kb-hint,
+  .dir-kbd-hint {
+    display: none !important;
+  }
+}
+
+/* --- ADAPTIVE DIRECTORY UTILITIES (/raags & /books) --- */
+
+/* Enforce 44px minimum touch targets on coarse pointers without inflating desktop toolbar density */
+@media (pointer: coarse) {
+  .dir-touch-pill {
+    min-height: 44px;
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+  .dir-touch-action {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Guard card hover-lift exclusively to devices that truly support hover (prevents sticky hover on tap) */
+.dir-card-hover {
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease, opacity 200ms ease;
+}
+.dir-card-hover:active {
+  transform: scale(0.99);
+}
+@media (hover: hover) {
+  .dir-card-hover:hover {
+    transform: translateY(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dir-card-hover,
+  .dir-card-hover:hover,
+  .dir-card-hover:active {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Reveal card action link on fine-pointer hover, while staying always visible on mobile & touch tablets */
+.dir-cta-reveal {
+  opacity: 0.88;
+}
+@media (min-width: 640px) and (hover: hover) {
+  .dir-cta-reveal {
+    opacity: 0;
+  }
+  .group:hover .dir-cta-reveal,
+  .dir-cta-reveal:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* Un-stick multi-row directory headers on short mobile landscape viewports so content keeps full reading height */
+@media (max-height: 500px) {
+  .dir-sticky-header {
+    position: relative !important;
+  }
+  .dir-scrubber-aside {
+    display: none !important;
+  }
+}
+
+/* Keep the right-edge A-Z scrubber legible at rest on touch devices that cannot hover */
+.dir-scrubber-rail {
+  opacity: 0.3;
+}
+.dir-scrubber-rail[data-lit="true"],
+.dir-scrubber-rail:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .dir-scrubber-rail {
+    opacity: 0.72;
+  }
+  .dir-scrubber-rail[data-lit="true"] {
+    opacity: 1;
+  }
+}
+
+/* Safe-area horizontal & bottom padding helper for notched phones & floating audio player */
+.dir-safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .dir-safe-x {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+@media (min-width: 768px) {
+  .dir-safe-x {
+    padding-left: max(4rem, env(safe-area-inset-left));
+    padding-right: max(4rem, env(safe-area-inset-right));
+  }
+}
+@media (min-width: 1024px) {
+  .dir-safe-x {
+    padding-left: max(6rem, env(safe-area-inset-left));
+    padding-right: max(6rem, env(safe-area-inset-right));
+  }
+}
+
+.dir-safe-bottom {
+  padding-bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem));
+}
+
+/* Clean print sheet for musicians printing Raag or Book catalogues */
+@media print {
+  .dir-sticky-header,
+  .dir-scrubber-aside {
+    display: none !important;
+  }
+  .dir-card-hover {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 

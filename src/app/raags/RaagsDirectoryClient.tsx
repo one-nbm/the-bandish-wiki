@@ -60,7 +60,7 @@ const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2";
 
 const BUTTON_MOTION =
-  "transition-[transform,background-color,border-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none";
+  "transition-[transform,background-color,border-color,color] duration-200 ease-out [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none";
 
 const SAMAY_ORDER: Record<SamayBucket, number> = {
   Morning: 0,
@@ -85,8 +85,43 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
+  const samayStripRef = useRef<HTMLDivElement | null>(null);
   const { enableGlur } = usePreferences();
   const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [stickyHeight, setStickyHeight] = useState(148);
+  const [stripFade, setStripFade] = useState({ left: false, right: false });
+
+  // Measure live sticky header height so A–Z jumps and scroll-margin-top never clip under the header
+  useEffect(() => {
+    const el = stickyHeaderRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setStickyHeight((prev) => (prev === h ? prev : h));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const syncStripFade = useCallback(() => {
+    const el = samayStripRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setStripFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+
+  useEffect(() => {
+    syncStripFade();
+    window.addEventListener("resize", syncStripFade, { passive: true });
+    return () => window.removeEventListener("resize", syncStripFade);
+  }, [syncStripFade, mobileFiltersOpen]);
 
   const syncScrollState = useCallback(() => {
     const next = typeof window !== "undefined" && window.scrollY > 8;
@@ -488,11 +523,26 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     return [{ id: "raag-results", key: "all", label: "", items: filteredRaags }];
   }, [showLetterGrouping, showSamayGrouping, filteredRaags]);
 
+  const activeFacetCount =
+    (activeThaat !== "All" ? 1 : 0) +
+    (activeSamay !== "All" ? 1 : 0) +
+    (withBandishesOnly ? 1 : 0) +
+    (sortBy !== "name" ? 1 : 0);
+
   const hasActiveFilters =
     Boolean(query.trim()) ||
     activeThaat !== "All" ||
     activeSamay !== "All" ||
     withBandishesOnly;
+
+  const stripMaskImage =
+    stripFade.left && stripFade.right
+      ? "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)"
+      : stripFade.right
+        ? "linear-gradient(to right, black calc(100% - 24px), transparent)"
+        : stripFade.left
+          ? "linear-gradient(to right, transparent, black 24px)"
+          : undefined;
 
   const renderCard = (raag: EnrichedRaagItem) => {
     const isStub = raag.bandishCount === 0;
@@ -503,18 +553,18 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
       <article
         key={raag.slug}
         onClick={() => router.push(raagHref)}
-        className={`group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 transition-[transform,border-color,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 flex flex-col justify-between gap-4 ${
-          isStub ? "opacity-80 hover:opacity-100" : ""
+        className={`dir-card-hover group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-4 sm:p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-primary/50 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/50 flex flex-col justify-between gap-3.5 sm:gap-4 ${
+          isStub ? "opacity-85 [@media(hover:hover)]:hover:opacity-100" : ""
         }`}
       >
         <div>
           {/* Top Row: Bold Title + Quiet Bandish Count Metric (mirrors BandishCard) */}
-          <div className="flex items-start justify-between gap-3 mb-3.5">
-            <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words [overflow-wrap:anywhere]">
+          <div className="flex items-start justify-between gap-2.5 sm:gap-3 mb-3">
+            <h3 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words [overflow-wrap:anywhere]">
               <Link
                 href={raagHref}
                 onClick={(e) => e.stopPropagation()}
-                className={`hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
+                className={`[@media(hover:hover)]:hover:text-m3-primary dark:[@media(hover:hover)]:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
               >
                 {raag.name}
               </Link>
@@ -522,7 +572,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
             {raag.bandishCount > 0 ? (
               <span
                 title={`${raag.bandishCount} documented ${raag.bandishCount === 1 ? "bandish" : "bandishes"}`}
-                className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400 shrink-0 pt-1 tabular-nums"
+                className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400 shrink-0 pt-0.5 sm:pt-1 tabular-nums"
               >
                 <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">
                   library_music
@@ -530,14 +580,14 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                 <span className="text-xs font-semibold leading-none">{raag.bandishCount}</span>
               </span>
             ) : (
-              <span className="shrink-0 whitespace-nowrap text-xs font-medium text-gray-500 dark:text-gray-400 pt-1">
+              <span className="shrink-0 whitespace-nowrap text-xs font-medium text-gray-500 dark:text-gray-400 pt-0.5 sm:pt-1">
                 Reference
               </span>
             )}
           </div>
 
           {/* Borderless Tinted M3 Metadata Pills (mirrors BandishCard palette & click-to-filter) */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {raag.thaat && (
               <button
                 type="button"
@@ -545,7 +595,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                   e.stopPropagation();
                   updateThaat(activeThaat === raag.thaat ? "All" : raag.thaat!);
                 }}
-                className={`bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
+                className={`dir-touch-pill inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
               >
                 {raag.thaat}
               </button>
@@ -557,7 +607,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                 e.stopPropagation();
                 updateSamay(activeSamay === raag.samayBucket ? "All" : raag.samayBucket);
               }}
-              className={`inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95 max-w-full cursor-pointer ${FOCUS_RING}`}
+              className={`dir-touch-pill inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 max-w-full cursor-pointer ${FOCUS_RING}`}
             >
               <span className="material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">
                 {samayIcon}
@@ -565,27 +615,27 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
               <span className="truncate">{raag.conciseSamay}</span>
             </button>
             {raag.angNames.length > 0 && (
-              <span className="bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide whitespace-nowrap">
+              <span className="inline-flex items-center bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide whitespace-nowrap">
                 {raag.angNames.length} {raag.angNames.length === 1 ? "Ang" : "Angs"}
               </span>
             )}
             {raag.vadiSamvadiText && (
-              <span className="bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide truncate max-w-full">
-                {raag.vadiSamvadiText}
+              <span className="inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide max-w-full min-w-0">
+                <span className="truncate">{raag.vadiSamvadiText}</span>
               </span>
             )}
           </div>
         </div>
 
-        {/* Hover Reveal Link (mirrors "Read Full Bandish →" on BandishCard) */}
+        {/* Action Link: Always visible on mobile & touch tablets; hover-reveal on fine-pointer desktop */}
         <Link
           href={raagHref}
           onClick={(e) => e.stopPropagation()}
-          className={`group/link pt-1 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity duration-200 w-fit rounded-lg ${FOCUS_RING}`}
+          className={`dir-cta-reveal group/link pt-1 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold transition-opacity duration-200 w-fit rounded-lg print:hidden ${FOCUS_RING}`}
         >
-          <span className="group-hover/link:underline">Explore Raag</span>
+          <span className="[@media(hover:hover)]:group-hover/link:underline">Explore Raag</span>
           <span
-            className="material-symbols-rounded text-[1.15rem] ml-1 transition-transform duration-200 group-hover/link:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0"
+            className="material-symbols-rounded text-[1.15rem] ml-1 transition-transform duration-200 [@media(hover:hover)]:group-hover/link:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0"
             aria-hidden="true"
           >
             arrow_forward
@@ -598,7 +648,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   return (
     <div className="w-full">
       {/* --- STICKY SEARCH & FILTER HEADER WITH COMPRESSED 6-OCTAVE PROGRESSIVE GLUR --- */}
-      <div className="sticky top-0 z-40 mb-4 md:mb-6">
+      <div ref={stickyHeaderRef} className="dir-sticky-header sticky top-0 z-40 mb-4 md:mb-6">
         {enableGlur ? (
           <div
             aria-hidden="true"
@@ -671,25 +721,25 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
           />
         )}
 
-        <div className="relative z-10 pt-3 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24">
-          <div className="flex flex-col gap-2.5 md:gap-3">
+        <div className="relative z-10 pt-2.5 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto dir-safe-x">
+          <div className="flex flex-col gap-2 md:gap-3">
             {/* Row 1: Back Button + Pill Search Input + Circular Raag Terms Guide Button */}
-            <div className="flex flex-row items-center gap-2 md:gap-3 px-1 md:px-2">
+            <div className="flex flex-row items-center gap-2 md:gap-3 px-0.5 md:px-2">
               <Link
                 href="/"
                 aria-label="Return to Bandish Wiki home"
                 title="Return to Welcome Overview"
-                className={`group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0 ${FOCUS_RING}`}
+                className={`group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark [@media(hover:hover)]:hover:bg-m3-surface-high dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0 ${FOCUS_RING}`}
               >
                 <span
-                  className="material-symbols-rounded text-[1.3rem] transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+                  className="material-symbols-rounded text-[1.3rem] transition-transform [@media(hover:hover)]:group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
                   aria-hidden="true"
                 >
                   arrow_back
                 </span>
               </Link>
 
-              <div className="relative flex-1 group transition-all duration-300">
+              <div className="relative flex-1 min-w-0 group transition-all duration-300">
                 <div className="absolute inset-y-0 left-0 flex items-center pl-4 md:pl-5 pointer-events-none z-10">
                   <span
                     className="material-symbols-rounded transition-colors duration-300 text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark text-xl"
@@ -705,10 +755,12 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                   value={query}
                   onChange={(e) => updateQuery(e.target.value)}
                   aria-label="Search raags by name, thaat, samay, vadi, or ang"
-                  placeholder="Search raag, thaat, time, or ang... (Ctrl+K)"
-                  className="w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3.25rem] md:pl-[3.75rem] pr-12 py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden"
+                  placeholder="Search raag, thaat, time, or ang..."
+                  className={`w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3rem] md:pl-[3.75rem] ${
+                    query.trim().length > 0 ? "pr-12" : "pr-4 md:pr-24"
+                  } py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden`}
                 />
-                {query.trim().length > 0 && (
+                {query.trim().length > 0 ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -722,176 +774,255 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                       close
                     </span>
                   </button>
+                ) : (
+                  <kbd
+                    aria-hidden="true"
+                    className="dir-kbd-hint hidden md:inline-flex items-center gap-0.5 pointer-events-none absolute inset-y-0 right-4 my-auto h-6 px-2 rounded-full text-[11px] font-bold text-gray-500 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark/70 border border-m3-surface-high dark:border-m3-surface-high-dark"
+                  >
+                    Ctrl K
+                  </kbd>
                 )}
               </div>
 
               <RaagTermsGuideButton variant="icon" />
             </div>
 
-            {/* Row 2: Distilled Summary + Facet Controls + Sort SegmentedControl (open, borderless) */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 px-2 pt-0.5 text-xs md:text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <p
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  className="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
-                >
-                  <span className="font-bold text-gray-900 dark:text-white">
-                    {filteredRaags.length}
-                  </span>{" "}
-                  raag{filteredRaags.length !== 1 ? "s" : ""}
-                  <span className="mx-2 opacity-30">·</span>
-                  <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
-                  with bandishes
-                </p>
+            {/* Mobile Compact Summary + Filters Toggle Row (< md) so sticky chrome stays compact on phones */}
+            <div className="flex md:hidden items-center justify-between gap-2 px-1 text-xs">
+              <p
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+              >
+                <span className="font-bold text-gray-900 dark:text-white">
+                  {filteredRaags.length}
+                </span>{" "}
+                raag{filteredRaags.length !== 1 ? "s" : ""}
+                <span className="mx-1.5 opacity-30">·</span>
+                <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
+                with bandishes
+              </p>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  {/* With Bandishes Switch Pill (matches Bandish Search Page Favorites switch) */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {hasActiveFilters && (
                   <button
                     type="button"
-                    role="switch"
-                    aria-checked={withBandishesOnly}
-                    onClick={() => updateWithBandishes(!withBandishesOnly)}
-                    className={`inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
-                      withBandishesOnly
-                        ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
-                        : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
-                    }`}
+                    onClick={resetAllFilters}
+                    className={`dir-touch-pill inline-flex items-center px-2.5 h-9 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 cursor-pointer active:scale-95 transition-colors ${FOCUS_RING}`}
                   >
-                    <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
-                      library_music
-                    </span>
-                    <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
+                    Clear
                   </button>
-
-                  {/* Count-Aware Thaat Selector */}
-                  {thaatOptions.length > 1 && (
-                    <div className="relative flex-1 sm:flex-initial min-w-0">
-                      <label htmlFor="raags-thaat-select" className="sr-only">
-                        Filter by Scale Family (Thaat)
-                      </label>
-                      <select
-                        id="raags-thaat-select"
-                        value={activeThaat}
-                        onChange={(e) => updateThaat(e.target.value)}
-                        className={`w-full sm:w-auto h-8 pl-3 pr-7 rounded-full text-xs font-bold bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
-                      >
-                        <option value="All">All Thaats ({enrichedRaags.length})</option>
-                        {thaatOptions.map(([thaatName, count]) => (
-                          <option key={thaatName} value={thaatName}>
-                            {thaatName} Thaat ({count})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Sort Mode SegmentedControl */}
-              <SegmentedControl<SortMode>
-                ariaLabel="Sort raags"
-                role="radiogroup"
-                size="sm"
-                surface="container"
-                className="w-full sm:w-auto shrink-0"
-                buttonClassName="flex-1 sm:flex-initial min-h-[36px] sm:min-h-[32px] px-3"
-                value={sortBy}
-                onChange={updateSort}
-                options={[
-                  { value: "name", label: "A–Z" },
-                  { value: "count", label: "Most Bandishes" },
-                  { value: "samay", label: "By Samay" },
-                ]}
-              />
-            </div>
-
-            {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2">
-              <div
-                role="group"
-                aria-label="Filter by Time of Day (Samay) and Season (Ritu)"
-                className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar py-0.5"
-              >
-                {(["All", ...PRAHAR_BUCKETS] as const).map((period) => {
-                  const active = activeSamay === period;
-                  const isNow = currentSamay === period;
-                  return (
-                    <button
-                      key={period}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => updateSamay(period)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
-                        active
-                          ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                          : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
-                      }`}
-                    >
-                      {isNow && (
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            active
-                              ? "bg-white dark:bg-gray-950"
-                              : "bg-m3-tertiary dark:bg-m3-tertiary-dark"
-                          }`}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{period === "All" ? "All Times" : period}</span>
-                      {isNow && (
-                        <span className="text-[11px] opacity-85 font-semibold hidden sm:inline">
-                          Now
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-
-                {availableRitus.length > 0 && (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className="h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
-                    />
-                    {availableRitus.map((ritu) => {
-                      const active = activeSamay === ritu;
-                      return (
-                        <button
-                          key={ritu}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => updateSamay(active ? "All" : ritu)}
-                          className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
-                            active
-                              ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                              : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
-                          }`}
-                        >
-                          <span
-                            className="material-symbols-rounded text-[14px] shrink-0"
-                            aria-hidden="true"
-                          >
-                            {getSamayIcon(ritu)}
-                          </span>
-                          <span>{ritu}</span>
-                        </button>
-                      );
-                    })}
-                  </>
                 )}
-              </div>
-
-              {hasActiveFilters && (
                 <button
                   type="button"
-                  onClick={resetAllFilters}
-                  className={`text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-1 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
+                  aria-expanded={mobileFiltersOpen}
+                  aria-controls="raags-mobile-filters"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  className={`dir-touch-pill inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${FOCUS_RING} ${
+                    mobileFiltersOpen || activeFacetCount > 0
+                      ? "bg-m3-primary/12 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border-m3-primary/30 dark:border-m3-primary-dark/30"
+                      : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark"
+                  }`}
                 >
-                  Clear All
+                  <span className="material-symbols-rounded text-[16px] leading-none" aria-hidden="true">
+                    tune
+                  </span>
+                  <span>Filters</span>
+                  {activeFacetCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-[10px] font-extrabold leading-none tabular-nums">
+                      {activeFacetCount}
+                    </span>
+                  )}
+                  <span
+                    className={`material-symbols-rounded text-[16px] leading-none transition-transform duration-200 ${
+                      mobileFiltersOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  >
+                    expand_more
+                  </span>
                 </button>
-              )}
+              </div>
+            </div>
+
+            {/* Expandable Filter & Sort Tray (collapsible on < md, permanently open on md+) */}
+            <div
+              id="raags-mobile-filters"
+              className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-col gap-2.5 md:gap-3`}
+            >
+              {/* Row 2: Distilled Summary (md+) + Facet Controls + Sort SegmentedControl */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm">
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className="hidden md:block text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+                  >
+                    <span className="font-bold text-gray-900 dark:text-white">
+                      {filteredRaags.length}
+                    </span>{" "}
+                    raag{filteredRaags.length !== 1 ? "s" : ""}
+                    <span className="mx-2 opacity-30">·</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
+                    with bandishes
+                  </p>
+
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+                    {/* With Bandishes Switch Pill */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={withBandishesOnly}
+                      onClick={() => updateWithBandishes(!withBandishesOnly)}
+                      className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
+                        withBandishesOnly
+                          ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
+                          : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
+                      }`}
+                    >
+                      <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
+                        library_music
+                      </span>
+                      <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
+                    </button>
+
+                    {/* Count-Aware Thaat Selector */}
+                    {thaatOptions.length > 1 && (
+                      <div className="relative flex-1 sm:flex-initial min-w-[140px]">
+                        <label htmlFor="raags-thaat-select" className="sr-only">
+                          Filter by Scale Family (Thaat)
+                        </label>
+                        <select
+                          id="raags-thaat-select"
+                          value={activeThaat}
+                          onChange={(e) => updateThaat(e.target.value)}
+                          className={`dir-touch-pill w-full sm:w-auto h-8 pl-3 pr-7 rounded-full text-xs font-bold bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
+                        >
+                          <option value="All">All Thaats ({enrichedRaags.length})</option>
+                          {thaatOptions.map(([thaatName, count]) => (
+                            <option key={thaatName} value={thaatName}>
+                              {thaatName} Thaat ({count})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Sort Mode SegmentedControl */}
+                <SegmentedControl<SortMode>
+                  ariaLabel="Sort raags"
+                  role="radiogroup"
+                  size="sm"
+                  surface="container"
+                  className="w-full sm:w-auto shrink-0"
+                  buttonClassName="dir-touch-pill flex-1 sm:flex-initial min-h-[38px] md:min-h-[32px] px-3"
+                  value={sortBy}
+                  onChange={updateSort}
+                  options={[
+                    { value: "name", label: "A–Z" },
+                    { value: "count", label: "Most Bandishes" },
+                    { value: "samay", label: "By Samay" },
+                  ]}
+                />
+              </div>
+
+              {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills with Edge-Fade Scroll Affordance */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 md:px-2">
+                <div
+                  ref={samayStripRef}
+                  onScroll={syncStripFade}
+                  role="group"
+                  aria-label="Filter by Time of Day (Samay) and Season (Ritu)"
+                  style={
+                    stripMaskImage
+                      ? { maskImage: stripMaskImage, WebkitMaskImage: stripMaskImage }
+                      : undefined
+                  }
+                  className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 pr-2"
+                >
+                  {(["All", ...PRAHAR_BUCKETS] as const).map((period) => {
+                    const active = activeSamay === period;
+                    const isNow = currentSamay === period;
+                    return (
+                      <button
+                        key={period}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => updateSamay(period)}
+                        className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                          active
+                            ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                            : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                        }`}
+                      >
+                        {isNow && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              active
+                                ? "bg-white dark:bg-gray-950"
+                                : "bg-m3-tertiary dark:bg-m3-tertiary-dark"
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{period === "All" ? "All Times" : period}</span>
+                        {isNow && (
+                          <span className="text-[11px] opacity-85 font-semibold hidden sm:inline">
+                            Now
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {availableRitus.length > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
+                      />
+                      {availableRitus.map((ritu) => {
+                        const active = activeSamay === ritu;
+                        return (
+                          <button
+                            key={ritu}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateSamay(active ? "All" : ritu)}
+                            className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                              active
+                                ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                                : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                            }`}
+                          >
+                            <span
+                              className="material-symbols-rounded text-[14px] shrink-0"
+                              aria-hidden="true"
+                            >
+                              {getSamayIcon(ritu)}
+                            </span>
+                            <span>{ritu}</span>
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className={`hidden md:inline-flex items-center min-h-[32px] text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -900,6 +1031,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
       {/* Android-Style Right-Edge A–Z Scrubber Rail */}
       {showLetterGrouping && groupedSections.length > 3 && (
         <RaagAlphaScrubber
+          stickyOffset={stickyHeight}
           sections={groupedSections.map((sec) => ({
             id: sec.id,
             key: sec.key,
@@ -910,7 +1042,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
       )}
 
       {/* --- RAAG DIRECTORY GRID (aligned width & spacing with Bandish Search Page) --- */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pb-10">
+      <div className="max-w-7xl mx-auto dir-safe-x dir-safe-bottom">
         {filteredRaags.length === 0 ? (
           <div className="p-10 sm:p-12 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
             <span
@@ -969,13 +1101,14 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
             </div>
           </div>
         ) : (
-          <div
-            className={`space-y-9 ${
-              showLetterGrouping && groupedSections.length > 3 ? "pr-8 sm:pr-10 xl:pr-0" : ""
-            }`}
-          >
+          <div className="space-y-8 sm:space-y-9">
             {groupedSections.map((section) => (
-              <section key={section.id} id={section.id} className="scroll-mt-48 sm:scroll-mt-44 space-y-4">
+              <section
+                key={section.id}
+                id={section.id}
+                style={{ scrollMarginTop: `${stickyHeight + 16}px` }}
+                className="space-y-3.5 sm:space-y-4"
+              >
                 {section.label && (
                   <div className="flex items-center gap-3">
                     <h2 className="text-sm font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark shrink-0">
@@ -987,14 +1120,14 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                     </span>
                   </div>
                 )}
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                   {section.items.map(renderCard)}
                 </div>
               </section>
             ))}
 
             {/* Quiet Directory Footer: Back to Top + Community Contribution */}
-            <footer className="pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400">
+            <footer className="pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400 print:hidden">
               <p className="leading-relaxed">
                 Missing a rare raag or bandish?{" "}
                 <Link

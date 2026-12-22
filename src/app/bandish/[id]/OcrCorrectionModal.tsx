@@ -21,6 +21,7 @@ import {
   cleanDevanagariLyrics,
   transliterateDevanagari,
 } from "@/utils/devanagariTransliterator";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 interface OcrCorrectionModalProps {
   bandishId: string;
@@ -135,13 +136,7 @@ export default function OcrCorrectionModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    const prevOverflow = document.body.style.overflow;
-    const prevPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     const focusTimer = setTimeout(() => {
       firstFieldRef.current?.focus();
@@ -179,8 +174,7 @@ export default function OcrCorrectionModal({
     return () => {
       clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = prevOverflow;
-      document.body.style.paddingRight = prevPaddingRight;
+      releaseScrollLock();
     };
   }, [isOpen, showDiscardConfirm, requestClose]);
 

@@ -504,11 +504,12 @@ export function BandishModal({
 
   return createPortal(
     <motion.div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overscroll-none"
       onClick={requestClose}
       aria-modal="true"
       role="dialog"
       aria-labelledby={titleId}
+      data-lenis-prevent="true"
       data-modal-closing={!isPresent ? "true" : undefined}
     >
       {/* Backdrop — zero transform on backdrop-blur container */}

@@ -5,7 +5,7 @@ export default function RaagsDirectoryLoading() {
         role="status"
         aria-live="polite"
         aria-busy="true"
-        className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pt-3 pb-10 relative z-10 space-y-6"
+        className="max-w-7xl mx-auto dir-safe-x pt-3 dir-safe-bottom relative z-10 space-y-6"
       >
         <span className="sr-only">Loading raag directory...</span>
 
@@ -27,11 +27,11 @@ export default function RaagsDirectoryLoading() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {Array.from({ length: 9 }).map((_, idx) => (
             <div
               key={idx}
-              className="p-6 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high/80 dark:border-m3-surface-high-dark space-y-4"
+              className="p-4 sm:p-6 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high/80 dark:border-m3-surface-high-dark space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="h-7 w-40 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark animate-pulse" />

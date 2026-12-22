@@ -9,6 +9,7 @@ import { ReactLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
 import FormCombobox from "@/components/FormCombobox";
 import { useToast } from "@/components/ToastProvider";
+import { acquireScrollLock } from "@/utils/scrollLock";
 
 function generateSlug(name: string) {
   return name
@@ -116,26 +117,18 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
 
   // Lock Background Scrolling + Escape key
   useEffect(() => {
+    if (!isOpen) return;
+    const releaseScrollLock = acquireScrollLock();
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape") {
         closeModal();
       }
     };
 
-    if (isOpen) {
-      window.addEventListener("keydown", handleKeyDown);
-      const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-      document.body.style.overflow = "hidden";
-    } else {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.paddingRight = "";
-      document.body.style.overflow = "";
-    }
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.paddingRight = "";
-      document.body.style.overflow = "";
+      releaseScrollLock();
     };
   }, [isOpen, closeModal]);
 
@@ -218,7 +211,14 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
       {/* Modal Overlay */}
       {isOpen && mounted && createPortal(
         <div className={isDarkMode ? "dark" : ""}>
-          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6" onClick={closeModal}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            data-modal-closing={isClosing ? "true" : undefined}
+            data-lenis-prevent="true"
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 overscroll-none"
+            onClick={closeModal}
+          >
           {/* Backdrop */}
           <div className={`absolute inset-0 bg-gray-900/20 dark:bg-black/60 backdrop-blur-sm ${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'}`}></div>
           

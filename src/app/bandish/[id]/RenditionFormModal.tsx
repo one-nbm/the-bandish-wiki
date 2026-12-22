@@ -23,6 +23,7 @@ import BandishCombobox from "./BandishCombobox";
 import FormCombobox from "@/components/FormCombobox";
 import { useTheme } from "@/app/ThemeProvider";
 import { useToast } from "@/components/ToastProvider";
+import { acquireScrollLock } from "@/utils/scrollLock";
 import { stripArtistTitles } from "@/utils/traditionFormatters";
 import { isValidYouTubeUrl, getYouTubeThumbnailUrl } from "@/utils/youtube";
 
@@ -222,13 +223,7 @@ export default function RenditionFormModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    const prevOverflow = document.body.style.overflow;
-    const prevPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -263,8 +258,7 @@ export default function RenditionFormModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-      document.body.style.paddingRight = prevPaddingRight;
+      releaseScrollLock();
     };
   }, [isOpen, showDeleteConfirm, showDiscardConfirm, requestClose]);
 

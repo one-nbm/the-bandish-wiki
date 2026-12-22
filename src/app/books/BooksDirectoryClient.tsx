@@ -48,7 +48,7 @@ const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2";
 
 const BUTTON_MOTION =
-  "transition-[transform,background-color,border-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none";
+  "transition-[transform,background-color,border-color,color] duration-200 ease-out [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none";
 
 function extractFirstYear(pubYear?: string | number): number | null {
   if (typeof pubYear === "number" && Number.isFinite(pubYear)) return pubYear;
@@ -103,11 +103,30 @@ export default function BooksDirectoryClient({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const eraStripRef = useRef<HTMLDivElement | null>(null);
   const coverRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const { enableGlur } = usePreferences();
   const { startBookTransition, isTransitioning } = useBookTransition();
   const [transitioningSlug, setTransitioningSlug] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [stripFade, setStripFade] = useState({ left: false, right: false });
+
+  const syncStripFade = useCallback(() => {
+    const el = eraStripRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setStripFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+
+  useEffect(() => {
+    syncStripFade();
+    window.addEventListener("resize", syncStripFade, { passive: true });
+    return () => window.removeEventListener("resize", syncStripFade);
+  }, [syncStripFade, mobileFiltersOpen]);
 
   const syncScrollState = useCallback(() => {
     const next = typeof window !== "undefined" && window.scrollY > 8;
@@ -292,7 +311,19 @@ export default function BooksDirectoryClient({
     [filteredBooks]
   );
 
+  const activeFacetCount =
+    (activeEra !== "All" ? 1 : 0) + (sortBy !== "count" ? 1 : 0);
+
   const hasActiveFilters = Boolean(query.trim()) || activeEra !== "All";
+
+  const stripMaskImage =
+    stripFade.left && stripFade.right
+      ? "linear-gradient(to right, transparent, black 20px, black calc(100% - 20px), transparent)"
+      : stripFade.right
+        ? "linear-gradient(to right, black calc(100% - 24px), transparent)"
+        : stripFade.left
+          ? "linear-gradient(to right, transparent, black 24px)"
+          : undefined;
 
   const handleOpenBook = useCallback(
     (e: React.MouseEvent, book: BookMetadata) => {
@@ -337,17 +368,17 @@ export default function BooksDirectoryClient({
       <article
         key={book.slug}
         onClick={(e) => handleOpenBook(e, book)}
-        className="group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 transition-[transform,border-color,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0 flex flex-col justify-between gap-4"
+        className="dir-card-hover group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-4 sm:p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-primary/50 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/50 flex flex-col justify-between gap-3.5 sm:gap-4"
       >
-        <div className="space-y-3.5">
-          {/* Top Row: Cover Thumbnail + Bold Title + Quiet Bandish Count Metric (mirrors RaagCard) */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3.5 min-w-0 flex-1">
+        <div className="space-y-3 sm:space-y-3.5">
+          {/* Top Row: Cover Thumbnail + Bold Title + Quiet Bandish Count Metric */}
+          <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-start gap-3 sm:gap-3.5 min-w-0 flex-1">
               <div
                 ref={(el) => {
                   coverRefs.current[book.slug] = el;
                 }}
-                className={`relative w-11 h-[62px] rounded-[4px] shrink-0 border border-black/15 dark:border-white/10 overflow-hidden flex items-center justify-center transition-all duration-300 group-hover:scale-105 ${
+                className={`relative w-10 h-[56px] sm:w-11 sm:h-[62px] rounded-[4px] shrink-0 border border-black/15 dark:border-white/10 overflow-hidden flex items-center justify-center transition-all duration-300 [@media(hover:hover)]:group-hover:scale-105 ${
                   coverHidden ? "opacity-0" : "opacity-100"
                 }`}
                 style={{ background: book.coverTheme.primaryBg }}
@@ -381,21 +412,24 @@ export default function BooksDirectoryClient({
               </div>
 
               <div className="min-w-0 flex-1">
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white leading-tight break-words [overflow-wrap:anywhere]">
+                <h3 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white leading-snug text-balance [overflow-wrap:break-word]">
                   <Link
                     href={bookHref}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleOpenBook(e, book);
                     }}
-                    className={`hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
+                    className={`[@media(hover:hover)]:hover:text-m3-primary dark:[@media(hover:hover)]:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
                   >
                     {book.title}
                   </Link>
                 </h3>
                 {book.originalTitleDevanagari &&
                   book.originalTitleDevanagari !== book.title && (
-                    <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mt-0.5 truncate">
+                    <p
+                      lang="hi"
+                      className="text-xs font-medium text-gray-600 dark:text-gray-400 mt-0.5 truncate"
+                    >
                       {book.originalTitleDevanagari}
                     </p>
                   )}
@@ -406,7 +440,7 @@ export default function BooksDirectoryClient({
               title={`${totalCount.toLocaleString()} documented ${
                 totalCount === 1 ? "bandish" : "bandishes"
               }${isAdmin && privateCount > 0 ? ` (${publishedCount.toLocaleString()} public)` : ""}`}
-              className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400 shrink-0 pt-1 tabular-nums"
+              className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400 shrink-0 pt-0.5 sm:pt-1 tabular-nums"
             >
               <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">
                 library_music
@@ -425,7 +459,7 @@ export default function BooksDirectoryClient({
           )}
 
           {/* Borderless Tinted M3 Metadata Pills (mirrors RaagCard palette & click-to-filter) */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={(e) => {
@@ -433,9 +467,9 @@ export default function BooksDirectoryClient({
                 updateQuery(query.trim() === item.primaryAuthor ? "" : item.primaryAuthor);
               }}
               title={`Filter by ${item.primaryAuthor}`}
-              className={`bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 hover:bg-m3-tertiary/20 dark:hover:bg-m3-tertiary-dark/20 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95 truncate max-w-full cursor-pointer ${FOCUS_RING}`}
+              className={`dir-touch-pill inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 [@media(hover:hover)]:hover:bg-m3-tertiary/20 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/20 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 max-w-full min-w-0 cursor-pointer ${FOCUS_RING}`}
             >
-              {item.primaryAuthor}
+              <span className="truncate">{item.primaryAuthor}</span>
             </button>
 
             {item.conciseYear && (
@@ -446,7 +480,7 @@ export default function BooksDirectoryClient({
                   e.stopPropagation();
                   updateEra(activeEra === item.eraBucket ? "All" : item.eraBucket);
                 }}
-                className={`inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 hover:bg-m3-secondary/20 dark:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide transition duration-200 text-left hover:scale-105 active:scale-95 whitespace-nowrap cursor-pointer ${FOCUS_RING}`}
+                className={`dir-touch-pill inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 whitespace-nowrap cursor-pointer ${FOCUS_RING}`}
               >
                 <span className="material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">
                   {getEraIcon(item.eraBucket)}
@@ -456,26 +490,26 @@ export default function BooksDirectoryClient({
             )}
 
             {raagCount > 0 && (
-              <span className="bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-3 py-1.5 rounded-2xl text-sm font-bold tracking-wide whitespace-nowrap tabular-nums">
+              <span className="inline-flex items-center bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide whitespace-nowrap tabular-nums">
                 {raagCount.toLocaleString()} {raagCount === 1 ? "Raag" : "Raags"}
               </span>
             )}
           </div>
         </div>
 
-        {/* Bottom Row: Hover Reveal CTA + Admin Public/Draft Quiet Indicator */}
-        <div className="pt-1 flex items-center justify-between gap-2">
+        {/* Bottom Row: Adaptive CTA (always visible on mobile & touch tablets) + Admin Draft Indicator */}
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <Link
             href={bookHref}
             onClick={(e) => {
               e.stopPropagation();
               handleOpenBook(e, book);
             }}
-            className={`group/link inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 transition-opacity duration-200 w-fit rounded-lg ${FOCUS_RING}`}
+            className={`dir-cta-reveal group/link inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold transition-opacity duration-200 w-fit rounded-lg ${FOCUS_RING}`}
           >
-            <span className="group-hover/link:underline">Explore Book</span>
+            <span className="[@media(hover:hover)]:group-hover/link:underline">Explore Book</span>
             <span
-              className="material-symbols-rounded text-[1.15rem] ml-1 transition-transform duration-200 group-hover/link:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0"
+              className="material-symbols-rounded text-[1.15rem] ml-1 transition-transform duration-200 [@media(hover:hover)]:group-hover/link:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover/link:translate-x-0"
               aria-hidden="true"
             >
               arrow_forward
@@ -495,7 +529,7 @@ export default function BooksDirectoryClient({
   return (
     <div className="w-full">
       {/* --- STICKY SEARCH & FILTER HEADER WITH COMPRESSED 6-OCTAVE PROGRESSIVE GLUR --- */}
-      <div className="sticky top-0 z-40 mb-4 md:mb-6">
+      <div className="dir-sticky-header sticky top-0 z-40 mb-4 md:mb-6">
         {enableGlur ? (
           <div
             aria-hidden="true"
@@ -568,25 +602,25 @@ export default function BooksDirectoryClient({
           />
         )}
 
-        <div className="relative z-10 pt-3 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24">
-          <div className="flex flex-col gap-2.5 md:gap-3">
+        <div className="relative z-10 pt-2.5 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto dir-safe-x">
+          <div className="flex flex-col gap-2 md:gap-3">
             {/* Row 1: Back Button + Pill Search Input */}
-            <div className="flex flex-row items-center gap-2 md:gap-3 px-1 md:px-2">
+            <div className="flex flex-row items-center gap-2 md:gap-3 px-0.5 md:px-2">
               <Link
                 href="/"
                 aria-label="Return to Bandish Wiki home"
                 title="Return to Welcome Overview"
-                className={`group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0 ${FOCUS_RING}`}
+                className={`group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark [@media(hover:hover)]:hover:bg-m3-surface-high dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0 ${FOCUS_RING}`}
               >
                 <span
-                  className="material-symbols-rounded text-[1.3rem] transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
+                  className="material-symbols-rounded text-[1.3rem] transition-transform [@media(hover:hover)]:group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
                   aria-hidden="true"
                 >
                   arrow_back
                 </span>
               </Link>
 
-              <div className="relative flex-1 group transition-all duration-300">
+              <div className="relative flex-1 min-w-0 group transition-all duration-300">
                 <div className="absolute inset-y-0 left-0 flex items-center pl-4 md:pl-5 pointer-events-none z-10">
                   <span
                     className="material-symbols-rounded transition-colors duration-300 text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark text-xl"
@@ -602,10 +636,12 @@ export default function BooksDirectoryClient({
                   value={query}
                   onChange={(e) => updateQuery(e.target.value)}
                   aria-label="Search books by title, Devanagari title, author, or publisher"
-                  placeholder="Search book title, author, or publisher... (Ctrl+K)"
-                  className="w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3.25rem] md:pl-[3.75rem] pr-12 py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden"
+                  placeholder="Search title, author, or publisher..."
+                  className={`w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3rem] md:pl-[3.75rem] ${
+                    query.trim().length > 0 ? "pr-12" : "pr-4 md:pr-24"
+                  } py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden`}
                 />
-                {query.trim().length > 0 && (
+                {query.trim().length > 0 ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -619,101 +655,182 @@ export default function BooksDirectoryClient({
                       close
                     </span>
                   </button>
+                ) : (
+                  <kbd
+                    aria-hidden="true"
+                    className="dir-kbd-hint hidden md:inline-flex items-center gap-0.5 pointer-events-none absolute inset-y-0 right-4 my-auto h-6 px-2 rounded-full text-[11px] font-bold text-gray-500 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark/70 border border-m3-surface-high dark:border-m3-surface-high-dark"
+                  >
+                    Ctrl K
+                  </kbd>
                 )}
               </div>
             </div>
 
-            {/* Row 2: Distilled Summary + Sort SegmentedControl */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 px-2 pt-0.5 text-xs md:text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <p
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  className="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
-                >
-                  <span className="font-bold text-gray-900 dark:text-white">
-                    {filteredBooks.length}
-                  </span>{" "}
-                  book{filteredBooks.length !== 1 ? "s" : ""}
-                  <span className="mx-2 opacity-30">·</span>
-                  <span className="font-bold text-gray-900 dark:text-white">
-                    {totalVisibleBandishes.toLocaleString()}
-                  </span>{" "}
-                  bandish{totalVisibleBandishes !== 1 ? "es" : ""}
-                </p>
-              </div>
+            {/* Mobile Compact Summary + Filters & Sort Toggle (< md) */}
+            <div className="flex md:hidden items-center justify-between gap-2 px-1 text-xs">
+              <p
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+              >
+                <span className="font-bold text-gray-900 dark:text-white">
+                  {filteredBooks.length}
+                </span>{" "}
+                book{filteredBooks.length !== 1 ? "s" : ""}
+                <span className="mx-1.5 opacity-30">·</span>
+                <span className="font-bold text-gray-900 dark:text-white">
+                  {totalVisibleBandishes.toLocaleString()}
+                </span>{" "}
+                bandish{totalVisibleBandishes !== 1 ? "es" : ""}
+              </p>
 
-              <SegmentedControl<SortMode>
-                ariaLabel="Sort books"
-                role="radiogroup"
-                size="sm"
-                surface="container"
-                className="w-full sm:w-auto shrink-0"
-                buttonClassName="flex-1 sm:flex-initial min-h-[36px] sm:min-h-[32px] px-3"
-                value={sortBy}
-                onChange={updateSort}
-                options={[
-                  { value: "count", label: "Most Bandishes" },
-                  { value: "name", label: "A–Z" },
-                  { value: "year", label: "Oldest" },
-                ]}
-              />
-            </div>
-
-            {/* Row 3: Era Filter Pills (mirrors Samay pills on Raag Directory) */}
-            {availableEras.length > 1 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-2">
-                <div
-                  role="group"
-                  aria-label="Filter by publication era"
-                  className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar py-0.5"
-                >
-                  {(["All", ...availableEras] as const).map((era) => {
-                    const active = activeEra === era;
-                    return (
-                      <button
-                        key={era}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => updateEra(era)}
-                        className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
-                          active
-                            ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                            : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
-                        }`}
-                      >
-                        {era !== "All" && (
-                          <span
-                            className="material-symbols-rounded text-[14px] shrink-0"
-                            aria-hidden="true"
-                          >
-                            {getEraIcon(era)}
-                          </span>
-                        )}
-                        <span>{era === "All" ? "All Eras" : era}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
+              <div className="flex items-center gap-1.5 shrink-0">
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className={`text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-1 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
+                    className={`dir-touch-pill inline-flex items-center px-2.5 h-9 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 cursor-pointer active:scale-95 transition-colors ${FOCUS_RING}`}
                   >
-                    Clear All
+                    Clear
                   </button>
                 )}
+                <button
+                  type="button"
+                  aria-expanded={mobileFiltersOpen}
+                  aria-controls="books-mobile-filters"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  className={`dir-touch-pill inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${FOCUS_RING} ${
+                    mobileFiltersOpen || activeFacetCount > 0
+                      ? "bg-m3-primary/12 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border-m3-primary/30 dark:border-m3-primary-dark/30"
+                      : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark"
+                  }`}
+                >
+                  <span className="material-symbols-rounded text-[16px] leading-none" aria-hidden="true">
+                    tune
+                  </span>
+                  <span>Filter &amp; Sort</span>
+                  {activeFacetCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-[10px] font-extrabold leading-none tabular-nums">
+                      {activeFacetCount}
+                    </span>
+                  )}
+                  <span
+                    className={`material-symbols-rounded text-[16px] leading-none transition-transform duration-200 ${
+                      mobileFiltersOpen ? "rotate-180" : ""
+                    }`}
+                    aria-hidden="true"
+                  >
+                    expand_more
+                  </span>
+                </button>
               </div>
-            )}
+            </div>
+
+            {/* Expandable Filter & Sort Tray (collapsible on < md, permanently open on md+) */}
+            <div
+              id="books-mobile-filters"
+              className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-col gap-2.5 md:gap-3`}
+            >
+              {/* Row 2: Distilled Summary (md+) + Sort SegmentedControl */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm">
+                <div className="hidden md:flex flex-wrap items-center gap-2">
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+                  >
+                    <span className="font-bold text-gray-900 dark:text-white">
+                      {filteredBooks.length}
+                    </span>{" "}
+                    book{filteredBooks.length !== 1 ? "s" : ""}
+                    <span className="mx-2 opacity-30">·</span>
+                    <span className="font-bold text-gray-900 dark:text-white">
+                      {totalVisibleBandishes.toLocaleString()}
+                    </span>{" "}
+                    bandish{totalVisibleBandishes !== 1 ? "es" : ""}
+                  </p>
+                </div>
+
+                <SegmentedControl<SortMode>
+                  ariaLabel="Sort books"
+                  role="radiogroup"
+                  size="sm"
+                  surface="container"
+                  className="w-full sm:w-auto shrink-0"
+                  buttonClassName="dir-touch-pill flex-1 sm:flex-initial min-h-[38px] md:min-h-[32px] px-3"
+                  value={sortBy}
+                  onChange={updateSort}
+                  options={[
+                    { value: "count", label: "Most Bandishes" },
+                    { value: "name", label: "A–Z" },
+                    { value: "year", label: "Oldest" },
+                  ]}
+                />
+              </div>
+
+              {/* Row 3: Era Filter Pills with Edge-Fade Scroll Affordance */}
+              {availableEras.length > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 md:px-2">
+                  <div
+                    ref={eraStripRef}
+                    onScroll={syncStripFade}
+                    role="group"
+                    aria-label="Filter by publication era"
+                    style={
+                      stripMaskImage
+                        ? { maskImage: stripMaskImage, WebkitMaskImage: stripMaskImage }
+                        : undefined
+                    }
+                    className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 pr-2"
+                  >
+                    {(["All", ...availableEras] as const).map((era) => {
+                      const active = activeEra === era;
+                      return (
+                        <button
+                          key={era}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => updateEra(era)}
+                          className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                            active
+                              ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                              : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                          }`}
+                        >
+                          {era !== "All" && (
+                            <span
+                              className="material-symbols-rounded text-[14px] shrink-0"
+                              aria-hidden="true"
+                            >
+                              {getEraIcon(era)}
+                            </span>
+                          )}
+                          <span>{era === "All" ? "All Eras" : era}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={resetAllFilters}
+                      className={`hidden md:inline-flex items-center min-h-[32px] text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
       {/* --- BOOK DIRECTORY GRID (aligned width & spacing with Raag Directory) --- */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 pb-10">
+      <div className="max-w-7xl mx-auto dir-safe-x dir-safe-bottom">
         {filteredBooks.length === 0 ? (
           <div className="p-10 sm:p-12 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
             <span
@@ -743,13 +860,13 @@ export default function BooksDirectoryClient({
             </div>
           </div>
         ) : (
-          <div className="space-y-9">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="space-y-8 sm:space-y-9">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
               {filteredBooks.map(renderCard)}
             </div>
 
             {/* Quiet Directory Footer (mirrors Raag Directory footer) */}
-            <footer className="pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400">
+            <footer className="pt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4 text-xs text-gray-600 dark:text-gray-400 print:hidden">
               <p className="leading-relaxed">
                 Have a classical treatise or notation book to index?{" "}
                 <Link

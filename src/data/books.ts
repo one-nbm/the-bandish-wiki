@@ -378,6 +378,84 @@ export const CURATED_BOOKS: Record<string, BookMetadata> = {
       },
     ],
   },
+
+  "ma-arif-un-naghmaat": {
+    slug: "ma-arif-un-naghmaat",
+    title: "Ma'arif-un-Naghmaat",
+    originalTitleDevanagari: "معارف النغمات · मारिफ़ुन्नग़मात",
+    authors: ["Thakur Mohammad Nawab Ali Khan"],
+    publisher: "Matba Noor-ul-Matabe & Mumtaz-ul-Matabe, Lucknow",
+    publicationYear: "1913–1915",
+    volumes: "2 Parts (Part 1: Theory & Lakshangeets; Part 2: Dhrupad & Hori-Dhamar)",
+    isPublicDomain: true,
+    language: "Urdu (Braj Bhasha, Hindi & Persian compositions)",
+    notationSystem: "Bhatkhande-aligned Urdu Swarlipi",
+    description:
+      "A landmark early-20th-century Hindustani musicology treatise and composition anthology compiled by Thakur Mohammad Nawab Ali Khan of Akbarpur (Sitapur), a close patron and collaborator of Pt. V. N. Bhatkhande. Part 1 presents raga grammar, lakshangeets, and select khyals; Part 2 preserves over 200 rare dhrupads and hori-dhamars obtained directly from Senia lineage masters including 80-year-old Ustad Mohammad Ali Khan.",
+    historicalSignificance:
+      "One of the earliest Urdu treatises to pair systematic modern raga theory with vocalized notation grids, preserving authentic Persian and Braj Bhasha readings alongside Senia gharana repertoire.",
+    citation: "Digital Library of India (State Central Library, Hyderabad) & Rekhta Archives",
+    coverTheme: {
+      primaryBg: "linear-gradient(135deg, #134E4A 0%, #042F2E 100%)",
+      spineBg: "#02201F",
+      pagesBg: "#FFF8EE",
+      goldTrim: "#E5C07B",
+      textColor: "#F0FDFA",
+      subtextColor: "#99F6E4",
+      accentBadge: "#14B8A6",
+      glowColor: "#14B8A6",
+    },
+    purchaseLinks: [
+      {
+        label: "Internet Archive (Part 1, 1913 PDF)",
+        url: "https://archive.org/details/in.ernet.dli.2015.396318",
+        vendor: "archive",
+        isAvailable: true,
+      },
+      {
+        label: "Rekhta E-Books (Part 2)",
+        url: "https://www.rekhta.org/ebooks/marif-un-naghmat-part-002-ebooks",
+        vendor: "general",
+        isAvailable: true,
+      },
+    ],
+  },
+
+  "sangeet-saara-sangraha": {
+    slug: "sangeet-saara-sangraha",
+    title: "Sangeet Saara Sangraha",
+    originalTitleDevanagari: "शिक्षक संगीत-सार-संग्रह",
+    authors: ["Kiran Kumar Mukhopadhyaya ('Neelu Babu')"],
+    publisher: "Shandil & Company, Katra, Allahabad",
+    publicationYear: "1927",
+    volumes: "Part 2 (Thaat-Chakra & Raag Sadhan)",
+    isPublicDomain: true,
+    language: "Hindi & Braj Bhasha",
+    notationSystem: "Early-20th-Century Hindi Swarlipi with Komal/Tivra Superscripts",
+    description:
+      "Published in Allahabad in 1927 under the title 'Shikshak Sangeet-Saar-Sangrah' by Kiran Kumar Mukhopadhyaya ('Neelu Babu') with raga-classification guidance from Pt. Chiranjilal of Agra. Part 2 combines a comprehensive Thaat-Chakra covering over 100 ragas with 42 notated practical compositions spanning rare and traditional ragas including Malavi, Chhaya, Adana Bahar, Nat Bahar, Desh Malhar, Narayani, and Raat Ki Puriya.",
+    historicalSignificance:
+      "A rare pre-independence Hindi music textbook from the United Provinces (Allahabad–Agra axis), preserving early-20th-century vernacular bandishes, rare taals (Navjhanpa, Mishra Taal), and detailed raga-chalan notes.",
+    citation: "Shandil & Company (Allahabad, 1927) & Digital Library of India Archives",
+    coverTheme: {
+      primaryBg: "linear-gradient(135deg, #1E3A8A 0%, #0F172A 100%)", // Royal midnight sapphire
+      spineBg: "#0A1128",
+      pagesBg: "#FFF9F0",
+      goldTrim: "#DFBA54",
+      textColor: "#F5F8FF",
+      subtextColor: "#BFDBFE",
+      accentBadge: "#3B82F6",
+      glowColor: "#3B82F6",
+    },
+    purchaseLinks: [
+      {
+        label: "Internet Archive (1927 Part 2 PDF)",
+        url: "https://archive.org/search?query=Sangita+Sara+Sangraha+Mukhopadhyaya",
+        vendor: "archive",
+        isAvailable: true,
+      },
+    ],
+  },
 };
 
 export function slugifyBookTitle(title: string): string {

@@ -177,7 +177,13 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
 
       {/* Review Modal / Drawer */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" onClick={() => setSelectedItem(null)}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-lenis-prevent="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overscroll-none"
+          onClick={() => setSelectedItem(null)}
+        >
           <div className="absolute inset-0 bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm" />
           <div
             className="relative w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-gray-200 dark:border-m3-surface-high-dark p-6 sm:p-8 flex flex-col overflow-hidden"
@@ -207,7 +213,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
             </div>
 
             {/* Modal Body: Side-by-Side Diff or New Payload Visualizer */}
-            <div className="flex-1 overflow-y-auto space-y-5 pr-1">
+            <div data-lenis-prevent="true" className="flex-1 overflow-y-auto overscroll-contain space-y-5 pr-1">
               {selectedItem.contributor_notes && (
                 <div className="p-4 bg-m3-surface-container/60 dark:bg-m3-surface-high-dark/40 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark">
                   <span className="text-xs font-bold uppercase tracking-wider text-m3-secondary dark:text-m3-secondary-dark block mb-1">

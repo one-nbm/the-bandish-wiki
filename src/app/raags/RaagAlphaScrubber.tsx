@@ -12,11 +12,16 @@ export interface AlphaSectionItem {
 
 interface RaagAlphaScrubberProps {
   sections: AlphaSectionItem[];
+  /** Live sticky header height in px so scrolled targets land cleanly below the header */
+  stickyOffset?: number;
 }
 
 const EASE_OUT_EXPO = (t: number) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
-export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) {
+export default function RaagAlphaScrubber({
+  sections,
+  stickyOffset = 144,
+}: RaagAlphaScrubberProps) {
   const lenis = useLenis();
   const lenisRef = useRef(lenis);
   const railRef = useRef<HTMLDivElement | null>(null);
@@ -51,38 +56,42 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
     return btnRect.top - railRect.top + btnRect.height / 2;
   }, []);
 
-  const scrollToSection = useCallback((section: AlphaSectionItem, mode: "click" | "scrub") => {
-    const el = document.getElementById(section.id);
-    if (!el) return;
+  const scrollToSection = useCallback(
+    (section: AlphaSectionItem, mode: "click" | "scrub") => {
+      const el = document.getElementById(section.id);
+      if (!el) return;
 
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const computedMargin = parseFloat(window.getComputedStyle(el).scrollMarginTop || "0");
-    const offset = computedMargin > 0 ? -computedMargin : -96;
+      const computedMargin = parseFloat(window.getComputedStyle(el).scrollMarginTop || "0");
+      const clearance = Math.max(stickyOffset + 16, computedMargin || 0, 96);
+      const offset = -clearance;
 
-    const activeLenis = lenisRef.current;
-    if (activeLenis && !activeLenis.isStopped && !activeLenis.isLocked) {
-      activeLenis.scrollTo(el, {
-        offset,
-        duration: prefersReduced ? 0 : mode === "scrub" ? 0.34 : 0.8,
-        immediate: prefersReduced,
-        easing: EASE_OUT_EXPO,
-      });
-    } else {
-      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY + offset);
-      window.scrollTo({ top, behavior: prefersReduced ? "auto" : "smooth" });
-    }
-  }, []);
+      const activeLenis = lenisRef.current;
+      if (activeLenis && !activeLenis.isStopped && !activeLenis.isLocked) {
+        activeLenis.scrollTo(el, {
+          offset,
+          duration: prefersReduced ? 0 : mode === "scrub" ? 0.34 : 0.8,
+          immediate: prefersReduced,
+          easing: EASE_OUT_EXPO,
+        });
+      } else {
+        const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY + offset);
+        window.scrollTo({ top, behavior: prefersReduced ? "auto" : "smooth" });
+      }
+    },
+    [stickyOffset]
+  );
 
   // Track currently visible letter section while scrolling normally
   const syncActiveFromScroll = useCallback(() => {
     if (sections.length === 0) return;
-    const past = window.scrollY > 220;
+    const past = window.scrollY > 180;
     setIsPastHeader((prev) => (prev === past ? prev : past));
     if (isScrubbingRef.current) return;
-    const threshold = 150;
+    const threshold = Math.max(stickyOffset + 32, 150);
     let current = sections[0].key;
     for (const sec of sections) {
       const el = document.getElementById(sec.id);
@@ -94,7 +103,7 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
       }
     }
     setActiveKey((prev) => (prev === current ? prev : current));
-  }, [sections]);
+  }, [sections, stickyOffset]);
 
   useLenis(() => {
     syncActiveFromScroll();
@@ -227,14 +236,19 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
   return (
     <aside
       aria-label="Alphabetical quick-scroll index"
-      className={`fixed right-2 sm:right-3.5 inset-y-0 my-auto h-fit z-40 flex items-center pointer-events-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+      style={{
+        right: "max(0.375rem, env(safe-area-inset-right))",
+        top: `${Math.max(stickyOffset + 8, 96)}px`,
+        bottom: "max(3.5rem, calc(env(safe-area-inset-bottom) + 2.5rem))",
+      }}
+      className={`dir-scrubber-aside fixed z-40 flex items-center pointer-events-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${
         isPastHeader || isScrubbing
           ? "opacity-100"
           : "opacity-0 xl:opacity-100"
       }`}
     >
       <div
-        className={`relative flex items-center ${
+        className={`relative flex items-center h-full max-h-[540px] ${
           isPastHeader || isScrubbing
             ? "pointer-events-auto"
             : "pointer-events-none xl:pointer-events-auto"
@@ -244,7 +258,7 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
         <div
           aria-hidden="true"
           style={{ top: `${bubbleTop}px` }}
-          className={`pointer-events-none absolute right-full mr-3.5 -translate-y-1/2 w-14 h-14 flex items-center justify-center transition-[opacity,transform,top] duration-150 ease-out motion-reduce:transition-none ${
+          className={`pointer-events-none absolute right-full mr-3 -translate-y-1/2 w-14 h-14 flex items-center justify-center transition-[opacity,transform,top] duration-150 ease-out motion-reduce:transition-none ${
             showBubble
               ? isScrubbing
                 ? "opacity-100 scale-105"
@@ -261,20 +275,21 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
           </span>
         </div>
 
-        {/* Borderless Floating Right-Edge Letter Rail (all letters fade together on hover/scrub/focus) */}
+        {/* Borderless Floating Right-Edge Letter Rail: fluid vertical flex fits all letters on short mobile screens without clipping, with generous invisible thumb corridor on the left */}
         <div
           ref={railRef}
           role="navigation"
           aria-label="Jump to raags by letter"
+          data-lit={railLit ? "true" : "false"}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={endScrub}
           onPointerCancel={endScrub}
           onMouseEnter={handleRailMouseEnter}
           onMouseLeave={handleRailMouseLeave}
-          className={`touch-none select-none flex flex-col items-center justify-center gap-1.5 py-2 px-1.5 transition-opacity duration-200 ease-out motion-reduce:transition-none max-h-[calc(100dvh-7.5rem)] overflow-y-auto no-scrollbar focus-within:opacity-100 ${
-            railLit ? "opacity-100" : "opacity-30"
-          } ${isScrubbing ? "cursor-grabbing" : "cursor-pointer"}`}
+          className={`dir-scrubber-rail touch-none select-none flex flex-col items-center justify-between h-full max-h-full py-1.5 pl-3 pr-1 sm:pl-2 sm:pr-1.5 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+            isScrubbing ? "cursor-grabbing" : "cursor-pointer"
+          }`}
         >
           {sections.map((sec, idx) => {
             const isActive = effectiveActiveKey === sec.key;
@@ -290,12 +305,12 @@ export default function RaagAlphaScrubber({ sections }: RaagAlphaScrubberProps) 
                 aria-current={isActive ? "true" : undefined}
                 onMouseEnter={() => handleLetterHover(idx, sec)}
                 onClick={() => handleLetterClick(idx, sec)}
-                className={`w-6 h-6 shrink-0 aspect-square rounded-full inline-flex items-center justify-center text-xs font-bold leading-none tabular-nums transition-[transform,background-color,color] duration-150 ease-out motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                className={`w-5 h-5 sm:w-6 sm:h-6 min-h-0 flex-1 max-h-6 aspect-square rounded-full inline-flex items-center justify-center text-[10px] sm:text-xs font-bold leading-none tabular-nums transition-[transform,background-color,color] duration-150 ease-out motion-reduce:transition-none motion-reduce:transform-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                   isActive
                     ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 scale-110"
                     : isHovered
                       ? "bg-m3-primary/18 dark:bg-m3-primary-dark/22 text-m3-primary dark:text-m3-primary-dark scale-110"
-                      : "text-gray-700 dark:text-gray-200 hover:bg-m3-primary/18 dark:hover:bg-m3-primary-dark/22 hover:text-m3-primary dark:hover:text-m3-primary-dark"
+                      : "text-gray-700 dark:text-gray-200 [@media(hover:hover)]:hover:bg-m3-primary/18 dark:[@media(hover:hover)]:hover:bg-m3-primary-dark/22 [@media(hover:hover)]:hover:text-m3-primary dark:[@media(hover:hover)]:hover:text-m3-primary-dark"
                 }`}
               >
                 {sec.label}
