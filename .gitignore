@@ -40,7 +40,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Local AI agent & Impeccable tooling (kept local-only)
+.agent/
 .agents/
+.cursor/
+.gemini/
+.impeccable/
 
 # Local extraction data & PDFs
 bandish_files/

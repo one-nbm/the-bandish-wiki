@@ -151,13 +151,14 @@ export default function RoleApplicationModal({
 
       {/* Modal Surface */}
       <div
+        data-lenis-prevent="true"
         onClick={(e) => e.stopPropagation()}
         style={{
           transform: isVisible ? "translate(0px, 0px) scale(1)" : closedTransform,
           opacity: isVisible ? 1 : 0,
           transition: "transform 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease",
         }}
-        className="relative z-10 w-full max-w-xl max-h-[90vh] overflow-y-auto m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 border border-m3-surface-high dark:border-m3-surface-high-dark"
+        className="relative z-10 w-full max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark"
       >
         <button
           ref={closeBtnRef}
@@ -236,7 +237,7 @@ export default function RoleApplicationModal({
                   required
                   value={applicantName}
                   onChange={(e) => setApplicantName(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
                 />
               </div>
               <div>
@@ -270,7 +271,7 @@ export default function RoleApplicationModal({
                 value={musicalBackground}
                 onChange={(e) => setMusicalBackground(e.target.value)}
                 placeholder="Share your vocal/instrumental training, gharana or guru lineage, or experience with bandish literature..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
 
@@ -288,7 +289,7 @@ export default function RoleApplicationModal({
                 value={motivation}
                 onChange={(e) => setMotivation(e.target.value)}
                 placeholder="e.g. Transcribing compositions from my notebook, proofreading Devanagari OCR scans, indexing YouTube renditions..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
 
@@ -305,11 +306,11 @@ export default function RoleApplicationModal({
                 value={referenceLinks}
                 onChange={(e) => setReferenceLinks(e.target.value)}
                 placeholder="YouTube channel, institution, blog, or repertoire notes (optional)"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={handleRequestClose}

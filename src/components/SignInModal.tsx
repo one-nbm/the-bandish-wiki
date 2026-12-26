@@ -147,7 +147,7 @@ export default function SignInModal({
         aria-expanded={isOpen}
         className={
           triggerClassName ||
-          `flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-4 py-2 sm:px-5 sm:py-2.5 bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 rounded-full font-bold text-sm sm:text-base transition-all duration-300 active:scale-95 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2 ${
+          `flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 sm:px-5 sm:py-2.5 bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 rounded-full font-bold text-sm sm:text-base transition-all duration-300 active:scale-95 shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2 ${
             isOpen ? "opacity-0 pointer-events-none" : "opacity-100"
           }`
         }
@@ -180,12 +180,13 @@ export default function SignInModal({
             {/* Modal Card */}
             <div
               ref={modalCardRef}
+              data-lenis-prevent="true"
               onClick={(e) => e.stopPropagation()}
               style={{
                 ...morphStyle,
                 transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease",
               }}
-              className="relative z-10 w-full max-w-[460px] max-h-[90vh] overflow-y-auto m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 border border-m3-surface-high dark:border-m3-surface-high-dark"
+              className="relative z-10 w-full max-w-[460px] max-h-[90dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark"
             >
               <button
                 ref={closeBtnRef}

@@ -220,8 +220,9 @@ export default function UserAccountMenu({
           <div
             ref={dropdownRef}
             role="menu"
+            data-lenis-prevent="true"
             style={{ top: menuPos.top, right: menuPos.right }}
-            className="fixed z-50 w-72 max-w-[calc(100vw-2rem)] bg-white dark:bg-m3-surface-high-dark p-3.5 rounded-2xl border border-m3-surface-high dark:border-gray-700 animate-modal-enter space-y-2.5"
+            className="fixed z-50 w-72 max-w-[calc(100vw-2rem)] max-h-[min(75dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-high-dark p-3.5 rounded-2xl border border-m3-surface-high dark:border-gray-700 animate-modal-enter space-y-2.5"
           >
             {/* User Header */}
             <div className="px-2.5 py-1.5 border-b border-gray-100 dark:border-gray-800">
@@ -292,7 +293,7 @@ export default function UserAccountMenu({
                       e.stopPropagation();
                       handleDismiss(unseenApproved);
                     }}
-                    className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline px-1 py-0.5 rounded cursor-pointer"
+                    className="dir-touch-pill inline-flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline px-2 py-0.5 rounded-full cursor-pointer"
                   >
                     Dismiss
                   </button>
@@ -319,7 +320,7 @@ export default function UserAccountMenu({
                       e.stopPropagation();
                       handleDismiss(unseenDeleted);
                     }}
-                    className="text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline px-1 py-0.5 rounded cursor-pointer"
+                    className="dir-touch-pill inline-flex items-center text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline px-2 py-0.5 rounded-full cursor-pointer"
                   >
                     Dismiss
                   </button>
@@ -335,7 +336,7 @@ export default function UserAccountMenu({
               {canAccessDashboard && (
                 <Link
                   href="/editor"
-                  className="min-h-[42px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-xl font-bold text-sm transition-colors active:scale-95 whitespace-nowrap"
+                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-xl font-bold text-sm transition-colors active:scale-95 whitespace-nowrap"
                   onClick={() => setIsOpen(false)}
                 >
                   <span className="material-symbols-rounded text-[1.25rem]" aria-hidden="true">
@@ -349,7 +350,7 @@ export default function UserAccountMenu({
                 <button
                   type="button"
                   onClick={openRoleApplication}
-                  className="min-h-[42px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white rounded-xl font-bold text-sm transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
+                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white rounded-xl font-bold text-sm transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-[1.2rem] text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
                     edit_document

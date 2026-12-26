@@ -223,18 +223,18 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
           <div className={`absolute inset-0 bg-gray-900/20 dark:bg-black/60 backdrop-blur-sm ${isClosing ? 'animate-backdrop-exit' : 'animate-backdrop-enter'}`}></div>
           
           {/* Modal Content */}
-          <div className={`relative w-full max-w-3xl max-h-[90vh] bg-m3-surface dark:bg-m3-surface-dark rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden flex flex-col transition-all duration-300 ease-out ${isClosing ? 'animate-modal-exit scale-95' : 'animate-modal-enter scale-100'}`} onClick={(e) => e.stopPropagation()}>
+          <div className={`relative w-full max-w-3xl max-h-[90dvh] bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] sm:rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark overflow-hidden flex flex-col transition-all duration-300 ease-out ${isClosing ? 'animate-modal-exit scale-95' : 'animate-modal-enter scale-100'}`} onClick={(e) => e.stopPropagation()}>
             <ReactLenis 
               options={LENIS_OPTIONS} 
               data-lenis-prevent="true"
-              className="w-full max-h-[90vh] overflow-y-auto m3-scrollbar overscroll-contain"
+              className="w-full max-h-[90dvh] overflow-y-auto m3-scrollbar overscroll-contain"
               onWheel={(e: React.WheelEvent) => e.stopPropagation()}
               onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
             >
-              <div className="p-8 md:p-12">
-                <div className="absolute top-6 right-6 md:top-8 md:right-8 z-10">
-                  <button onClick={closeModal} className="flex items-center justify-center p-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full transition-colors duration-200">
-                    <span className="material-symbols-rounded">close</span>
+              <div className="p-5 sm:p-8 md:p-12">
+                <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-10">
+                  <button type="button" onClick={closeModal} aria-label="Close Add Raag modal" className="w-11 h-11 flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full transition-colors duration-200 cursor-pointer">
+                    <span className="material-symbols-rounded" aria-hidden="true">close</span>
                   </button>
                 </div>
                 
@@ -293,7 +293,7 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
 
                     {/* Right Column */}
                     <div className="space-y-6">
-                      <div className="flex gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormCombobox
                           label="Vadi"
                           value={formVadi}

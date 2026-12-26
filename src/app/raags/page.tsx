@@ -118,10 +118,7 @@ export default async function RaagsDirectoryPage() {
       <div id="raags-directory-top" className="relative z-10 w-full">
         <div className="max-w-7xl mx-auto dir-safe-x pt-2 sm:pt-3 pb-1 animate-page-enter">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 md:px-2">
-            <h1
-              className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance"
-              style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 50' }}
-            >
+            <h1 className="display-page-title text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance">
               Raag Directory
             </h1>
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium text-pretty">

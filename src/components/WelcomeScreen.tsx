@@ -490,19 +490,18 @@ export default function WelcomeScreen({
         <HeroSamayBackdrop samay={timeState?.samay} />
         <section
           aria-label="Search the archive"
-          className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-6 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 lg:pb-10 min-h-[calc(100svh-4.25rem)] sm:min-h-[calc(100vh-4.5rem)] flex flex-col justify-between"
+          className="relative z-10 w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 pt-5 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 lg:pb-10 min-h-0 sm:min-h-[calc(100svh-4.5rem)] flex flex-col sm:justify-between"
         >
-        <div className="w-full max-w-3xl mx-auto my-auto flex flex-col items-center text-center py-4 sm:py-6">
+        <div className="w-full max-w-3xl mx-auto sm:my-auto flex flex-col items-center text-center py-3 sm:py-6">
           <motion.h1
             layoutId="app-title"
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className="text-4xl sm:text-5xl md:text-6xl lg:text-[4rem] leading-[1.06] font-black text-gray-900 dark:text-white mb-4 sm:mb-5 tracking-tight text-balance"
-            style={{ fontVariationSettings: '"wght" 900, "wdth" 141, "ROND" 50' }}
+            className="display-hero-title text-[2.15rem] sm:text-5xl md:text-6xl lg:text-[4rem] leading-[1.06] font-black text-gray-900 dark:text-white mb-3.5 sm:mb-5 tracking-tight text-balance"
           >
             The Bandish Wiki
           </motion.h1>
 
-          <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-8 sm:mb-10 max-w-xl mx-auto font-normal leading-relaxed text-pretty">
+          <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-6 sm:mb-10 max-w-xl mx-auto font-normal leading-relaxed text-pretty">
             An open archive of Hindustani classical{" "}
             <span className="font-semibold text-gray-900 dark:text-white">bandishes</span>{" "}
             — traditional compositions with Devanagari lyrics, notation, phonetic transliteration,
@@ -740,19 +739,19 @@ export default function WelcomeScreen({
 
           {/* Unboxed Inline Starter Suggestions */}
           {trimmedQuery.length === 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-7 sm:mb-9">
-              <span className="mr-1.5 font-medium">Try:</span>
+            <div className="flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-1 gap-y-0 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-5 sm:mb-9 px-1">
+              <span className="sm:mr-1.5 font-medium">Try:</span>
               {STARTER_QUERIES.map((starter, idx) => (
                 <span key={starter.term} className="inline-flex items-center">
                   <button
                     type="button"
                     onClick={() => handleStarterChipClick(starter.term)}
-                    className={`inline-flex items-center min-h-[44px] px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                    className={`inline-flex items-center min-h-[44px] px-1.5 sm:px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                   >
                     {starter.label}
                   </button>
                   {idx < STARTER_QUERIES.length - 1 && (
-                    <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                    <span aria-hidden="true" className="hidden sm:inline text-gray-400 dark:text-gray-600 select-none">
                       ·
                     </span>
                   )}
@@ -833,7 +832,7 @@ export default function WelcomeScreen({
         </div>
 
         {/* Grounded Editorial Ledger Rule Anchoring the Bottom of Section 1 */}
-        <div className="w-full pt-7 mt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400 tabular-nums">
+        <div className="w-full pt-5 mt-6 sm:pt-7 sm:mt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col items-start sm:flex-row sm:items-center sm:justify-between gap-x-6 gap-y-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-400 tabular-nums">
           <div role="status" aria-live="polite" className="min-h-[1.5rem] flex flex-wrap items-center gap-x-3 gap-y-1">
             {archiveError ? (
               <span className="inline-flex items-center gap-2 text-m3-error dark:text-m3-error-dark font-medium">
@@ -930,7 +929,7 @@ export default function WelcomeScreen({
           }}
         />
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 py-14 sm:py-20 lg:py-24 text-left">
+        <div className="relative z-10 w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 py-12 sm:py-20 lg:py-24 text-left">
           {archiveError ? (
             <div role="alert" className="max-w-xl space-y-4">
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
@@ -977,17 +976,17 @@ export default function WelcomeScreen({
                 </div>
 
                 {/* Unboxed Editorial Metadata & Inline Controls */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm mb-8 sm:mb-10">
+                <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-2 gap-y-0.5 text-xs sm:text-sm mb-7 sm:mb-10">
                   <Link
                     href={featuredSampleRaagSlug ? `/raag/${featuredSampleRaagSlug}` : "/raags"}
-                    className={`inline-flex items-center gap-1 min-h-[44px] pr-2 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                    className={`inline-flex items-center gap-1 min-h-[44px] pr-1 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
                   >
                     <span>Raag {featuredSample.raag}</span>
                     <span aria-hidden="true">→</span>
                   </Link>
                   {featuredSample.taal && (
                     <>
-                      <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                      <span aria-hidden="true" className="hidden sm:inline text-gray-400 dark:text-gray-600 select-none">
                         ·
                       </span>
                       {onFilterByTaal ? (
@@ -995,7 +994,7 @@ export default function WelcomeScreen({
                           type="button"
                           onClick={() => onFilterByTaal(featuredSample.taal!)}
                           title={`Filter archive by ${featuredSample.taal}`}
-                          className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                          className={`inline-flex items-center gap-1.5 min-h-[44px] px-1 sm:px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                         >
                           <span className="material-symbols-rounded text-base" aria-hidden="true">
                             filter_list
@@ -1003,20 +1002,20 @@ export default function WelcomeScreen({
                           <span>{featuredSample.taal}</span>
                         </button>
                       ) : (
-                        <span className="font-semibold text-gray-700 dark:text-gray-300 px-2">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300 px-1 sm:px-2">
                           {featuredSample.taal}
                         </span>
                       )}
                     </>
                   )}
-                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
+                  <span aria-hidden="true" className="hidden sm:inline text-gray-400 dark:text-gray-600 select-none">
                     ·
                   </span>
                   <button
                     type="button"
                     onClick={() => setLanguage(isEnglishPrimary ? "devanagari" : "english")}
                     aria-label={`Switch featured script to ${isEnglishPrimary ? "Devanagari first" : "Phonetic first"}`}
-                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-1 sm:px-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                   >
                     <span className="material-symbols-rounded text-base" aria-hidden="true">
                       translate
@@ -1043,8 +1042,8 @@ export default function WelcomeScreen({
                             transition={{ type: "spring", stiffness: 360, damping: 32 }}
                             className={
                               isEnglishPrimary
-                                ? "text-xl sm:text-2xl font-bold text-gray-900 dark:text-white leading-relaxed space-y-1.5"
-                                : "text-base sm:text-lg text-gray-700 dark:text-gray-300 leading-relaxed italic space-y-1"
+                                ? "text-lg sm:text-2xl font-bold text-gray-900 dark:text-white leading-relaxed space-y-1.5 break-words [overflow-wrap:anywhere]"
+                                : "text-base sm:text-lg text-gray-700 dark:text-gray-300 leading-relaxed italic space-y-1 break-words [overflow-wrap:anywhere]"
                             }
                           >
                             {featuredSample.englishLines.map((line, i) => (
@@ -1059,8 +1058,8 @@ export default function WelcomeScreen({
                             transition={{ type: "spring", stiffness: 360, damping: 32 }}
                             className={
                               isEnglishPrimary
-                                ? "text-lg sm:text-xl text-gray-700 dark:text-gray-300 leading-loose space-y-1"
-                                : "text-2xl sm:text-[1.75rem] font-bold text-gray-900 dark:text-white leading-loose space-y-1.5"
+                                ? "text-base sm:text-xl text-gray-700 dark:text-gray-300 leading-loose space-y-1 break-words [overflow-wrap:anywhere]"
+                                : "text-xl sm:text-[1.75rem] font-bold text-gray-900 dark:text-white leading-loose space-y-1.5 break-words [overflow-wrap:anywhere]"
                             }
                           >
                             {featuredSample.devanagariLines.map((line, i) => (
@@ -1128,7 +1127,7 @@ export default function WelcomeScreen({
                           ? ` featuring ${featuredArtists.slice(0, 4).join(", ")}`
                           : ""
                       }`}
-                      className={`group/listen w-full sm:w-auto max-w-full inline-flex items-center justify-between sm:justify-start gap-3.5 min-h-[54px] px-5 py-2.5 rounded-full bg-m3-surface/90 dark:bg-m3-secondary-dark/18 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
+                      className={`group/listen w-full sm:w-auto max-w-full inline-flex items-center justify-start gap-3.5 min-h-[54px] px-5 py-2.5 rounded-full bg-m3-surface/90 dark:bg-m3-secondary-dark/18 text-m3-secondary dark:text-m3-secondary-dark hover:bg-m3-secondary hover:text-white dark:hover:bg-m3-secondary-dark dark:hover:text-gray-900 ${SPRING_TRANSITION} [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                     >
                       <span
                         className="material-symbols-rounded text-2xl shrink-0"
@@ -1136,7 +1135,7 @@ export default function WelcomeScreen({
                       >
                         headphones
                       </span>
-                      <span className="min-w-0 flex flex-col text-left">
+                      <span className="flex-1 min-w-0 flex flex-col text-left">
                         <span className="text-sm font-bold leading-tight tabular-nums">
                           Listen to {featuredRenditionCount}{" "}
                           {featuredRenditionCount === 1 ? "rendition" : "renditions"}
@@ -1236,7 +1235,7 @@ export default function WelcomeScreen({
           SECTION 3 — OPEN EDITORIAL DIRECTORY & POPULAR RAAGS CLOSE
           Hairline-divided architectural columns (zero card containers)
          ===================================================================== */}
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 md:px-8 pt-14 sm:pt-20 pb-8 sm:pb-12 text-left">
+      <div className="w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 pt-12 sm:pt-20 pb-8 sm:pb-12 text-left">
         {/* Three Open Hairline-Divided Pillars */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           {/* Pillar 1: Samay-Matched Time-of-Day Raag */}
@@ -1450,7 +1449,7 @@ export default function WelcomeScreen({
               Popular raags will appear once the archive loads.
             </p>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-6 sm:gap-x-8 gap-y-1">
               {popularRaags.map((raag) => (
                 <Link
                   key={raag.slug}

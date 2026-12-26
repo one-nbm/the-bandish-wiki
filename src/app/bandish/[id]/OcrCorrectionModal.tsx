@@ -297,7 +297,7 @@ export default function OcrCorrectionModal({
                 ref={dialogRef}
                 data-lenis-prevent="true"
                 style={modalTransformStyle}
-                className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 border border-m3-surface-high dark:border-m3-surface-high-dark m3-scrollbar transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+                className="relative z-10 w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark m3-scrollbar transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-4 mb-6">
@@ -336,18 +336,18 @@ export default function OcrCorrectionModal({
                     <p className="text-sm font-bold text-gray-900 dark:text-white">
                       Discard your unsaved changes?
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setShowDiscardConfirm(false)}
-                        className="px-4 min-h-[40px] rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200"
+                        className="px-4 min-h-[44px] sm:min-h-[40px] rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer"
                       >
                         Keep Editing
                       </button>
                       <button
                         type="button"
                         onClick={forceClose}
-                        className="px-4 min-h-[40px] rounded-full text-xs font-bold bg-m3-error dark:bg-m3-error-dark text-white dark:text-m3-surface-dark"
+                        className="px-4 min-h-[44px] sm:min-h-[40px] rounded-full text-xs font-bold bg-m3-error dark:bg-m3-error-dark text-white dark:text-m3-surface-dark cursor-pointer"
                       >
                         Discard
                       </button>
@@ -379,7 +379,7 @@ export default function OcrCorrectionModal({
                       <button
                         type="button"
                         onClick={handleAutoTransliterate}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline"
+                        className="dir-touch-pill inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm" aria-hidden="true">
                           translate
@@ -453,7 +453,7 @@ export default function OcrCorrectionModal({
                           placeholder="e.g. Line 2 says 'नकसो' but the scan reads 'निकसो' (nikaso)."
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
-                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-4 py-3 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark text-sm focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark placeholder-gray-500 dark:placeholder-gray-400"
+                          className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-4 py-3 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark placeholder-gray-500 dark:placeholder-gray-400"
                         />
                       </div>
 
@@ -471,7 +471,7 @@ export default function OcrCorrectionModal({
                             placeholder="e.g. Meera S."
                             value={reporterName}
                             onChange={(e) => setReporterName(e.target.value)}
-                            className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-4 py-3 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark text-sm focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark placeholder-gray-500 dark:placeholder-gray-400"
+                            className="w-full bg-m3-surface-container dark:bg-m3-surface-container-dark text-gray-900 dark:text-white px-4 py-3 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark placeholder-gray-500 dark:placeholder-gray-400"
                           />
                         </div>
                       )}

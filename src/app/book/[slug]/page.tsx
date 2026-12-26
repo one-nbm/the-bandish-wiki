@@ -8,6 +8,7 @@ import { getBookBySlug, getAllKnownBookSlugs, slugifyBookTitle, getBookGlowColor
 import { Book3D } from "@/components/Book3D";
 import { BookScrollReset } from "@/components/BookScrollReset";
 import { BookComposerPills } from "@/components/BookComposerPills";
+import { PageBreadcrumbs } from "@/components/PageBreadcrumbs";
 import {
   BookEditorialBand,
   BookScrollCue,
@@ -246,49 +247,28 @@ export default async function BookDetailPage({ params }: PageProps) {
       />
 
       {/* ================= SECTION 1 — FULL-VIEWPORT OPEN HERO (MIRRORS WELCOME SCREEN) ================= */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 md:px-12 pt-3 sm:pt-6 pb-6 sm:pb-8 min-h-[calc(100svh-4.25rem)] sm:min-h-[calc(100vh-4.5rem)] flex flex-col justify-between relative z-10">
+      <div className="max-w-6xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-6 sm:pb-8 min-h-0 sm:min-h-[calc(100svh-4.5rem)] flex flex-col justify-between relative z-10">
         {/* Top Navigation Breadcrumb */}
-        <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-gray-600 dark:text-gray-400">
-            <li>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
-              >
-                <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">arrow_back</span>
-                <span>Wiki</span>
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">/</li>
-            <li>
-              <Link
-                href="/books"
-                className="inline-flex items-center min-h-[36px] px-2 rounded-full text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
-              >
-                Books
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">/</li>
-            <li aria-current="page" className="text-gray-900 dark:text-white truncate max-w-[240px] sm:max-w-[360px] px-1">
-              {book.title}
-            </li>
-          </ol>
-        </nav>
+        <PageBreadcrumbs
+          className="mb-0"
+          items={[
+            { label: "Wiki", href: "/", icon: "arrow_back" },
+            { label: "Books", href: "/books" },
+            { label: book.title },
+          ]}
+        />
 
         {/* Centered Main Book Showcase */}
-        <section className="my-auto py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+        <section className="sm:my-auto py-4 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-14 items-center">
           {/* Left Column: 3D Interactive Model */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center">
             <Book3D book={book} />
           </div>
 
           {/* Right Column: Title, Inline Credits, Description, Primary CTA & Open Stats */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
+          <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
             <div>
-              <h1
-                className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance"
-                style={{ fontVariationSettings: '"wght" 900, "wdth" 125, "ROND" 40' }}
-              >
+              <h1 className="display-page-title text-[2rem] sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
                 {book.title}
               </h1>
               {book.originalTitleDevanagari && (
@@ -298,19 +278,19 @@ export default async function BookDetailPage({ params }: PageProps) {
               )}
 
               {/* Unboxed Inline Editorial Attribution Line */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 mt-3.5">
+              <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-2.5 gap-y-1 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 mt-3.5">
                 <span className="font-bold text-m3-primary dark:text-m3-primary-dark">
                   {book.authors.join(", ")}
                 </span>
                 {book.publisher && (
                   <>
-                    <span aria-hidden="true" className="opacity-40 select-none">·</span>
+                    <span aria-hidden="true" className="hidden sm:inline opacity-40 select-none">·</span>
                     <span className="text-gray-800 dark:text-gray-200">{book.publisher}</span>
                   </>
                 )}
                 {book.publicationYear && (
                   <>
-                    <span aria-hidden="true" className="opacity-40 select-none">·</span>
+                    <span aria-hidden="true" className="hidden sm:inline opacity-40 select-none">·</span>
                     <span className="tabular-nums">{book.publicationYear}</span>
                   </>
                 )}
@@ -327,17 +307,17 @@ export default async function BookDetailPage({ params }: PageProps) {
               {browseableCount > 0 ? (
                 <Link
                   href={browseBookHref}
-                  className="group inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-sm font-bold hover:opacity-90 hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                  className="group inline-flex items-center gap-2 max-w-full min-h-[44px] px-5 sm:px-6 py-2.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-sm font-bold hover:opacity-90 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                 >
-                  <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
+                  <span className="material-symbols-rounded text-[1.15rem] shrink-0" aria-hidden="true">
                     library_music
                   </span>
-                  <span className="tabular-nums">
+                  <span className="tabular-nums text-left leading-snug">
                     Browse {browseableCount.toLocaleString()} bandish{browseableCount !== 1 ? "es" : ""} in this book
                   </span>
                   <span
                     aria-hidden="true"
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="shrink-0 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5"
                   >
                     →
                   </span>
@@ -361,7 +341,7 @@ export default async function BookDetailPage({ params }: PageProps) {
             {/* Open Unboxed Live Statistics Strip (hairline top rule only, zero enclosing box) */}
             <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-5 pt-5 border-t border-m3-surface-high/80 dark:border-m3-surface-high-dark">
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <dt className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
                   Bandishes
                 </dt>
                 <dd className="text-2xl sm:text-[1.65rem] font-extrabold text-gray-900 dark:text-white tabular-nums leading-tight mt-0.5">
@@ -379,7 +359,7 @@ export default async function BookDetailPage({ params }: PageProps) {
               </div>
 
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <dt className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
                   Raags
                 </dt>
                 <dd className="text-2xl sm:text-[1.65rem] font-extrabold text-gray-900 dark:text-white tabular-nums leading-tight mt-0.5">
@@ -393,7 +373,7 @@ export default async function BookDetailPage({ params }: PageProps) {
               </div>
 
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <dt className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
                   Taals
                 </dt>
                 <dd className="text-2xl sm:text-[1.65rem] font-extrabold text-gray-900 dark:text-white tabular-nums leading-tight mt-0.5">
@@ -407,7 +387,7 @@ export default async function BookDetailPage({ params }: PageProps) {
               </div>
 
               <div>
-                <dt className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <dt className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
                   Composers
                 </dt>
                 <dd className="text-2xl sm:text-[1.65rem] font-extrabold text-gray-900 dark:text-white tabular-nums leading-tight mt-0.5">
@@ -440,7 +420,7 @@ export default async function BookDetailPage({ params }: PageProps) {
       {/* ================= SECTION 2 — FULL-BLEED EDITORIAL BAND WITH POINTER GLOW ================= */}
       {hasAnyEditorial && (
         <BookEditorialBand glowColor={glowColor}>
-          <div className="max-w-6xl mx-auto px-4 sm:px-8 md:px-12 py-14 sm:py-20 lg:py-24 space-y-12">
+          <div className="max-w-6xl mx-auto editorial-safe-x editorial-safe-bottom pt-12 sm:pt-20 lg:pt-24 space-y-12">
             {(hasQuote || hasRightCol) && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
                 {/* Open Editorial Pull-Quote */}
@@ -448,7 +428,7 @@ export default async function BookDetailPage({ params }: PageProps) {
                   <figure
                     className={`${
                       hasRightCol ? "lg:col-span-7" : "lg:col-span-12"
-                    } flex items-start gap-4 self-center`}
+                    } flex flex-col sm:flex-row items-start gap-2 sm:gap-4 self-center`}
                   >
                     <span
                       className="material-symbols-rounded text-3xl text-m3-tertiary dark:text-m3-tertiary-dark shrink-0 -mt-0.5"
@@ -457,7 +437,7 @@ export default async function BookDetailPage({ params }: PageProps) {
                       format_quote
                     </span>
                     <div className="flex flex-col gap-3.5 flex-1 min-w-0">
-                      <blockquote className="italic text-xl sm:text-2xl text-pretty leading-relaxed text-gray-900 dark:text-gray-100">
+                      <blockquote className="italic text-lg sm:text-2xl text-pretty leading-relaxed text-gray-900 dark:text-gray-100">
                         &ldquo;{book.historicalSignificance}&rdquo;
                       </blockquote>
                       {book.citation && (
@@ -498,7 +478,7 @@ export default async function BookDetailPage({ params }: PageProps) {
                                 href={link.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="group inline-flex items-center gap-1.5 min-h-[40px] text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                                className="group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                               >
                                 <span
                                   className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0"
@@ -551,14 +531,14 @@ export default async function BookDetailPage({ params }: PageProps) {
                 {browseableCount > 0 && (
                   <Link
                     href={browseBookHref}
-                    className="group inline-flex items-center gap-1.5 min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                    className="group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                   >
                     <span className="tabular-nums">
                       Search {browseableCount.toLocaleString()} bandish{browseableCount !== 1 ? "es" : ""} in archive
                     </span>
                     <span
                       aria-hidden="true"
-                      className="transition-transform duration-200 group-hover:translate-x-0.5"
+                      className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5"
                     >
                       →
                     </span>
@@ -566,7 +546,7 @@ export default async function BookDetailPage({ params }: PageProps) {
                 )}
                 <Link
                   href="/books"
-                  className="inline-flex items-center gap-1.5 min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                 >
                   <span>Browse all books</span>
                   <span aria-hidden="true">→</span>

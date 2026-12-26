@@ -388,9 +388,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                         role="radiogroup"
                         ariaLabel="Reading script preference"
                         fullWidth
+                        scrollable
                         size="md"
                         surface="container"
-                        buttonClassName="min-h-[42px]"
+                        buttonClassName="min-h-[44px] sm:min-h-[42px]"
                         value={language}
                         onChange={setLanguage}
                         options={[
@@ -419,9 +420,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                         role="radiogroup"
                         ariaLabel="Theme appearance"
                         fullWidth
+                        scrollable
                         size="md"
                         surface="container"
-                        buttonClassName="min-h-[42px]"
+                        buttonClassName="min-h-[44px] sm:min-h-[42px] px-2.5 sm:px-4"
                         value={themeMode}
                         onChange={setThemeMode}
                         options={[

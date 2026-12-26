@@ -18,7 +18,7 @@ function LoginPageContent() {
       : null;
 
   return (
-    <main className="min-h-[calc(100vh-76px)] bg-transparent flex flex-col items-center justify-center px-4 py-10">
+    <main className="min-h-[calc(100dvh-76px)] bg-transparent flex flex-col items-center justify-center px-4 py-8 sm:py-10">
       <div className="w-full max-w-[460px] bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 md:p-10 border border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter">
         <div className="mb-6 flex items-center justify-between">
           <Link
@@ -46,7 +46,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-[calc(100vh-76px)] flex items-center justify-center px-4">
+        <main className="min-h-[calc(100dvh-76px)] flex items-center justify-center px-4">
           <div className="w-full max-w-[460px] h-[480px] rounded-[2rem] bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse" />
         </main>
       }

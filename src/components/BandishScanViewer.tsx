@@ -473,7 +473,7 @@ export function BandishScanViewer({
                 ref={dialogRef}
                 data-lenis-prevent="true"
                 style={modalTransformStyle}
-                className="relative z-10 w-full max-w-6xl max-h-[92vh] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden flex flex-col transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+                className="relative z-10 w-full max-w-6xl max-h-[92dvh] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden flex flex-col transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Header Toolbar */}
@@ -500,7 +500,8 @@ export function BandishScanViewer({
                       ariaLabel="Scan zoom level"
                       size="xs"
                       surface="container"
-                      buttonClassName="min-h-[34px] px-2.5"
+                      scrollable
+                      buttonClassName="dir-touch-segment min-h-[34px] px-2.5"
                       value={`${zoom}`}
                       onChange={(next) => setZoom(Number(next) as ZoomLevel)}
                       options={[
@@ -515,7 +516,7 @@ export function BandishScanViewer({
                         type="button"
                         aria-pressed={showLyricsPane}
                         onClick={() => setShowLyricsPane((v) => !v)}
-                        className={`inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                        className={`dir-touch-pill inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                           showLyricsPane
                             ? "bg-m3-primary/15 border-m3-primary text-m3-primary dark:text-m3-primary-dark"
                             : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary"
@@ -532,7 +533,7 @@ export function BandishScanViewer({
                       type="button"
                       aria-pressed={highContrast}
                       onClick={() => setHighContrast((v) => !v)}
-                      className={`px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                      className={`dir-touch-pill px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                         highContrast
                           ? "bg-m3-primary/15 border-m3-primary text-m3-primary dark:text-m3-primary-dark"
                           : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
@@ -544,7 +545,7 @@ export function BandishScanViewer({
                       type="button"
                       aria-pressed={invertScan}
                       onClick={() => setInvertScan((v) => !v)}
-                      className={`px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                      className={`dir-touch-pill px-3 min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                         invertScan
                           ? "bg-m3-primary/15 border-m3-primary text-m3-primary dark:text-m3-primary-dark"
                           : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200"
@@ -570,7 +571,7 @@ export function BandishScanViewer({
                 <div
                   className={`flex-1 min-h-0 overflow-hidden grid ${
                     showLyricsPane && hasLyrics
-                      ? "grid-cols-1 lg:grid-cols-12"
+                      ? "grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1 lg:grid-cols-12"
                       : "grid-cols-1"
                   }`}
                 >

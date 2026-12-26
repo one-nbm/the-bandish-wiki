@@ -208,7 +208,7 @@ export default function FormCombobox({
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => handleSelect(item)}
-                    className={`w-full text-left px-5 py-2.5 transition-colors font-medium text-sm flex items-center justify-between group cursor-pointer ${
+                    className={`dir-touch-pill w-full text-left px-5 py-2.5 transition-colors font-medium text-sm flex items-center justify-between group cursor-pointer ${
                       isHighlighted
                         ? "bg-m3-surface-container dark:bg-white/10 text-gray-900 dark:text-white"
                         : "text-gray-800 dark:text-gray-100 hover:bg-m3-surface-container dark:hover:bg-white/10"
@@ -259,7 +259,7 @@ export default function FormCombobox({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => handleTogglePill(pill)}
-                className={`text-xs font-bold px-3 py-1 rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                className={`dir-touch-pill text-xs font-bold px-3 py-1 rounded-full border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                   isSelected
                     ? "bg-m3-primary/15 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark border-m3-primary/40 dark:border-m3-primary-dark/40"
                     : "bg-m3-surface dark:bg-m3-surface-dark border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-m3-surface-container dark:hover:bg-white/10"

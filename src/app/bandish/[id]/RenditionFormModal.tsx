@@ -442,7 +442,7 @@ export default function RenditionFormModal({
                 ref={dialogRef}
                 data-lenis-prevent="true"
                 style={modalTransformStyle}
-                className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-9 border border-m3-surface-high dark:border-m3-surface-high-dark m3-scrollbar transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
+                className="relative z-10 w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-9 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark m3-scrollbar transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0,0,1)]"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-4 mb-6">
@@ -487,18 +487,18 @@ export default function RenditionFormModal({
                     <p className="text-sm font-bold text-gray-900 dark:text-white">
                       Discard unsaved changes?
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setShowDiscardConfirm(false)}
-                        className="px-4 min-h-[40px] rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200"
+                        className="px-4 min-h-[44px] sm:min-h-[40px] rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 cursor-pointer"
                       >
                         Keep Editing
                       </button>
                       <button
                         type="button"
                         onClick={forceClose}
-                        className="px-4 min-h-[40px] rounded-full text-xs font-bold bg-m3-error dark:bg-m3-error-dark text-white dark:text-m3-surface-dark"
+                        className="px-4 min-h-[44px] sm:min-h-[40px] rounded-full text-xs font-bold bg-m3-error dark:bg-m3-error-dark text-white dark:text-m3-surface-dark cursor-pointer"
                       >
                         Discard
                       </button>
@@ -642,7 +642,7 @@ export default function RenditionFormModal({
                       <button
                         type="button"
                         onClick={() => setFormBandishes([...formBandishes, ""])}
-                        className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark inline-flex items-center gap-1 min-h-[36px] px-2 rounded-full hover:underline cursor-pointer"
+                        className="dir-touch-pill text-xs font-bold text-m3-primary dark:text-m3-primary-dark inline-flex items-center gap-1 min-h-[36px] px-2 rounded-full hover:underline cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-[1rem]" aria-hidden="true">
                           add
@@ -700,12 +700,12 @@ export default function RenditionFormModal({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-end gap-2.5 ml-auto">
                       <button
                         type="button"
                         onClick={requestClose}
                         disabled={isSubmitting}
-                        className="px-6 min-h-[44px] rounded-full text-sm font-bold text-gray-700 dark:text-gray-300 bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors"
+                        className="px-5 sm:px-6 min-h-[44px] rounded-full text-sm font-bold text-gray-700 dark:text-gray-300 bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer"
                       >
                         Cancel
                       </button>

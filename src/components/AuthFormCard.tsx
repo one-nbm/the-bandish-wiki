@@ -338,6 +338,7 @@ export default function AuthFormCard({
         role="tablist"
         ariaLabel="Email authentication method"
         fullWidth
+        scrollable
         size="md"
         surface="container"
         value={mode === "reset" ? "signin" : mode}
@@ -366,7 +367,7 @@ export default function AuthFormCard({
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="e.g. Pandit Ravi / Your Name"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
             />
           </div>
         )}
@@ -386,13 +387,13 @@ export default function AuthFormCard({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
           />
         </div>
 
         {(mode === "signin" || mode === "signup") && (
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1">
               <label
                 htmlFor={passwordId}
                 className="block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300"
@@ -403,7 +404,7 @@ export default function AuthFormCard({
                 <button
                   type="button"
                   onClick={() => switchMode("reset")}
-                  className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
+                  className="dir-touch-pill inline-flex items-center px-1.5 py-1 -my-1 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -419,13 +420,13 @@ export default function AuthFormCard({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "signup" ? "At least 6 characters" : "Enter your password"}
-                className="w-full min-h-[44px] pl-4 pr-11 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[44px] pl-4 pr-12 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
               >
                 <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
                   {showPassword ? "visibility_off" : "visibility"}
@@ -470,7 +471,7 @@ export default function AuthFormCard({
           <button
             type="button"
             onClick={() => switchMode("signin")}
-            className="w-full py-2 text-xs font-bold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+            className="w-full min-h-[44px] sm:min-h-[36px] py-2 text-xs font-bold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white cursor-pointer rounded-full"
           >
             Back to Sign In
           </button>

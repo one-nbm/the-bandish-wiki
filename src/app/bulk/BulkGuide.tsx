@@ -32,7 +32,7 @@ function CopyCodeButton({ code }: { code: string }) {
     <button
       onClick={handleCopy}
       type="button"
-      className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-lg border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:border-m3-primary/30 transition-colors"
+      className="dir-touch-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-lg border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:border-m3-primary/30 transition-colors cursor-pointer"
       title="Copy to clipboard"
     >
       <span className="material-symbols-rounded text-sm">
@@ -104,7 +104,7 @@ const FULL_EXAMPLE_SNIPPET = `[
 
 export default function BulkGuide() {
   return (
-    <div className="w-full bg-white dark:bg-m3-surface-container-dark p-6 sm:p-8 md:p-10 rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter" style={{ animationDelay: '0.1s' }}>
+    <div className="w-full bg-white dark:bg-m3-surface-container-dark p-4 sm:p-8 md:p-10 rounded-[2rem] sm:rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter" style={{ animationDelay: '0.1s' }}>
       <div className="flex items-center gap-3 mb-8">
         <span className="material-symbols-rounded text-4xl text-m3-primary dark:text-m3-primary-dark shrink-0">menu_book</span>
         <div>
@@ -121,7 +121,7 @@ export default function BulkGuide() {
 
         {/* Section 1 */}
         <section>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 className="flex items-center gap-2 font-bold text-lg text-m3-primary dark:text-m3-primary-dark">
               <span className="bg-m3-primary/10 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark w-6 h-6 rounded-full flex items-center justify-center text-xs">1</span>
               Top-Level Structure
@@ -179,7 +179,7 @@ export default function BulkGuide() {
 
         {/* Section 3 */}
         <section>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 className="flex items-center gap-2 font-bold text-lg text-m3-error dark:text-m3-error-dark">
               <span className="bg-m3-error/10 dark:bg-m3-error-dark/20 text-m3-error dark:text-m3-error-dark w-6 h-6 rounded-full flex items-center justify-center text-xs">3</span>
               The lyrics Object (Required)
@@ -202,7 +202,7 @@ export default function BulkGuide() {
 
         {/* Section 4 */}
         <section>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 className="flex items-center gap-2 font-bold text-lg text-m3-primary dark:text-m3-primary-dark">
               <span className="bg-m3-primary/10 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark w-6 h-6 rounded-full flex items-center justify-center text-xs">4</span>
               The youtube_renditions Array
@@ -226,7 +226,7 @@ export default function BulkGuide() {
 
         {/* Section 5 */}
         <section>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 className="flex items-center gap-2 font-bold text-lg text-m3-tertiary dark:text-m3-tertiary-dark">
               <span className="bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/20 text-m3-tertiary dark:text-m3-tertiary-dark w-6 h-6 rounded-full flex items-center justify-center text-xs">5</span>
               Complete Example Payload

@@ -20,6 +20,8 @@ import {
   compileFilterGroups,
   matchesCompiledFilters,
 } from "@/components/ArchiveFilterPanel";
+import { StickySearchToolbar } from "@/components/StickySearchToolbar";
+import { AdaptiveFilterChip, RemovableFilterChip } from "@/components/AdaptiveChip";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactLenis, useLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
@@ -1066,252 +1068,98 @@ export default function Home() {
                 transition={isInitialUrlBrowse ? { duration: 0 } : { duration: 0.4, delay: 0.1 }}
                 className="w-full"
               >
-                {/* --- HERO SEARCH SECTION --- */}
-                <div ref={headerRef} className="sticky top-0 z-40 mb-4 md:mb-6">
-                  {/* PROGRESSIVE GLUR BACKGROUND */}
-                  {enableGlur && !isModalAnimating && (
-                    <div
-                      className="absolute inset-x-0 top-0 h-[calc(100%+2rem)] md:h-[calc(100%+2.5rem)] pointer-events-none z-0"
-                    >
-                      <div className="absolute inset-0 bg-m3-surface-container/80 dark:bg-m3-surface-dark/80" style={{ maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)' }} />
-                      <div className="absolute inset-0" style={{ backdropFilter: 'blur(2px)', WebkitBackdropFilter: 'blur(2px)', maskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)' }} />
-                      <div className="absolute inset-0" style={{ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', maskImage: 'linear-gradient(to bottom, black 40%, transparent 80%)', WebkitMaskImage: 'linear-gradient(to bottom, black 40%, transparent 80%)' }} />
-                      <div className="absolute inset-0" style={{ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', maskImage: 'linear-gradient(to bottom, black 20%, transparent 60%)', WebkitMaskImage: 'linear-gradient(to bottom, black 20%, transparent 60%)' }} />
-                      <div className="absolute inset-0" style={{ backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', maskImage: 'linear-gradient(to bottom, black 0%, transparent 40%)', WebkitMaskImage: 'linear-gradient(to bottom, black 0%, transparent 40%)' }} />
-                    </div>
-                  )}
-                  {/* FAST FALLBACK GRADIENT DURING ANIMATION (No Blur) */}
-                  {enableGlur && isModalAnimating && (
-                    <div
-                      className="absolute inset-x-0 top-0 h-[calc(100%+2rem)] md:h-[calc(100%+2.5rem)] pointer-events-none z-0"
-                    >
-                      <div className="absolute inset-0 bg-m3-surface-container dark:bg-m3-surface-dark" style={{ maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)' }} />
-                    </div>
-                  )}
-                  {!enableGlur && (
-                    <div className="absolute inset-0 pointer-events-none z-0 bg-m3-surface-container dark:bg-m3-surface-dark border-b border-m3-surface-high/30 dark:border-m3-surface-high-dark/40" />
-                  )}
-                  <div ref={filterAreaRef} className="relative z-10 pt-3 pb-2 md:pt-5 md:pb-3 max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24">
-                    <div className="flex flex-col gap-2 md:gap-3 mb-1 md:mb-2">
-                      {/* Search Bar + Controls */}
-                      <div className="flex flex-row items-center gap-2 md:gap-3 px-1 md:px-2">
-                        {/* Return to Overview / Welcome Button */}
-                        <button
-                          onClick={() => {
-                            setIsInitialUrlBrowse(false);
-                            setHasStartedBrowsing(false);
-                            setIsFilterOpen(false);
-                            setQuery("");
-                            setActiveFilters([]);
-                            setShowFavoritesOnly(false);
-                            window.dispatchEvent(new Event("reset-browsing"));
-                          }}
-                          className="group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0"
-                          title="Return to Welcome Overview"
-                        >
-                          <span className="material-symbols-rounded text-[1.3rem] transition-transform group-hover:-translate-x-0.5">arrow_back</span>
-                        </button>
+                {/* --- HERO SEARCH SECTION (Standard Adaptive StickySearchToolbar) --- */}
+                <StickySearchToolbar
+                  headerRef={headerRef}
+                  contentRef={filterAreaRef}
+                  enableGlur={enableGlur}
+                  suspendGlur={isModalAnimating}
+                  onBackClick={() => {
+                    setIsInitialUrlBrowse(false);
+                    setHasStartedBrowsing(false);
+                    setIsFilterOpen(false);
+                    setQuery("");
+                    setActiveFilters([]);
+                    setShowFavoritesOnly(false);
+                    window.dispatchEvent(new Event("reset-browsing"));
+                  }}
+                  backLabel="Return to Welcome Overview"
+                  searchInputRef={searchInputRef}
+                  query={query}
+                  onQueryChange={setQuery}
+                  onSearchKeyDown={(e) => {
+                    if (e.key === "Escape" && query.trim().length > 0) {
+                      e.preventDefault();
+                      setQuery("");
+                    }
+                  }}
+                  searchAriaLabel="Search by bandish, raag, taal, or composer"
+                  mobilePlaceholder="Search bandish, raag..."
+                  desktopPlaceholder="Search bandish, raag, taal, composer..."
+                  showShortcutHint
+                  trailingActions={
+                    <>
+                      {/* Filter Drawer Trigger Button */}
+                      <button
+                        type="button"
+                        onClick={() => setIsFilterOpen((prev) => !prev)}
+                        aria-expanded={isFilterOpen}
+                        aria-controls="archive-filter-panel"
+                        aria-label={isFilterOpen ? "Close filters" : "Open filters"}
+                        className={`group relative flex items-center justify-center gap-1.5 w-11 h-11 sm:w-[3rem] sm:h-[3rem] md:w-auto md:h-[3.25rem] md:px-4 rounded-full border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:scale-[1.04] active:scale-95 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
+                          isFilterOpen || activeFilters.length > 0
+                            ? "bg-m3-primary/12 dark:bg-m3-primary-dark/18 text-m3-primary dark:text-m3-primary-dark border-m3-primary/40 dark:border-m3-primary-dark/40"
+                            : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-primary/50 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/50"
+                        }`}
+                        title={isFilterOpen ? "Close filters" : "Filter by Raag, Taal, Lay, Composer, Book, or Gharana"}
+                      >
+                        <span className="material-symbols-rounded text-[1.25rem] sm:text-[1.3rem]" aria-hidden="true">
+                          filter_list
+                        </span>
+                        <span className="hidden md:inline font-bold text-sm">Filters</span>
+                        {activeFilters.length > 0 && (
+                          <span className="absolute -top-1 -right-1 md:static inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-[11px] font-extrabold tabular-nums">
+                            {activeFilters.length}
+                          </span>
+                        )}
+                      </button>
 
-                        <div className="relative flex-1 group transition-all duration-300">
-                          <div className="absolute inset-y-0 left-0 flex items-center pl-4 md:pl-5 pointer-events-none z-10 transition-transform duration-300">
-                            <span className="material-symbols-rounded transition-colors duration-300 text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark text-xl">search</span>
-                          </div>
-                          <input
-                            ref={searchInputRef}
-                            type="text"
-                            enterKeyHint="search"
-                            aria-label="Search by bandish, raag, taal, or composer"
-                            placeholder="Search bandish, raag, taal, composer... (Ctrl+K)"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape" && query.trim().length > 0) {
-                                e.preventDefault();
-                                setQuery("");
-                              }
-                            }}
-                            className={`w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3rem] md:pl-[3.75rem] ${query.trim().length > 0 ? "pr-12" : "pr-4"} py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400`}
-                          />
-                          {query.trim().length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setQuery("");
-                                searchInputRef.current?.focus();
-                              }}
-                              aria-label="Clear search query"
-                              className="absolute inset-y-0 right-1.5 my-auto w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
-                            >
-                              <span className="material-symbols-rounded text-xl" aria-hidden="true">close</span>
-                            </button>
-                          )}
-                        </div>
+                      {/* Info Button (Desktop Row 1; moved to Row 2 on < md to keep search spacious) */}
+                      <button
+                        type="button"
+                        onClick={() => setIsInfoOpen(true)}
+                        aria-label="How to use the wiki"
+                        className="group hidden md:flex items-center justify-center w-[3.25rem] h-[3.25rem] p-0 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                        title="How to use the wiki"
+                      >
+                        <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">info</span>
+                      </button>
 
-                        {/* Filter Drawer Trigger Button */}
+                      {/* Add / Submit Button (Desktop Row 1; moved to Row 2 on < md to keep search spacious) */}
+                      {userRole === "admin" || userRole === "contributor" ? (
                         <button
                           type="button"
-                          onClick={() => setIsFilterOpen((prev) => !prev)}
-                          aria-expanded={isFilterOpen}
-                          aria-controls="archive-filter-panel"
-                          className={`group relative flex items-center justify-center gap-1.5 w-[3rem] h-[3rem] md:w-auto md:h-[3.25rem] md:px-4 rounded-full border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
-                            isFilterOpen || activeFilters.length > 0
-                              ? "bg-m3-primary/12 dark:bg-m3-primary-dark/18 text-m3-primary dark:text-m3-primary-dark border-m3-primary/40 dark:border-m3-primary-dark/40"
-                              : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50"
-                          }`}
-                          title={isFilterOpen ? "Close filters" : "Filter by Raag, Taal, Lay, Composer, Book, or Gharana"}
+                          onClick={() => setIsAddOpen(true)}
+                          className="group hidden md:flex items-center justify-center h-[3.25rem] px-5 bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                          title={userRole === "admin" ? "Add a new Bandish" : "Contribute a new Bandish"}
                         >
-                          <span className="material-symbols-rounded text-[1.3rem]" aria-hidden="true">
-                            filter_list
-                          </span>
-                          <span className="hidden md:inline font-bold text-sm">Filters</span>
-                          {activeFilters.length > 0 && (
-                            <span className="absolute -top-1 -right-1 md:static inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-[11px] font-extrabold tabular-nums">
-                              {activeFilters.length}
-                            </span>
-                          )}
+                          <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">add</span>
+                          <span className="font-bold text-sm ml-1">Add</span>
                         </button>
-
-                        {/* Info Button (Hidden on Mobile Search Row) */}
-                        <button onClick={() => setIsInfoOpen(true)} className="group hidden sm:flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0" title="How to use the wiki">
-                          <span className="material-symbols-rounded text-[1.35rem]">info</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIsPublicSubmitOpen(true)}
+                          className="group hidden md:flex items-center justify-center h-[3.25rem] px-5 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                          title="Submit a Bandish"
+                        >
+                          <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">add</span>
+                          <span className="font-bold text-sm ml-1">Submit</span>
                         </button>
-
-                        {/* Add Button */}
-                        {userRole === "admin" || userRole === "contributor" ? (
-                          <button onClick={() => setIsAddOpen(true)} className="group flex items-center justify-center w-[3rem] h-[3rem] md:w-auto md:h-[3.25rem] md:px-5 bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 shrink-0" title={userRole === "admin" ? "Add a new Bandish" : "Contribute a new Bandish"}>
-                            <span className="material-symbols-rounded text-[1.35rem]">add</span>
-                            <span className="hidden md:block font-bold text-sm ml-1">Add</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setIsPublicSubmitOpen(true)}
-                            className="group flex items-center justify-center w-[3rem] h-[3rem] md:w-auto md:h-[3.25rem] md:px-5 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer"
-                            title="Submit a Bandish"
-                          >
-                            <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">add</span>
-                            <span className="hidden md:block font-bold text-sm ml-1">Submit</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Meta/Summary Row - Distilled & Bilaterally Balanced */}
-                      <div className="flex flex-row items-center justify-between px-2 pt-1 text-xs md:text-sm">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap">
-                            <span className="font-bold text-gray-900 dark:text-white">{bandishCount}</span> bandish{bandishCount !== 1 ? "es" : ""}
-                            <span className="mx-2 opacity-30">·</span>
-                            <span className="font-bold text-gray-900 dark:text-white">{uniqueRaagsCount}</span> raag{uniqueRaagsCount !== 1 ? "s" : ""}
-                          </p>
-
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={showFavoritesOnly}
-                            disabled={favorites.length === 0 && !showFavoritesOnly}
-                            onClick={() => setShowFavoritesOnly((prev) => !prev)}
-                            title={
-                              favorites.length === 0 && !showFavoritesOnly
-                                ? "Heart any bandish to save it for practice"
-                                : showFavoritesOnly
-                                  ? "Showing saved favorites — click to show all bandishes"
-                                  : `Filter to ${favorites.length} saved favorite${favorites.length !== 1 ? "s" : ""}`
-                            }
-                            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                              showFavoritesOnly
-                                ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent cursor-pointer"
-                                : favorites.length === 0
-                                  ? "bg-transparent text-gray-400 dark:text-gray-500 border-m3-surface-high/70 dark:border-m3-surface-high-dark/70 cursor-not-allowed opacity-70"
-                                  : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60 cursor-pointer"
-                            }`}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="material-symbols-rounded text-[15px] leading-none"
-                              style={{ fontVariationSettings: showFavoritesOnly ? '"FILL" 1' : '"FILL" 0' }}
-                            >
-                              favorite
-                            </span>
-                            <span className="whitespace-nowrap">
-                              Favorites{favorites.length > 0 ? ` (${favorites.length})` : ""}
-                            </span>
-                          </button>
-
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={showUnpublished}
-                              onClick={() => setShowUnpublished(!showUnpublished)}
-                              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-                                showUnpublished
-                                  ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
-                                  : "bg-transparent text-gray-400 dark:text-gray-500 border-dashed border-gray-400/40 dark:border-gray-600/40 hover:text-gray-600 dark:hover:text-gray-300"
-                              }`}
-                              title={showUnpublished ? "Admin: Click to hide unpublished compositions" : "Admin: Click to show unpublished compositions"}
-                            >
-                              <div
-                                className={`w-6 h-3.5 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
-                                  showUnpublished
-                                    ? "bg-m3-primary dark:bg-m3-primary-dark"
-                                    : "bg-gray-300 dark:bg-gray-600"
-                                }`}
-                              >
-                                <div
-                                  className={`w-2.5 h-2.5 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
-                                    showUnpublished ? "translate-x-2.5" : "translate-x-0"
-                                  }`}
-                                />
-                              </div>
-                              <span className="whitespace-nowrap">{showUnpublished ? "Drafts on" : "Drafts off"}</span>
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {bandishCount > 0 && (
-                            <div className="hidden lg:inline-flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500 font-medium select-none" title="Use arrow keys to navigate bandish cards">
-                              <kbd className={KBD_CAP_CLASS}>↑</kbd>
-                              <kbd className={KBD_CAP_CLASS}>↓</kbd>
-                              <span className="text-[0.7rem] text-gray-500 dark:text-gray-400 ml-0.5">navigate</span>
-                            </div>
-                          )}
-
-                          {/* Info Button for Mobile */}
-                          <button onClick={() => setIsInfoOpen(true)} className="sm:hidden flex items-center text-m3-primary dark:text-m3-primary-dark p-1" title="How to use the wiki">
-                            <span className="material-symbols-rounded text-[1.25rem]">info</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Active Filters */}
-                      <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${activeFilters.length > 0 ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-                        <div className="overflow-hidden">
-                          <div className="flex flex-wrap justify-start gap-2 md:gap-3 pt-1 px-2">
-                            {activeFilters.map((filter) => (
-                              <div key={`${filter.key}-${filter.value}`} className="inline-flex items-center gap-1.5 h-8 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 pl-3 pr-2 rounded-full text-xs font-bold leading-none transition-transform duration-300 hover:scale-105">
-                                {filter.key === "audio" ? (
-                                  <span>With recordings</span>
-                                ) : (
-                                  <>
-                                    <span className="capitalize opacity-80 font-medium">
-                                      {filter.key === "tradition" ? "Gharana" : filter.key}:
-                                    </span>
-                                    <span>{filter.value}</span>
-                                  </>
-                                )}
-                                <button onClick={() => toggleFilter(filter.key, filter.value)} aria-label={`Remove ${filter.key} filter ${filter.value}`} className="flex items-center justify-center hover:rotate-90 hover:bg-white/20 dark:hover:bg-black/10 rounded-full p-0.5 transition-all duration-300 cursor-pointer"><span className="material-symbols-rounded text-[15px] leading-none">close</span></button>
-                              </div>
-                            ))}
-                            {activeFilters.length > 1 && (
-                              <button onClick={clearAllFiltersWithUndo} className="text-xs md:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 active:scale-95 transition-transform duration-200 cursor-pointer">Clear All</button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Floating Multi-Facet Filter Popover (position: absolute -> zero Glur expansion & zero grid reflow) */}
+                      )}
+                    </>
+                  }
+                  floatingOverlay={
                     <ArchiveFilterPanel
                       isOpen={isFilterOpen}
                       onClose={() => setIsFilterOpen(false)}
@@ -1320,10 +1168,153 @@ export default function Home() {
                       compiledFilters={compiledFilters}
                       onToggleFilter={toggleFilter}
                     />
+                  }
+                >
+                  {/* Meta/Summary Row - Distilled & Bilaterally Balanced */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                      <p className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums">
+                        <span className="font-bold text-gray-900 dark:text-white">{bandishCount}</span> bandish{bandishCount !== 1 ? "es" : ""}
+                        <span className="mx-1.5 sm:mx-2 opacity-30">·</span>
+                        <span className="font-bold text-gray-900 dark:text-white">{uniqueRaagsCount}</span> raag{uniqueRaagsCount !== 1 ? "s" : ""}
+                      </p>
+
+                      <AdaptiveFilterChip
+                        toggleRole="switch"
+                        tone="secondary"
+                        active={showFavoritesOnly}
+                        disabled={favorites.length === 0 && !showFavoritesOnly}
+                        icon="favorite"
+                        iconFilled={showFavoritesOnly}
+                        onClick={() => setShowFavoritesOnly((prev) => !prev)}
+                        title={
+                          favorites.length === 0 && !showFavoritesOnly
+                            ? "Heart any bandish to save it for practice"
+                            : showFavoritesOnly
+                              ? "Showing saved favorites — click to show all bandishes"
+                              : `Filter to ${favorites.length} saved favorite${favorites.length !== 1 ? "s" : ""}`
+                        }
+                        className={
+                          !showFavoritesOnly && favorites.length > 0
+                            ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-secondary/60 dark:[@media(hover:hover)]:hover:border-m3-secondary-dark/60"
+                            : ""
+                        }
+                      >
+                        Favorites{favorites.length > 0 ? ` (${favorites.length})` : ""}
+                      </AdaptiveFilterChip>
+
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={showUnpublished}
+                          onClick={() => setShowUnpublished(!showUnpublished)}
+                          className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                            showUnpublished
+                              ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
+                              : "bg-transparent text-gray-400 dark:text-gray-500 border-dashed border-gray-400/40 dark:border-gray-600/40 hover:text-gray-600 dark:hover:text-gray-300"
+                          }`}
+                          title={showUnpublished ? "Admin: Click to hide unpublished compositions" : "Admin: Click to show unpublished compositions"}
+                        >
+                          <div
+                            className={`w-6 h-3.5 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
+                              showUnpublished
+                                ? "bg-m3-primary dark:bg-m3-primary-dark"
+                                : "bg-gray-300 dark:bg-gray-600"
+                            }`}
+                          >
+                            <div
+                              className={`w-2.5 h-2.5 rounded-full bg-white dark:bg-gray-900 transition-transform duration-200 ${
+                                showUnpublished ? "translate-x-2.5" : "translate-x-0"
+                              }`}
+                            />
+                          </div>
+                          <span className="whitespace-nowrap">{showUnpublished ? "Drafts on" : "Drafts off"}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0 ml-auto">
+                      {bandishCount > 0 && (
+                        <div className="dir-kbd-hint hidden lg:inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400 font-medium select-none" title="Use arrow keys to navigate bandish cards">
+                          <kbd className={KBD_CAP_CLASS}>↑</kbd>
+                          <kbd className={KBD_CAP_CLASS}>↓</kbd>
+                          <span className="text-[0.7rem] text-gray-600 dark:text-gray-400 ml-0.5">navigate</span>
+                        </div>
+                      )}
+
+                      {/* Mobile/Tablet Secondary Actions (< md): 44px touch targets fitting on one clean row at 390px */}
+                      <button
+                        type="button"
+                        onClick={() => setIsInfoOpen(true)}
+                        aria-label="How to use the wiki"
+                        title="How to use the wiki"
+                        className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] -my-1.5 rounded-full text-m3-primary dark:text-m3-primary-dark active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                      >
+                        <span className="material-symbols-rounded text-[1.25rem]" aria-hidden="true">info</span>
+                      </button>
+
+                      {userRole === "admin" || userRole === "contributor" ? (
+                        <button
+                          type="button"
+                          onClick={() => setIsAddOpen(true)}
+                          aria-label={userRole === "admin" ? "Add a new Bandish" : "Contribute a new Bandish"}
+                          title={userRole === "admin" ? "Add a new Bandish" : "Contribute a new Bandish"}
+                          className="md:hidden inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] -my-1.5 sm:px-3.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                        >
+                          <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">add</span>
+                          <span className="hidden sm:inline">Add</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setIsPublicSubmitOpen(true)}
+                          aria-label="Submit a Bandish"
+                          title="Submit a Bandish"
+                          className="md:hidden inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] -my-1.5 sm:px-3.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                        >
+                          <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">add</span>
+                          <span className="hidden sm:inline">Submit</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
+
+                  {/* Active Filters */}
+                  <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${activeFilters.length > 0 ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+                    <div className="overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-start gap-2 md:gap-2.5 pt-1 px-1 md:px-2">
+                        {activeFilters.map((filter) => (
+                          <RemovableFilterChip
+                            key={`${filter.key}-${filter.value}`}
+                            prefix={
+                              filter.key === "audio"
+                                ? undefined
+                                : filter.key === "tradition"
+                                  ? "Gharana"
+                                  : filter.key
+                            }
+                            label={filter.key === "audio" ? "With recordings" : filter.value}
+                            onRemove={() => toggleFilter(filter.key, filter.value)}
+                            removeAriaLabel={`Remove ${filter.key} filter ${filter.value}`}
+                          />
+                        ))}
+                        {activeFilters.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={clearAllFiltersWithUndo}
+                            className="dir-touch-pill inline-flex items-center text-xs md:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 active:scale-95 transition-transform duration-200 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                          >
+                            Clear All
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </StickySearchToolbar>
+
                 {/* --- BANDISH GRID --- */}
-                <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 space-y-6 md:space-y-8 pb-8">
+                <div className="max-w-7xl mx-auto dir-safe-x dir-safe-bottom space-y-6 md:space-y-8">
                   {!isMounted ? (
                   /* Masonry Skeleton Preview */
                   <div className="columns-1 md:columns-2 xl:columns-3 gap-4">

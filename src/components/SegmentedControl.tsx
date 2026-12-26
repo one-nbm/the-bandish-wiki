@@ -42,6 +42,8 @@ export interface SegmentedControlProps<T extends string> {
   fullWidth?: boolean;
   /** Allow wrapping across lines for dynamic multi-pill tablists (e.g. Lyric Versions) */
   wrap?: boolean;
+  /** Allow horizontal scrolling on very narrow screens so options never clip */
+  scrollable?: boolean;
   /** Optional explicit layoutId override (defaults to unique React useId) */
   layoutId?: string;
   /** Extra classes on the outer container */
@@ -66,11 +68,11 @@ const SIZE_CLASSES: Record<NonNullable<SegmentedControlProps<string>["size"]>, {
   },
   sm: {
     track: "p-1",
-    button: "px-3.5 py-1.5 min-h-[34px] text-xs",
+    button: "dir-touch-segment px-3 sm:px-3.5 py-1.5 min-h-[34px] text-xs",
   },
   md: {
     track: "p-1",
-    button: "px-4 py-2 min-h-[38px] text-xs sm:text-sm",
+    button: "dir-touch-segment px-3 sm:px-4 py-2 min-h-[38px] text-xs sm:text-sm",
   },
 };
 
@@ -84,6 +86,7 @@ export function SegmentedControl<T extends string>({
   surface = "surface",
   fullWidth = false,
   wrap = false,
+  scrollable = false,
   layoutId,
   className = "",
   buttonClassName = "",
@@ -205,7 +208,7 @@ export function SegmentedControl<T extends string>({
     );
   }
 
-  return (
+  const controlEl = (
     <LayoutGroup id={pillLayoutId}>
       <div
         role={role}
@@ -268,7 +271,7 @@ export function SegmentedControl<T extends string>({
               )}
               <span className="relative z-[1] inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
                 {option.icon && (
-                  <span className="material-symbols-rounded text-sm leading-none" aria-hidden="true">
+                  <span className="material-symbols-rounded text-sm leading-none shrink-0" aria-hidden="true">
                     {option.icon}
                   </span>
                 )}
@@ -280,4 +283,14 @@ export function SegmentedControl<T extends string>({
       </div>
     </LayoutGroup>
   );
+
+  if (scrollable) {
+    return (
+      <div className="max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 -my-0.5">
+        {controlEl}
+      </div>
+    );
+  }
+
+  return controlEl;
 }

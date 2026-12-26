@@ -237,9 +237,10 @@ export default function RaagAlphaScrubber({
     <aside
       aria-label="Alphabetical quick-scroll index"
       style={{
-        right: "max(0.375rem, env(safe-area-inset-right))",
+        right: "max(0.25rem, env(safe-area-inset-right))",
         top: `${Math.max(stickyOffset + 8, 96)}px`,
-        bottom: "max(3.5rem, calc(env(safe-area-inset-bottom) + 2.5rem))",
+        bottom:
+          "calc(max(1.5rem, env(safe-area-inset-bottom) + 1rem) + var(--global-player-height, 0px))",
       }}
       className={`dir-scrubber-aside fixed z-40 flex items-center pointer-events-none transition-opacity duration-200 ease-out motion-reduce:transition-none ${
         isPastHeader || isScrubbing
@@ -287,7 +288,7 @@ export default function RaagAlphaScrubber({
           onPointerCancel={endScrub}
           onMouseEnter={handleRailMouseEnter}
           onMouseLeave={handleRailMouseLeave}
-          className={`dir-scrubber-rail touch-none select-none flex flex-col items-center justify-between h-full max-h-full py-1.5 pl-3 pr-1 sm:pl-2 sm:pr-1.5 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+          className={`dir-scrubber-rail touch-none select-none flex flex-col items-center justify-between h-full max-h-full py-1.5 pl-1 pr-0.5 sm:pl-2 sm:pr-1.5 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
             isScrubbing ? "cursor-grabbing" : "cursor-pointer"
           }`}
         >

@@ -311,14 +311,15 @@ function ArchiveFilterPanelImpl({
       id="archive-filter-panel"
       role="region"
       aria-label="Filter bandishes"
-      className="absolute left-4 right-4 sm:left-8 sm:right-8 md:left-16 md:right-16 lg:left-24 lg:right-24 top-full mt-1.5 z-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-5 space-y-3.5"
+      data-lenis-prevent="true"
+      className="absolute left-3 right-3 sm:left-8 sm:right-8 md:left-16 md:right-16 lg:left-24 lg:right-24 top-full mt-1.5 z-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-3.5 sm:p-5 space-y-3 max-h-[min(72dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar"
     >
       {/* Single Quiet Header Row: Category Tabs + With Recordings Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="tablist"
           aria-label="Filter categories"
-          className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar touch-pan-x max-w-full"
         >
           {FACET_TABS.map((tab) => {
             const isSelected = activeTab === tab.key;
@@ -330,10 +331,10 @@ function ArchiveFilterPanelImpl({
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                   isSelected
                     ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                    : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/50"
+                    : "text-gray-600 dark:text-gray-300 [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white [@media(hover:hover)]:hover:bg-m3-surface-container/70 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark/50"
                 }`}
               >
                 <span>{tab.label}</span>
@@ -358,10 +359,10 @@ function ArchiveFilterPanelImpl({
           role="switch"
           aria-checked={hasAudioFilter}
           onClick={() => onToggleFilter("audio", "yes")}
-          className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+          className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
             hasAudioFilter
               ? "bg-m3-secondary dark:bg-m3-secondary-dark text-white dark:text-gray-950"
-              : "bg-m3-surface-container/70 hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/55 dark:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-200"
+              : "bg-m3-surface-container/70 [@media(hover:hover)]:hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/55 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-200"
           }`}
           title="Only show bandishes with reference recordings"
         >
@@ -374,16 +375,17 @@ function ArchiveFilterPanelImpl({
 
       {/* Minimal Inline Filter Input (Only shown on long facets like Raag/Composer/Book) */}
       {showInlineSearch && (
-        <div className="relative max-w-xs">
+        <div className="relative w-full sm:max-w-xs">
           <span
             aria-hidden="true"
-            className="material-symbols-rounded text-base text-gray-400 dark:text-gray-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            className="material-symbols-rounded text-base text-gray-400 dark:text-gray-500 absolute left-3.5 sm:left-3 top-1/2 -translate-y-1/2 pointer-events-none"
           >
             search
           </span>
           <input
             ref={facetInputRef}
             type="text"
+            enterKeyHint="search"
             value={facetQuery}
             onChange={(e) => setFacetQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -395,7 +397,7 @@ function ArchiveFilterPanelImpl({
             }}
             placeholder={currentTabMeta.placeholder}
             aria-label={currentTabMeta.placeholder}
-            className="w-full h-8 pl-9 pr-8 rounded-full bg-m3-surface-container/70 dark:bg-m3-surface-dark/70 text-xs font-medium text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-m3-primary/50 dark:focus:ring-m3-primary-dark/50 transition-colors"
+            className="w-full min-h-[44px] sm:min-h-0 sm:h-8 pl-10 sm:pl-9 pr-11 sm:pr-8 rounded-full bg-m3-surface-container/70 dark:bg-m3-surface-dark/70 text-base sm:text-xs font-medium text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-m3-primary/50 dark:focus:ring-m3-primary-dark/50 transition-colors"
           />
           {facetQuery && (
             <button
@@ -405,9 +407,9 @@ function ArchiveFilterPanelImpl({
                 facetInputRef.current?.focus();
               }}
               aria-label="Clear filter search"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-800 dark:hover:text-white cursor-pointer"
+              className="absolute right-0 sm:right-1.5 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-6 sm:h-6 flex items-center justify-center rounded-full text-gray-500 hover:text-gray-800 dark:hover:text-white cursor-pointer"
             >
-              <span className="material-symbols-rounded text-sm" aria-hidden="true">
+              <span className="material-symbols-rounded text-base sm:text-sm" aria-hidden="true">
                 close
               </span>
             </button>
@@ -416,7 +418,7 @@ function ArchiveFilterPanelImpl({
       )}
 
       {/* Open Borderless Tonal Chips (Top 18 by default to reduce cognitive load & DOM weight) */}
-      <div className="max-h-[42vh] overflow-y-auto pr-1">
+      <div data-lenis-prevent="true" className="max-h-[42dvh] overflow-y-auto overscroll-contain pr-1">
         {displayedOptions.length === 0 ? (
           <p className="text-xs text-gray-500 dark:text-gray-400 py-3">
             No matching {currentTabMeta.label.toLowerCase()} options.
@@ -429,10 +431,10 @@ function ArchiveFilterPanelImpl({
                 type="button"
                 aria-pressed={opt.isSelected}
                 onClick={() => onToggleFilter(activeTab, opt.value)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-bold transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-bold transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                   opt.isSelected
                     ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                    : "bg-m3-surface-container/75 hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/50 dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200"
+                    : "bg-m3-surface-container/75 [@media(hover:hover)]:hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/50 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200"
                 }`}
               >
                 <span>{opt.value}</span>
@@ -450,7 +452,7 @@ function ArchiveFilterPanelImpl({
               <button
                 type="button"
                 onClick={() => setShowAll(true)}
-                className="inline-flex items-center h-8 px-2.5 text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 cursor-pointer"
+                className="dir-touch-pill inline-flex items-center h-8 px-2.5 text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 cursor-pointer rounded-full"
               >
                 +{hiddenCount} more
               </button>

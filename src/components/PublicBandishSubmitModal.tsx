@@ -203,6 +203,7 @@ export default function PublicBandishSubmitModal({
 
       <div
         ref={modalCardRef}
+        data-lenis-prevent="true"
         onClick={(e) => e.stopPropagation()}
         style={{
           transform: isVisible ? "scale(1)" : "scale(0.95)",
@@ -211,7 +212,7 @@ export default function PublicBandishSubmitModal({
         }}
         className={`relative z-10 w-full ${
           isSignedIn ? "max-w-2xl" : "max-w-[460px]"
-        } max-h-[90vh] overflow-y-auto m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 border border-m3-surface-high dark:border-m3-surface-high-dark`}
+        } max-h-[90dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark`}
       >
         <button
           ref={closeBtnRef}
@@ -275,7 +276,7 @@ export default function PublicBandishSubmitModal({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Eri Aali Piya Bina"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
 
@@ -290,7 +291,7 @@ export default function PublicBandishSubmitModal({
                 value={raag}
                 onChange={(e) => setRaag(e.target.value)}
                 placeholder="e.g. Yaman, Chandrakauns"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
 
@@ -304,7 +305,7 @@ export default function PublicBandishSubmitModal({
                 value={raagAng}
                 onChange={(e) => setRaagAng(e.target.value)}
                 placeholder="e.g. Bageshri Ang, Bhairav Ang"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
 
@@ -319,7 +320,7 @@ export default function PublicBandishSubmitModal({
                 value={taal}
                 onChange={(e) => setTaal(e.target.value)}
                 placeholder="e.g. Tintaal or Tintaal, Ektaal"
-                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
               />
             </div>
           </div>
@@ -338,7 +339,7 @@ export default function PublicBandishSubmitModal({
                     type="button"
                     aria-pressed={active}
                     onClick={() => toggleLay(opt)}
-                    className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`dir-touch-pill min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                       active
                         ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 border-transparent"
                         : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-300 border-m3-surface-high dark:border-m3-surface-high-dark"
@@ -362,7 +363,7 @@ export default function PublicBandishSubmitModal({
                 value={composer}
                 onChange={(e) => setComposer(e.target.value)}
                 placeholder="e.g. Sadarang or unknown"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
               />
             </div>
             <div>
@@ -375,7 +376,7 @@ export default function PublicBandishSubmitModal({
                 value={tradition}
                 onChange={(e) => setTradition(e.target.value)}
                 placeholder="e.g. Gwalior, Agra"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
               />
             </div>
             <div>
@@ -388,7 +389,7 @@ export default function PublicBandishSubmitModal({
                 value={book}
                 onChange={(e) => setBook(e.target.value)}
                 placeholder="e.g. Kramik Pustak Malika"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
               />
             </div>
           </div>
@@ -415,7 +416,7 @@ export default function PublicBandishSubmitModal({
                   }
                 }}
                 placeholder="स्थायी और अन्तरा (दो पंक्तियों के बीच खाली पंक्ति रखें)"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
               />
             </div>
             <div>
@@ -432,7 +433,7 @@ export default function PublicBandishSubmitModal({
                       setEnglish(transliterateDevanagari(cleaned));
                       setEnglishEditedManually(false);
                     }}
-                    className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
+                    className="dir-touch-pill inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
                   >
                     Auto-sync
                   </button>
@@ -447,7 +448,7 @@ export default function PublicBandishSubmitModal({
                   setEnglishEditedManually(true);
                 }}
                 placeholder="Auto-filled from Devanagari or type lowercase transliteration"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
               />
             </div>
           </div>
@@ -463,7 +464,7 @@ export default function PublicBandishSubmitModal({
                 value={submitterName}
                 onChange={(e) => setSubmitterName(e.target.value)}
                 placeholder="Optional"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
               />
             </div>
             <div>
@@ -490,11 +491,11 @@ export default function PublicBandishSubmitModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Learned from Pt. X, or YouTube link for reference"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-sm font-medium"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white text-base sm:text-sm font-medium"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={handleClose}

@@ -69,7 +69,7 @@ export function BookLinkButton({ bookTitle, book, sourcePage }: BookLinkButtonPr
     <a
       href={bookUrl}
       onClick={handleClick}
-      className="group inline-flex items-center gap-3.5 px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+      className="group inline-flex items-center gap-3.5 w-full sm:w-auto max-w-full px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
       title={`Explore ${bookTitle}`}
     >
       {/* Miniature Real Book Cover Thumbnail (matched to 230:330 aspect ratio) */}
@@ -114,14 +114,14 @@ export function BookLinkButton({ bookTitle, book, sourcePage }: BookLinkButtonPr
       </div>
 
       {/* Text Credits */}
-      <div className="text-left">
+      <div className="text-left min-w-0 flex-1">
         <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 block">
           Found In
         </span>
-        <span className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
-          <span>{bookTitle}</span>
+        <span className="text-base sm:text-lg font-bold text-gray-900 dark:text-white flex items-center gap-1.5 min-w-0">
+          <span className="text-balance leading-snug">{bookTitle}</span>
           <span
-            className="material-symbols-rounded text-base text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark group-hover:translate-x-1 transition-all"
+            className="material-symbols-rounded text-base shrink-0 text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark [@media(hover:hover)]:group-hover:translate-x-1 transition-all"
             aria-hidden="true"
           >
             arrow_forward

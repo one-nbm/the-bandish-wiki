@@ -363,6 +363,7 @@ export default function BulkUploadClient() {
           role="tablist"
           ariaLabel="Bulk upload workspace view"
           fullWidth
+          scrollable
           size="md"
           surface="surface"
           className="xl:hidden mb-6 animate-page-enter"
@@ -379,13 +380,13 @@ export default function BulkUploadClient() {
             }
           }}
           options={[
-            { value: "form", label: "Payload Editor", icon: "edit_note" },
+            { value: "form", label: "Editor", icon: "edit_note" },
             {
               value: "preview",
-              label: `Review Table${validatedItems.length > 0 ? ` (${validatedItems.length})` : ""}`,
+              label: `Review${validatedItems.length > 0 ? ` (${validatedItems.length})` : ""}`,
               icon: "table_view",
             },
-            { value: "guide", label: "Format Guide", icon: "menu_book" },
+            { value: "guide", label: "Guide", icon: "menu_book" },
           ]}
         />
 
@@ -396,7 +397,7 @@ export default function BulkUploadClient() {
               activeMobileTab === "form" ? "block" : "hidden xl:block"
             } xl:sticky xl:top-24 animate-page-enter animate-page-delay-1`}
           >
-            <div className="bg-white dark:bg-m3-surface-container-dark p-6 sm:p-8 md:p-10 rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter">
+            <div className="bg-white dark:bg-m3-surface-container-dark p-4 sm:p-8 md:p-10 rounded-[2rem] sm:rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter">
               {/* Header */}
               <div className="mb-6 text-center">
                 <span className="material-symbols-rounded text-5xl text-m3-primary dark:text-m3-primary-dark mb-3 inline-block">
@@ -469,25 +470,25 @@ export default function BulkUploadClient() {
                       <button
                         type="button"
                         onClick={handleLoadSample}
-                        className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:opacity-80 transition-opacity flex items-center gap-1"
+                        className="dir-touch-pill text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:opacity-80 transition-opacity inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm">lightbulb</span>
                         <span>Load Sample</span>
                       </button>
-                      <span className="text-gray-300 dark:text-gray-600">|</span>
+                      <span className="hidden sm:inline text-gray-300 dark:text-gray-600">|</span>
                       <button
                         type="button"
                         onClick={handleFormatJson}
-                        className="text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors flex items-center gap-1"
+                        className="dir-touch-pill text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm">auto_fix_high</span>
                         Prettify
                       </button>
-                      <span className="text-gray-300 dark:text-gray-600">|</span>
+                      <span className="hidden sm:inline text-gray-300 dark:text-gray-600">|</span>
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors flex items-center gap-1"
+                        className="dir-touch-pill text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm">upload_file</span>
                         Upload File
@@ -524,7 +525,7 @@ export default function BulkUploadClient() {
                         }
                       }}
                       placeholder={`[\n  {\n    "title": "Example Composition",\n    "raag": "Yaman",\n    "taal": "Tintaal",\n    "lay": ["Madhyalay"]\n  }\n]`}
-                      className="w-full bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white px-6 py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-500 dark:placeholder-gray-400 min-h-[260px] font-mono text-sm resize-y m3-scrollbar leading-relaxed"
+                      className="w-full bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white px-4 sm:px-6 py-4 sm:py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary dark:focus:ring-m3-primary-dark transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-400 min-h-[260px] font-mono text-base sm:text-sm resize-y m3-scrollbar leading-relaxed"
                       data-lenis-prevent="true"
                       onWheel={(e: React.WheelEvent) => e.stopPropagation()}
                       onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
@@ -542,9 +543,9 @@ export default function BulkUploadClient() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-400">
                     <span>UUIDs will be auto-generated if omitted.</span>
-                    <span>Press Ctrl + Enter to review</span>
+                    <span className="dir-kbd-hint">Press Ctrl + Enter to review</span>
                   </div>
 
                   <button
@@ -637,12 +638,12 @@ export default function BulkUploadClient() {
                     />
                   </div>
 
-                  <div className="flex gap-3">
+                  <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
                       onClick={() => setActiveStep("input")}
                       disabled={isSubmitting}
-                      className="px-5 py-4 rounded-full font-bold border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/50 transition-colors"
+                      className="px-5 min-h-[48px] py-3 rounded-full font-bold border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/50 transition-colors cursor-pointer"
                     >
                       Back
                     </button>
@@ -651,7 +652,7 @@ export default function BulkUploadClient() {
                       type="button"
                       onClick={handleBulkUpload}
                       disabled={isSubmitting || invalidCount > 0}
-                      className="flex-1 flex justify-center items-center gap-2 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 py-4 rounded-full font-bold transition-transform duration-200 ease-out hover:scale-[1.01] active:scale-95 disabled:opacity-50 disabled:hover:scale-100"
+                      className="flex-1 min-w-[200px] min-h-[48px] flex justify-center items-center gap-2 bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 px-5 py-3 rounded-full font-bold transition-transform duration-200 ease-out hover:scale-[1.01] active:scale-95 disabled:opacity-50 disabled:hover:scale-100 cursor-pointer"
                     >
                       <span className="material-symbols-rounded text-[1.4rem]">cloud_upload</span>
                       <span>{isSubmitting ? "Uploading..." : `Execute Bulk Insert (${validatedItems.length})`}</span>
@@ -744,7 +745,47 @@ export default function BulkUploadClient() {
                     </span>
                   </div>
 
-                  <div className="border border-m3-surface-high dark:border-m3-surface-high-dark rounded-2xl overflow-hidden">
+                  {/* Mobile Card Review List (< md) — shows validation issues inline on touch */}
+                  <div className="md:hidden space-y-3 max-h-[540px] overflow-y-auto overscroll-contain m3-scrollbar" data-lenis-prevent="true">
+                    {validatedItems.map((item, index) => (
+                      <div
+                        key={`mobile-${item.bandish.id || index}`}
+                        className="p-4 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-xs font-mono text-gray-500 dark:text-gray-400">#{index + 1}</span>
+                            <h3 className="text-sm font-bold text-gray-900 dark:text-white break-words">
+                              {item.bandish.title || "Untitled"}
+                            </h3>
+                          </div>
+                          {item.isValid ? (
+                            <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-green-700 dark:text-green-300 bg-green-100 dark:bg-green-900/40 px-2.5 py-1 rounded-full border border-green-200 dark:border-green-800">
+                              <span className="material-symbols-rounded text-xs">check</span> Ready
+                            </span>
+                          ) : (
+                            <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-m3-error dark:text-m3-error-dark bg-m3-error/10 dark:bg-m3-error-dark/20 px-2.5 py-1 rounded-full border border-m3-error/30">
+                              <span className="material-symbols-rounded text-xs">warning</span> Issue
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+                          <span className="font-bold text-m3-secondary dark:text-m3-secondary-dark">{item.bandish.raag}</span>
+                          {item.bandish.taal && <span>· {item.bandish.taal}</span>}
+                          {item.bandish.composer && <span>· {item.bandish.composer}</span>}
+                          <span className="tabular-nums">· {item.bandish.youtube_renditions?.length || 0} renditions</span>
+                        </div>
+                        {!item.isValid && item.issues.length > 0 && (
+                          <p role="alert" className="text-xs font-semibold text-m3-error dark:text-m3-error-dark bg-m3-error/10 dark:bg-m3-error-dark/15 px-3 py-2 rounded-xl">
+                            {item.issues.join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table Review (md+) */}
+                  <div className="hidden md:block border border-m3-surface-high dark:border-m3-surface-high-dark rounded-2xl overflow-hidden">
                     <div className="max-h-[500px] overflow-y-auto m3-scrollbar overscroll-contain" data-lenis-prevent="true">
                       <table className="w-full text-left text-xs sm:text-sm">
                         <thead className="sticky top-0 bg-m3-surface dark:bg-m3-surface-dark border-b border-m3-surface-high dark:border-m3-surface-high-dark text-gray-600 dark:text-gray-400 uppercase tracking-wider text-[11px] font-bold z-10">

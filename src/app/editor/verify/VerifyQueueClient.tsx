@@ -895,7 +895,10 @@ function BandishReviewPane({
 
       {/* MOBILE SCAN-ONLY STICKY THUMB BAR (< lg when viewing Scan alone) */}
       {hideEditOnMobile && (
-        <div className="lg:hidden sticky bottom-0 z-20 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] rounded-full bg-white/95 dark:bg-m3-surface-container-dark/95 backdrop-blur-md border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-2">
+        <div
+          style={{ bottom: "var(--global-player-height, 0px)" }}
+          className="lg:hidden sticky z-20 px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] rounded-full bg-white/95 dark:bg-m3-surface-container-dark/95 backdrop-blur-md border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-2"
+        >
           <button
             type="button"
             onClick={() => onChangeMobilePane("edit")}
@@ -1717,7 +1720,10 @@ function BandishReviewPane({
         )}
 
         {/* COMPACT PINNED STICKY FOOTER: Strictly 1 Primary + 1 Secondary (Save Draft) + More (thumb-reachable sticky dock on < lg) */}
-        <div className="sticky bottom-0 z-20 lg:static px-3 sm:px-5 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:pb-3 rounded-b-[1.5rem] sm:rounded-b-[2rem] border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white/95 dark:bg-m3-surface-container-dark/95 lg:bg-white lg:dark:bg-m3-surface-container-dark backdrop-blur-md lg:backdrop-blur-none flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div
+          style={{ bottom: "var(--global-player-height, 0px)" }}
+          className="sticky z-20 lg:static px-3 sm:px-5 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:pb-3 rounded-b-[1.5rem] sm:rounded-b-[2rem] border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white/95 dark:bg-m3-surface-container-dark/95 lg:bg-white lg:dark:bg-m3-surface-container-dark backdrop-blur-md lg:backdrop-blur-none flex flex-wrap items-center justify-between gap-2 shrink-0"
+        >
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 flex-1 sm:flex-initial min-w-0">
             {matchedExisting ? (
               <button

@@ -681,11 +681,11 @@ export default function BandishFormModal({
         <div
           data-lenis-prevent="true"
           onClick={(e) => e.stopPropagation()}
-          className={`relative z-10 w-full max-w-3xl max-h-[90vh] bg-white dark:bg-m3-surface-container-dark rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark overflow-y-auto m3-scrollbar overscroll-contain transition-transform duration-300 ease-out ${
+          className={`relative z-10 w-full max-w-3xl max-h-[90dvh] bg-white dark:bg-m3-surface-container-dark rounded-[2rem] sm:rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark overflow-y-auto m3-scrollbar overscroll-contain transition-transform duration-300 ease-out ${
             isClosing ? "animate-modal-exit scale-95" : "animate-modal-enter"
           }`}
         >
-          <div className="p-6 sm:p-8 md:p-12 relative">
+          <div className="p-5 sm:p-8 md:p-12 pb-[max(1.25rem,env(safe-area-inset-bottom))] relative">
             {/* Close Button (44×44 touch target) */}
             <div className="absolute top-6 right-6 md:top-8 md:right-8">
               <button

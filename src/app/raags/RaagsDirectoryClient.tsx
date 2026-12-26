@@ -13,6 +13,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Fuse from "fuse.js";
 import { useLenis } from "lenis/react";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { StickySearchToolbar } from "@/components/StickySearchToolbar";
 import { usePreferences } from "@/components/PreferencesProvider";
 import RaagTermsGuideButton from "@/components/RaagTermsGuideButton";
 import RaagAlphaScrubber from "./RaagAlphaScrubber";
@@ -86,12 +87,32 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
+  const filterAreaRef = useRef<HTMLDivElement | null>(null);
   const samayStripRef = useRef<HTMLDivElement | null>(null);
   const { enableGlur } = usePreferences();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [stickyHeight, setStickyHeight] = useState(148);
   const [stripFade, setStripFade] = useState({ left: false, right: false });
+
+  // Close mobile floating filter sheet on click outside or Escape
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (filterAreaRef.current && e.target instanceof Node && !filterAreaRef.current.contains(e.target)) {
+        setMobileFiltersOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileFiltersOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown, { capture: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileFiltersOpen]);
 
   // Measure live sticky header height so A–Z jumps and scroll-margin-top never clip under the header
   useEffect(() => {
@@ -645,391 +666,285 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     );
   };
 
+  const showScrubber = showLetterGrouping && groupedSections.length > 3;
+
   return (
     <div className="w-full">
-      {/* --- STICKY SEARCH & FILTER HEADER WITH COMPRESSED 6-OCTAVE PROGRESSIVE GLUR --- */}
-      <div ref={stickyHeaderRef} className="dir-sticky-header sticky top-0 z-40 mb-4 md:mb-6">
-        {enableGlur ? (
-          <div
-            aria-hidden="true"
-            className={`absolute inset-x-0 top-0 h-[calc(100%+2.5rem)] md:h-[calc(100%+2.75rem)] pointer-events-none z-0 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
-              isScrolled ? "opacity-100" : "opacity-0"
-            }`}
+      {/* --- STICKY SEARCH & FILTER HEADER (Standard Adaptive StickySearchToolbar) --- */}
+      <StickySearchToolbar
+        headerRef={stickyHeaderRef}
+        contentRef={filterAreaRef}
+        enableGlur={enableGlur}
+        showBackdrop={isScrolled}
+        backHref="/"
+        backLabel="Return to Bandish Wiki home"
+        searchInputRef={searchInputRef}
+        query={query}
+        onQueryChange={updateQuery}
+        searchAriaLabel="Search raags by name, thaat, samay, vadi, or ang"
+        mobilePlaceholder="Search raag, thaat, time..."
+        desktopPlaceholder="Search raag, thaat, time, or ang..."
+        showShortcutHint
+        trailingActions={<RaagTermsGuideButton variant="icon" />}
+      >
+        {/* Mobile Compact Summary + Filters Toggle Row (< md) — wraps cleanly on 320px–390px */}
+        <div className="flex md:hidden flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1 text-xs">
+          <p
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="text-gray-600 dark:text-gray-400 font-medium tabular-nums min-w-0"
           >
-            <div className="absolute inset-0 bg-gradient-to-b from-m3-surface-container/68 from-62% via-m3-surface-container/24 via-82% to-transparent dark:from-m3-surface-dark/72 dark:from-62% dark:via-m3-surface-dark/26 dark:via-82% dark:to-transparent" />
-            <div
-              className="absolute inset-0"
-              style={{
-                backdropFilter: "blur(1.5px)",
-                WebkitBackdropFilter: "blur(1.5px)",
-                maskImage: "linear-gradient(to bottom, black 93%, transparent 100%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 93%, transparent 100%)",
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backdropFilter: "blur(3px)",
-                WebkitBackdropFilter: "blur(3px)",
-                maskImage: "linear-gradient(to bottom, black 87%, transparent 94%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 87%, transparent 94%)",
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backdropFilter: "blur(6px)",
-                WebkitBackdropFilter: "blur(6px)",
-                maskImage: "linear-gradient(to bottom, black 81%, transparent 89%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 81%, transparent 89%)",
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backdropFilter: "blur(12px)",
-                WebkitBackdropFilter: "blur(12px)",
-                maskImage: "linear-gradient(to bottom, black 75%, transparent 83%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 75%, transparent 83%)",
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backdropFilter: "blur(22px)",
-                WebkitBackdropFilter: "blur(22px)",
-                maskImage: "linear-gradient(to bottom, black 68%, transparent 77%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 68%, transparent 77%)",
-              }}
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                backdropFilter: "blur(36px)",
-                WebkitBackdropFilter: "blur(36px)",
-                maskImage: "linear-gradient(to bottom, black 60%, transparent 70%)",
-                WebkitMaskImage: "linear-gradient(to bottom, black 60%, transparent 70%)",
-              }}
-            />
-          </div>
-        ) : (
-          <div
-            aria-hidden="true"
-            className={`absolute inset-0 pointer-events-none z-0 bg-m3-surface-container dark:bg-m3-surface-dark border-b border-m3-surface-high/30 dark:border-m3-surface-high-dark/40 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
-              isScrolled ? "opacity-100" : "opacity-0"
-            }`}
-          />
-        )}
+            <span className="font-bold text-gray-900 dark:text-white">
+              {filteredRaags.length}
+            </span>{" "}
+            raag{filteredRaags.length !== 1 ? "s" : ""}
+            <span className="mx-1.5 opacity-30">·</span>
+            <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
+            with bandishes
+          </p>
 
-        <div className="relative z-10 pt-2.5 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto dir-safe-x">
-          <div className="flex flex-col gap-2 md:gap-3">
-            {/* Row 1: Back Button + Pill Search Input + Circular Raag Terms Guide Button */}
-            <div className="flex flex-row items-center gap-2 md:gap-3 px-0.5 md:px-2">
-              <Link
-                href="/"
-                aria-label="Return to Bandish Wiki home"
-                title="Return to Welcome Overview"
-                className={`group flex items-center justify-center w-[3rem] h-[3rem] md:w-[3.25rem] md:h-[3.25rem] p-0 bg-white dark:bg-m3-surface-container-dark [@media(hover:hover)]:hover:bg-m3-surface-high dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] [@media(hover:hover)]:hover:scale-[1.04] active:scale-95 border border-m3-surface-high dark:border-m3-surface-high-dark shrink-0 ${FOCUS_RING}`}
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className={`dir-touch-pill inline-flex items-center px-2.5 h-9 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 cursor-pointer active:scale-95 transition-colors ${FOCUS_RING}`}
               >
-                <span
-                  className="material-symbols-rounded text-[1.3rem] transition-transform [@media(hover:hover)]:group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
-                  aria-hidden="true"
-                >
-                  arrow_back
+                Clear
+              </button>
+            )}
+            <button
+              type="button"
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="raags-mobile-filters"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              className={`dir-touch-pill inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold border transition-colors cursor-pointer ${FOCUS_RING} ${
+                mobileFiltersOpen || activeFacetCount > 0
+                  ? "bg-m3-primary/12 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border-m3-primary/30 dark:border-m3-primary-dark/30"
+                  : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark"
+              }`}
+            >
+              <span className="material-symbols-rounded text-[16px] leading-none" aria-hidden="true">
+                tune
+              </span>
+              <span>Filters</span>
+              {activeFacetCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-[10px] font-extrabold leading-none tabular-nums">
+                  {activeFacetCount}
                 </span>
-              </Link>
+              )}
+              <span
+                className={`material-symbols-rounded text-[16px] leading-none transition-transform duration-200 ${
+                  mobileFiltersOpen ? "rotate-180" : ""
+                }`}
+                aria-hidden="true"
+              >
+                expand_more
+              </span>
+            </button>
+          </div>
+        </div>
 
-              <div className="relative flex-1 min-w-0 group transition-all duration-300">
-                <div className="absolute inset-y-0 left-0 flex items-center pl-4 md:pl-5 pointer-events-none z-10">
-                  <span
-                    className="material-symbols-rounded transition-colors duration-300 text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark text-xl"
-                    aria-hidden="true"
-                  >
-                    search
-                  </span>
-                </div>
-                <input
-                  ref={searchInputRef}
-                  type="search"
-                  enterKeyHint="search"
-                  value={query}
-                  onChange={(e) => updateQuery(e.target.value)}
-                  aria-label="Search raags by name, thaat, samay, vadi, or ang"
-                  placeholder="Search raag, thaat, time, or ang..."
-                  className={`w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-[3rem] md:pl-[3.75rem] ${
-                    query.trim().length > 0 ? "pr-12" : "pr-4 md:pr-24"
-                  } py-3 md:py-3.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden`}
-                />
-                {query.trim().length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      updateQuery("");
-                      searchInputRef.current?.focus();
-                    }}
-                    aria-label="Clear search query"
-                    className="absolute inset-y-0 right-1.5 my-auto w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
-                  >
-                    <span className="material-symbols-rounded text-xl" aria-hidden="true">
-                      close
-                    </span>
-                  </button>
-                ) : (
-                  <kbd
-                    aria-hidden="true"
-                    className="dir-kbd-hint hidden md:inline-flex items-center gap-0.5 pointer-events-none absolute inset-y-0 right-4 my-auto h-6 px-2 rounded-full text-[11px] font-bold text-gray-500 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark/70 border border-m3-surface-high dark:border-m3-surface-high-dark"
-                  >
-                    Ctrl K
-                  </kbd>
-                )}
-              </div>
-
-              <RaagTermsGuideButton variant="icon" />
-            </div>
-
-            {/* Mobile Compact Summary + Filters Toggle Row (< md) so sticky chrome stays compact on phones */}
-            <div className="flex md:hidden items-center justify-between gap-2 px-1 text-xs">
+        {/* Filter & Sort Controls: floating popover on < md (matches ArchiveFilterPanel, never bloats sticky bar), inline on md+ */}
+        <div
+          id="raags-mobile-filters"
+          data-lenis-prevent={mobileFiltersOpen ? "true" : undefined}
+          className={`${
+            mobileFiltersOpen
+              ? "flex absolute left-3 right-3 top-full mt-1.5 z-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-3.5 max-h-[65dvh] overflow-y-auto overscroll-contain m3-scrollbar"
+              : "hidden"
+          } md:static md:flex md:bg-transparent md:dark:bg-transparent md:border-0 md:p-0 md:mt-0 md:max-h-none md:overflow-visible flex-col gap-3`}
+        >
+          {/* Row 2: Distilled Summary (md+) + Facet Controls + Sort SegmentedControl */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5 md:px-2 pt-0.5 text-xs md:text-sm">
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
               <p
                 role="status"
                 aria-live="polite"
                 aria-atomic="true"
-                className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+                className="hidden md:block text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
               >
                 <span className="font-bold text-gray-900 dark:text-white">
                   {filteredRaags.length}
                 </span>{" "}
                 raag{filteredRaags.length !== 1 ? "s" : ""}
-                <span className="mx-1.5 opacity-30">·</span>
+                <span className="mx-2 opacity-30">·</span>
                 <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
                 with bandishes
               </p>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className={`dir-touch-pill inline-flex items-center px-2.5 h-9 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 cursor-pointer active:scale-95 transition-colors ${FOCUS_RING}`}
-                  >
-                    Clear
-                  </button>
-                )}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+                {/* With Bandishes Switch Pill */}
                 <button
                   type="button"
-                  aria-expanded={mobileFiltersOpen}
-                  aria-controls="raags-mobile-filters"
-                  onClick={() => setMobileFiltersOpen((v) => !v)}
-                  className={`dir-touch-pill inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${FOCUS_RING} ${
-                    mobileFiltersOpen || activeFacetCount > 0
-                      ? "bg-m3-primary/12 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border-m3-primary/30 dark:border-m3-primary-dark/30"
-                      : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark"
+                  role="switch"
+                  aria-checked={withBandishesOnly}
+                  onClick={() => updateWithBandishes(!withBandishesOnly)}
+                  className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
+                    withBandishesOnly
+                      ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
+                      : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
                   }`}
                 >
-                  <span className="material-symbols-rounded text-[16px] leading-none" aria-hidden="true">
-                    tune
+                  <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
+                    library_music
                   </span>
-                  <span>Filters</span>
-                  {activeFacetCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-[10px] font-extrabold leading-none tabular-nums">
-                      {activeFacetCount}
-                    </span>
-                  )}
-                  <span
-                    className={`material-symbols-rounded text-[16px] leading-none transition-transform duration-200 ${
-                      mobileFiltersOpen ? "rotate-180" : ""
-                    }`}
-                    aria-hidden="true"
-                  >
-                    expand_more
-                  </span>
+                  <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
                 </button>
+
+                {/* Count-Aware Thaat Selector (16px on mobile to prevent iOS Safari auto-zoom) */}
+                {thaatOptions.length > 1 && (
+                  <div className="relative flex-1 sm:flex-initial min-w-[140px]">
+                    <label htmlFor="raags-thaat-select" className="sr-only">
+                      Filter by Scale Family (Thaat)
+                    </label>
+                    <select
+                      id="raags-thaat-select"
+                      value={activeThaat}
+                      onChange={(e) => updateThaat(e.target.value)}
+                      className={`dir-touch-pill w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-8 pl-3 pr-7 rounded-full text-base sm:text-xs font-bold bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
+                    >
+                      <option value="All">All Thaats ({enrichedRaags.length})</option>
+                      {thaatOptions.map(([thaatName, count]) => (
+                        <option key={thaatName} value={thaatName}>
+                          {thaatName} Thaat ({count})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Expandable Filter & Sort Tray (collapsible on < md, permanently open on md+) */}
+            {/* Sort Mode SegmentedControl */}
+            <SegmentedControl<SortMode>
+              ariaLabel="Sort raags"
+              role="radiogroup"
+              size="sm"
+              surface="container"
+              scrollable
+              className="w-full sm:w-auto shrink-0"
+              buttonClassName="flex-1 sm:flex-initial min-h-[38px] md:min-h-[32px] px-2.5 sm:px-3"
+              value={sortBy}
+              onChange={updateSort}
+              options={[
+                { value: "name", label: "A–Z" },
+                { value: "count", label: "Most Bandishes" },
+                { value: "samay", label: "By Samay" },
+              ]}
+            />
+          </div>
+
+          {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills with Edge-Fade Scroll Affordance */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 md:px-2">
             <div
-              id="raags-mobile-filters"
-              className={`${mobileFiltersOpen ? "flex" : "hidden"} md:flex flex-col gap-2.5 md:gap-3`}
+              ref={samayStripRef}
+              onScroll={syncStripFade}
+              role="group"
+              aria-label="Filter by Time of Day (Samay) and Season (Ritu)"
+              style={
+                stripMaskImage
+                  ? { maskImage: stripMaskImage, WebkitMaskImage: stripMaskImage }
+                  : undefined
+              }
+              className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 pr-2"
             >
-              {/* Row 2: Distilled Summary (md+) + Facet Controls + Sort SegmentedControl */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm">
-                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    aria-atomic="true"
-                    className="hidden md:block text-gray-500 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums"
+              {(["All", ...PRAHAR_BUCKETS] as const).map((period) => {
+                const active = activeSamay === period;
+                const isNow = currentSamay === period;
+                return (
+                  <button
+                    key={period}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateSamay(period)}
+                    className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                      active
+                        ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
+                        : "bg-m3-surface-container/75 md:bg-white/80 dark:bg-m3-surface-high-dark/55 md:dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                    }`}
                   >
-                    <span className="font-bold text-gray-900 dark:text-white">
-                      {filteredRaags.length}
-                    </span>{" "}
-                    raag{filteredRaags.length !== 1 ? "s" : ""}
-                    <span className="mx-2 opacity-30">·</span>
-                    <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
-                    with bandishes
-                  </p>
-
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
-                    {/* With Bandishes Switch Pill */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={withBandishesOnly}
-                      onClick={() => updateWithBandishes(!withBandishesOnly)}
-                      className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
-                        withBandishesOnly
-                          ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
-                          : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
-                      }`}
-                    >
-                      <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
-                        library_music
-                      </span>
-                      <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
-                    </button>
-
-                    {/* Count-Aware Thaat Selector */}
-                    {thaatOptions.length > 1 && (
-                      <div className="relative flex-1 sm:flex-initial min-w-[140px]">
-                        <label htmlFor="raags-thaat-select" className="sr-only">
-                          Filter by Scale Family (Thaat)
-                        </label>
-                        <select
-                          id="raags-thaat-select"
-                          value={activeThaat}
-                          onChange={(e) => updateThaat(e.target.value)}
-                          className={`dir-touch-pill w-full sm:w-auto h-8 pl-3 pr-7 rounded-full text-xs font-bold bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
-                        >
-                          <option value="All">All Thaats ({enrichedRaags.length})</option>
-                          {thaatOptions.map(([thaatName, count]) => (
-                            <option key={thaatName} value={thaatName}>
-                              {thaatName} Thaat ({count})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    {isNow && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          active
+                            ? "bg-white dark:bg-gray-950"
+                            : "bg-m3-tertiary dark:bg-m3-tertiary-dark"
+                        }`}
+                        aria-hidden="true"
+                      />
                     )}
-                  </div>
-                </div>
+                    <span>{period === "All" ? "All Times" : period}</span>
+                    {isNow && (
+                      <span className="text-[11px] opacity-85 font-semibold hidden sm:inline">
+                        Now
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
 
-                {/* Sort Mode SegmentedControl */}
-                <SegmentedControl<SortMode>
-                  ariaLabel="Sort raags"
-                  role="radiogroup"
-                  size="sm"
-                  surface="container"
-                  className="w-full sm:w-auto shrink-0"
-                  buttonClassName="dir-touch-pill flex-1 sm:flex-initial min-h-[38px] md:min-h-[32px] px-3"
-                  value={sortBy}
-                  onChange={updateSort}
-                  options={[
-                    { value: "name", label: "A–Z" },
-                    { value: "count", label: "Most Bandishes" },
-                    { value: "samay", label: "By Samay" },
-                  ]}
-                />
-              </div>
-
-              {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills with Edge-Fade Scroll Affordance */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 md:px-2">
-                <div
-                  ref={samayStripRef}
-                  onScroll={syncStripFade}
-                  role="group"
-                  aria-label="Filter by Time of Day (Samay) and Season (Ritu)"
-                  style={
-                    stripMaskImage
-                      ? { maskImage: stripMaskImage, WebkitMaskImage: stripMaskImage }
-                      : undefined
-                  }
-                  className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 pr-2"
-                >
-                  {(["All", ...PRAHAR_BUCKETS] as const).map((period) => {
-                    const active = activeSamay === period;
-                    const isNow = currentSamay === period;
+              {availableRitus.length > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
+                  />
+                  {availableRitus.map((ritu) => {
+                    const active = activeSamay === ritu;
                     return (
                       <button
-                        key={period}
+                        key={ritu}
                         type="button"
                         aria-pressed={active}
-                        onClick={() => updateSamay(period)}
+                        onClick={() => updateSamay(active ? "All" : ritu)}
                         className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
                           active
                             ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                            : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                            : "bg-m3-surface-container/75 md:bg-white/80 dark:bg-m3-surface-high-dark/55 md:dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
                         }`}
                       >
-                        {isNow && (
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                              active
-                                ? "bg-white dark:bg-gray-950"
-                                : "bg-m3-tertiary dark:bg-m3-tertiary-dark"
-                            }`}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{period === "All" ? "All Times" : period}</span>
-                        {isNow && (
-                          <span className="text-[11px] opacity-85 font-semibold hidden sm:inline">
-                            Now
-                          </span>
-                        )}
+                        <span
+                          className="material-symbols-rounded text-[14px] shrink-0"
+                          aria-hidden="true"
+                        >
+                          {getSamayIcon(ritu)}
+                        </span>
+                        <span>{ritu}</span>
                       </button>
                     );
                   })}
-
-                  {availableRitus.length > 0 && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
-                      />
-                      {availableRitus.map((ritu) => {
-                        const active = activeSamay === ritu;
-                        return (
-                          <button
-                            key={ritu}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => updateSamay(active ? "All" : ritu)}
-                            className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
-                              active
-                                ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                                : "bg-white/80 dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
-                            }`}
-                          >
-                            <span
-                              className="material-symbols-rounded text-[14px] shrink-0"
-                              aria-hidden="true"
-                            >
-                              {getSamayIcon(ritu)}
-                            </span>
-                            <span>{ritu}</span>
-                          </button>
-                        );
-                      })}
-                    </>
-                  )}
-                </div>
-
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className={`hidden md:inline-flex items-center min-h-[32px] text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
-                  >
-                    Clear All
-                  </button>
-                )}
-              </div>
+                </>
+              )}
             </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className={`hidden md:inline-flex items-center min-h-[32px] text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:text-gray-900 dark:hover:text-white underline underline-offset-4 px-2 cursor-pointer active:scale-95 transition-transform duration-200 shrink-0 ${FOCUS_RING}`}
+              >
+                Clear All
+              </button>
+            )}
+          </div>
+
+          {/* Mobile popover footer action */}
+          <div className="flex md:hidden items-center justify-end pt-1 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark/70">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(false)}
+              className={`inline-flex items-center justify-center min-h-[44px] px-5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-xs font-bold active:scale-95 transition-transform cursor-pointer ${FOCUS_RING}`}
+            >
+              Done
+            </button>
           </div>
         </div>
-      </div>
+      </StickySearchToolbar>
 
       {/* Android-Style Right-Edge A–Z Scrubber Rail */}
-      {showLetterGrouping && groupedSections.length > 3 && (
+      {showScrubber && (
         <RaagAlphaScrubber
           stickyOffset={stickyHeight}
           sections={groupedSections.map((sec) => ({
@@ -1041,8 +956,12 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         />
       )}
 
-      {/* --- RAAG DIRECTORY GRID (aligned width & spacing with Bandish Search Page) --- */}
-      <div className="max-w-7xl mx-auto dir-safe-x dir-safe-bottom">
+      {/* --- RAAG DIRECTORY GRID (dedicated right gutter when A–Z scrubber is active on mobile/tablet) --- */}
+      <div
+        className={`max-w-7xl mx-auto dir-safe-x dir-safe-bottom ${
+          showScrubber ? "dir-scrubber-clearance" : ""
+        }`}
+      >
         {filteredRaags.length === 0 ? (
           <div className="p-10 sm:p-12 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
             <span
@@ -1132,7 +1051,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                 Missing a rare raag or bandish?{" "}
                 <Link
                   href="/editor"
-                  className={`font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap ${FOCUS_RING}`}
+                  className={`inline-flex items-center min-h-[44px] sm:min-h-0 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap ${FOCUS_RING}`}
                 >
                   Contribute to the archive&nbsp;→
                 </Link>

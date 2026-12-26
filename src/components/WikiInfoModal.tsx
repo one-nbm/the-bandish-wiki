@@ -371,7 +371,7 @@ export default function WikiInfoModal({
                         type="button"
                         onClick={onClose}
                         aria-label="Close wiki guide"
-                        className={`w-10 h-10 rounded-full inline-flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark/80 text-gray-800 dark:text-white transition-transform duration-150 hover:scale-105 active:scale-95 shrink-0 cursor-pointer ${FOCUS_RING}`}
+                        className={`w-11 h-11 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-high-dark/80 text-gray-800 dark:text-white transition-transform duration-150 [@media(hover:hover)]:hover:scale-105 active:scale-95 shrink-0 cursor-pointer ${FOCUS_RING}`}
                       >
                         <span className="material-symbols-rounded text-xl" aria-hidden="true">
                           close

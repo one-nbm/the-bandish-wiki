@@ -209,12 +209,12 @@ export default function BandishLyricsViewer({
     <>
       <section
         aria-label="Composition lyrics"
-        className="max-w-4xl mt-10 animate-page-enter animate-page-delay-2"
+        className="max-w-4xl mt-7 sm:mt-10 animate-page-enter animate-page-delay-2"
       >
         {/* Version Switcher — ONLY rendered when alternate lyric versions exist */}
         {versions.length > 0 && (
-          <div className="mb-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div className="mb-4 sm:mb-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-xs font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
                 Lyric Versions ({versions.length + 1})
               </span>
@@ -225,7 +225,7 @@ export default function BandishLyricsViewer({
               wrap
               size="sm"
               surface="white"
-              buttonClassName="min-h-[40px] px-4"
+              buttonClassName="min-h-[40px] px-3.5 sm:px-4"
               value={activeVersionId}
               onChange={setActiveVersionId}
               options={[
@@ -237,13 +237,14 @@ export default function BandishLyricsViewer({
         )}
 
         {/* Riyaz Reading Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-8 pb-4 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 mb-6 sm:mb-8 pb-3.5 sm:pb-4 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
           {hasBoth ? (
             <SegmentedControl<ScriptMode>
               ariaLabel="Script display mode"
               size="sm"
               surface="container"
-              buttonClassName="min-h-[36px]"
+              scrollable
+              buttonClassName="min-h-[36px] !px-2.5 sm:!px-3.5"
               value={scriptMode}
               onChange={setScriptMode}
               options={[
@@ -352,7 +353,7 @@ export default function BandishLyricsViewer({
                 <button
                   type="button"
                   onClick={() => setEditModalVersionId(activeAltVersion.id)}
-                  className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary transition-colors cursor-pointer"
+                  className="dir-touch-pill inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-sm" aria-hidden="true">
                     edit
@@ -363,7 +364,7 @@ export default function BandishLyricsViewer({
                   type="button"
                   disabled={deletingId === activeAltVersion.id}
                   onClick={() => void handleDeleteVersion(activeAltVersion)}
-                  className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full text-xs font-bold border border-m3-error/30 dark:border-m3-error-dark/30 bg-m3-error/10 dark:bg-m3-error-dark/15 text-m3-error dark:text-m3-error-dark hover:opacity-85 disabled:opacity-50 transition-opacity cursor-pointer"
+                  className="dir-touch-pill inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full text-xs font-bold border border-m3-error/30 dark:border-m3-error-dark/30 bg-m3-error/10 dark:bg-m3-error-dark/15 text-m3-error dark:text-m3-error-dark hover:opacity-85 disabled:opacity-50 transition-opacity cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-sm" aria-hidden="true">
                     delete

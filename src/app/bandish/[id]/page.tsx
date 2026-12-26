@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ProvenanceBadge, BandishSourceType } from "@/components/ProvenanceBadge";
+import { PageBreadcrumbs } from "@/components/PageBreadcrumbs";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
 import { BookEditorialBand, BookBackToTopButton } from "@/components/BookEditorialBand";
 import BandishLyricsViewer from "./BandishLyricsViewer";
@@ -373,46 +374,18 @@ export default async function BandishPage({
       <HeroSamayBackdrop samay={backdropSamay} />
 
       {/* ================= SECTION 1 — OPEN EDITORIAL COMPOSITION CANVAS ================= */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-8 md:px-12 pt-3 sm:pt-6 pb-14 sm:pb-20 relative z-10">
+      <div className="max-w-5xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-12 sm:pb-20 relative z-10">
         {/* Visible Breadcrumb Trail matching JSON-LD */}
-        <nav aria-label="Breadcrumb" className="mb-8 md:mb-10 animate-page-enter">
-          <ol className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-gray-600 dark:text-gray-400">
-            <li>
-              <Link
-                href="/"
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-2 -ml-2 rounded-full text-m3-primary dark:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors ${FOCUS_RING}`}
-              >
-                <span className="material-symbols-rounded text-[1.1rem]" aria-hidden="true">
-                  arrow_back
-                </span>
-                <span>Wiki</span>
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-              /
-            </li>
-            <li>
-              <Link
-                href={`/raag/${raagSlug}`}
-                className={`inline-flex items-center min-h-[36px] px-2 rounded-full text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors ${FOCUS_RING}`}
-              >
-                Raag {raagName}
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-gray-400 dark:text-gray-500">
-              /
-            </li>
-            <li
-              aria-current="page"
-              className="text-gray-900 dark:text-white truncate max-w-[220px] sm:max-w-xs px-1"
-            >
-              {bandish.title}
-            </li>
-          </ol>
-        </nav>
+        <PageBreadcrumbs
+          items={[
+            { label: "Wiki", href: "/", icon: "arrow_back" },
+            { label: `Raag ${raagName}`, href: `/raag/${raagSlug}` },
+            { label: bandish.title },
+          ]}
+        />
 
         {/* Unboxed Editorial Header */}
-        <header className="mb-10 animate-page-enter animate-page-delay-1 space-y-5">
+        <header className="mb-8 sm:mb-10 animate-page-enter animate-page-delay-1 space-y-4 sm:space-y-5">
           {bandish.is_published === false && (
             <div>
               <span className="inline-flex items-center gap-1.5 bg-amber-500/12 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 px-3.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
@@ -424,23 +397,20 @@ export default async function BandishPage({
             </div>
           )}
 
-          <div className="space-y-3.5">
-            <h1
-              className="text-4xl sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.08] text-balance break-words [overflow-wrap:anywhere]"
-              style={{ fontVariationSettings: '"wght" 900, "wdth" 135, "ROND" 45' }}
-            >
+          <div className="space-y-3">
+            <h1 className="display-page-title text-[2rem] sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
               {bandish.title}
             </h1>
 
             {/* Unboxed Inline Editorial Metadata Strip (zero outlined pills) */}
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm sm:text-[0.95rem] font-semibold text-gray-700 dark:text-gray-300">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-[0.95rem] font-semibold text-gray-700 dark:text-gray-300">
               <Link
                 href={`/raag/${raagSlug}`}
-                className={`group inline-flex items-center gap-1 font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                className={`group inline-flex items-center gap-1 py-1.5 sm:py-0.5 font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
               >
                 <span>Raag {raagName}</span>
                 <span
-                  className="material-symbols-rounded text-[0.95rem] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  className="material-symbols-rounded text-[0.95rem] transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5"
                   aria-hidden="true"
                 >
                   arrow_outward
@@ -450,7 +420,7 @@ export default async function BandishPage({
               {bandish.raag_ang && bandish.raag_ang.trim() && (
                 <>
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
-                  <span className="text-m3-primary dark:text-m3-primary-dark font-bold">
+                  <span className="text-m3-primary dark:text-m3-primary-dark font-bold py-1.5 sm:py-0.5">
                     {bandish.raag_ang.trim()}
                   </span>
                 </>
@@ -461,7 +431,7 @@ export default async function BandishPage({
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
                   <Link
                     href={filterHref("taal", primaryTaal || taalDisplay)}
-                    className={`hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                    className={`py-1.5 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
                   >
                     {taalDisplay}
                   </Link>
@@ -471,7 +441,7 @@ export default async function BandishPage({
               {layDisplay && (
                 <>
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
-                  <span className="text-gray-600 dark:text-gray-400">{layDisplay}</span>
+                  <span className="text-gray-600 dark:text-gray-400 py-1.5 sm:py-0.5">{layDisplay}</span>
                 </>
               )}
 
@@ -480,7 +450,7 @@ export default async function BandishPage({
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
                   <Link
                     href={filterHref("composer", composerDisplay)}
-                    className={`font-bold text-m3-tertiary dark:text-m3-tertiary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                    className={`py-1.5 sm:py-0.5 font-bold text-m3-tertiary dark:text-m3-tertiary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
                   >
                     {composerDisplay}
                   </Link>
@@ -488,11 +458,11 @@ export default async function BandishPage({
               )}
 
               {traditionList.map((g, i) => (
-                <span key={`tradition-${i}`} className="inline-flex items-center gap-2.5">
-                  <span aria-hidden="true" className="opacity-35 select-none">·</span>
+                <span key={`tradition-${i}`} className="inline-flex items-center gap-2">
+                  <span aria-hidden="true" className="hidden sm:inline opacity-35 select-none">·</span>
                   <Link
                     href={filterHref("tradition", g.replace(/\s+gharana$/i, "").trim())}
-                    className={`hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                    className={`py-1.5 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
                   >
                     {g}
                   </Link>
@@ -511,17 +481,17 @@ export default async function BandishPage({
             {bandish.book && bandish.book.trim() && bookMetadata && (
               <Link
                 href={`/book/${bookMetadata.slug}`}
-                className={`group inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-m3-tertiary/12 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/14 dark:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark text-xs sm:text-sm font-bold transition-[transform,background-color] duration-200 hover:-translate-y-0.5 active:scale-[0.98] ${FOCUS_RING}`}
+                className={`group inline-flex items-center gap-1.5 max-w-full min-w-0 min-h-[44px] px-4 py-2 rounded-full bg-m3-tertiary/12 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/14 dark:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark text-xs sm:text-sm font-bold transition-[transform,background-color] duration-200 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] ${FOCUS_RING}`}
               >
                 <span className="material-symbols-rounded text-[1.1rem] shrink-0" aria-hidden="true">
                   menu_book
                 </span>
-                <span>
+                <span className="truncate">
                   {bandish.book.trim()}
                   {formattedSourcePage ? ` · ${formattedSourcePage}` : ""}
                 </span>
                 <span
-                  className="material-symbols-rounded text-[0.95rem] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  className="material-symbols-rounded text-[0.95rem] shrink-0 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5"
                   aria-hidden="true"
                 >
                   arrow_outward
@@ -579,19 +549,19 @@ export default async function BandishPage({
         ariaLabel="Further compositions in the archive"
         glowColor={glowColor}
       >
-        <div className="max-w-5xl mx-auto px-4 sm:px-8 md:px-12 py-14 sm:py-20 space-y-12">
+        <div className="max-w-5xl mx-auto editorial-safe-x editorial-safe-bottom pt-12 sm:pt-20 space-y-12">
           {recommendations.length > 0 && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark">
                   Further in the Archive
                 </h2>
                 <Link
                   href={filterHref("raag", raagName)}
-                  className={`group inline-flex items-center gap-1 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
+                  className={`dir-touch-pill group inline-flex items-center gap-1 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-full ${FOCUS_RING}`}
                 >
                   <span>All Raag {raagName} bandishes</span>
-                  <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                  <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
                 </Link>
               </div>
 
@@ -616,19 +586,19 @@ export default async function BandishPage({
                       className="group pt-5 border-t border-m3-primary/15 dark:border-m3-surface-high-dark flex flex-col justify-between gap-3 min-w-0"
                     >
                       <div className="space-y-2 min-w-0">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
                           {reasonText}
                         </p>
 
                         <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug break-words [overflow-wrap:anywhere]">
                           <Link
                             href={`/bandish/${rec.id}`}
-                            className={`inline-flex items-baseline gap-1.5 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
+                            className={`inline-flex items-baseline gap-1.5 [@media(hover:hover)]:group-hover:text-m3-primary dark:[@media(hover:hover)]:group-hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
                           >
                             <span>{rec.title}</span>
                             <span
                               aria-hidden="true"
-                              className="text-sm opacity-0 -translate-x-0.5 group-hover:opacity-80 group-hover:translate-x-0 transition-all duration-200 shrink-0"
+                              className="dir-cta-reveal text-sm transition-all duration-200 shrink-0"
                             >
                               →
                             </span>
@@ -638,7 +608,7 @@ export default async function BandishPage({
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-[13px] font-medium text-gray-600 dark:text-gray-400">
                           <Link
                             href={`/raag/${recRaagSlug}`}
-                            className={`font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                            className={`inline-flex items-center py-1.5 sm:py-0.5 font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
                           >
                             Raag {rec.raag}
                           </Link>
@@ -698,19 +668,19 @@ export default async function BandishPage({
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link
                 href={`/raag/${raagSlug}`}
-                className={`group inline-flex items-center gap-1.5 min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+                className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
               >
                 <span>Raag {raagName} guide</span>
-                <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
               </Link>
               <Link
                 href="/?view=browse"
-                className={`inline-flex items-center gap-1.5 min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
+                className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
               >
                 <span>Browse archive</span>
                 <span aria-hidden="true">→</span>
               </Link>
-              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
                 Contributed by {bandish.contributor || "Anonymous"}
               </span>
             </div>

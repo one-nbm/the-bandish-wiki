@@ -27,12 +27,26 @@ export function Book3D({ book, className = "" }: Book3DProps) {
   const smoothRotateY = useSpring(dragRotateY, { stiffness: 180, damping: 24 });
   const smoothRotateX = useSpring(dragRotateX, { stiffness: 180, damping: 24 });
 
-  // Drag interaction tracking
-  const dragStartRef = useRef<{ x: number; y: number; startRotY: number; startRotX: number } | null>(null);
+  // Drag interaction tracking (disambiguates touch vertical page scroll vs horizontal 3D rotate)
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    startRotY: number;
+    startRotX: number;
+    pointerType: string;
+    captured: boolean;
+  } | null>(null);
 
-  // Hold landing beauty pose peacefully on arrival, then smoothly ease into orbit
+  const prefersReducedMotion = useCallback(() => {
+    return (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }, []);
+
+  // Hold landing beauty pose peacefully on arrival, then smoothly ease into orbit (unless reduced motion)
   useEffect(() => {
-    if (isTransitioning) {
+    if (isTransitioning || prefersReducedMotion()) {
       setIsSpinning(false);
       return;
     }
@@ -41,50 +55,82 @@ export function Book3D({ book, className = "" }: Book3DProps) {
       setIsSpinning(true);
     }, 800);
     return () => clearTimeout(timer);
-  }, [isTransitioning]);
+  }, [isTransitioning, prefersReducedMotion]);
 
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (resumeTimerRef.current) {
       clearTimeout(resumeTimerRef.current);
       resumeTimerRef.current = null;
     }
     setIsSpinning(false);
-    setIsDragging(true);
+    const isTouch = e.pointerType === "touch";
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
       startRotY: dragRotateY.get(),
       startRotX: dragRotateX.get(),
+      pointerType: e.pointerType,
+      captured: !isTouch,
     };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    if (!isTouch) {
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+    }
   }, [dragRotateY, dragRotateX]);
 
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    if (!isDragging || !dragStartRef.current) return;
-    const deltaX = e.clientX - dragStartRef.current.x;
-    const deltaY = e.clientY - dragStartRef.current.y;
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start) return;
+    const deltaX = e.clientX - start.x;
+    const deltaY = e.clientY - start.y;
 
-    const newRotY = dragStartRef.current.startRotY + deltaX * 0.65;
-    const newRotX = Math.max(-35, Math.min(35, dragStartRef.current.startRotX - deltaY * 0.45));
+    // On touch, only lock into 3D rotation if horizontal drag wins; let vertical swipes scroll the page naturally
+    if (!start.captured) {
+      if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 6) {
+        dragStartRef.current = null;
+        return;
+      }
+      if (Math.abs(deltaX) > 6) {
+        start.captured = true;
+        setIsDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {}
+      } else {
+        return;
+      }
+    }
+
+    const newRotY = start.startRotY + deltaX * 0.65;
+    const newRotX =
+      start.pointerType === "touch"
+        ? start.startRotX
+        : Math.max(-35, Math.min(35, start.startRotX - deltaY * 0.45));
 
     dragRotateY.set(newRotY);
     dragRotateX.set(newRotX);
-  }, [isDragging, dragRotateY, dragRotateX]);
+  }, [dragRotateY, dragRotateX]);
 
-  const handlePointerUp = useCallback((e: React.PointerEvent) => {
+  const handlePointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     setIsDragging(false);
     dragStartRef.current = null;
     try {
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {}
 
-    // Resume auto-orbit smoothly after user finishes inspecting
+    // Resume auto-orbit smoothly after user finishes inspecting (unless reduced motion)
     if (resumeTimerRef.current) clearTimeout(resumeTimerRef.current);
-    resumeTimerRef.current = setTimeout(() => {
-      orbitStartTime.current = performance.now();
-      setIsSpinning(true);
-    }, 800);
-  }, []);
+    if (!prefersReducedMotion()) {
+      resumeTimerRef.current = setTimeout(() => {
+        orbitStartTime.current = performance.now();
+        setIsSpinning(true);
+      }, 800);
+    }
+  }, [prefersReducedMotion]);
 
   // Keyboard accessibility: Left / Right arrows to rotate, Home / Escape to reset
   const handleKeyDown = useCallback(
@@ -167,48 +213,50 @@ export function Book3D({ book, className = "" }: Book3DProps) {
         isTransitioning ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* 3D Scene Viewport with Accessible Keyboard Navigation */}
-      <div
-        id="hero-book-3d-viewport"
-        tabIndex={0}
-        role="region"
-        aria-label={`Interactive 3D model of ${book.title}. Drag with pointer or use arrow keys to rotate 360 degrees.`}
-        className="relative flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark rounded-2xl"
-        style={{
-          perspective: 1200,
-          width: bookWidth + 40,
-          height: bookHeight + 30,
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onKeyDown={handleKeyDown}
-      >
-        {/* Soft Ambient Glow Halo (Strictly flat: diffuse blur, no box-shadows, deintensified in light mode) */}
+      {/* 3D Scene Viewport — compact on phones so book title & CTA sit above the fold */}
+      <div className="relative flex items-center justify-center w-[210px] h-[270px] sm:w-[270px] sm:h-[360px]">
         <div
-          className="absolute inset-0 rounded-full blur-[70px] pointer-events-none opacity-[0.10] dark:opacity-20 transition-all duration-700"
-          style={{ background: getBookGlowColor(book) }}
-        />
-
-        {/* 3D Transform Origin Rig (No CSS transition here to prevent fighting Framer Motion spring) */}
-        <motion.div
+          id="hero-book-3d-viewport"
+          tabIndex={0}
+          role="region"
+          aria-label={`Interactive 3D model of ${book.title}. Drag horizontally or use arrow keys to rotate 360 degrees.`}
+          className="relative flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark rounded-2xl scale-[0.75] sm:scale-100 origin-center"
           style={{
-            width: bookWidth,
-            height: bookHeight,
-            transformStyle: "preserve-3d",
-            rotateY: smoothRotateY,
-            rotateX: smoothRotateX,
+            perspective: 1200,
+            width: bookWidth + 40,
+            height: bookHeight + 30,
           }}
-          className="relative pointer-events-none"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onKeyDown={handleKeyDown}
         >
-          <Book3DModelFaces
-            book={book}
-            bookWidth={bookWidth}
-            bookHeight={bookHeight}
-            bookDepth={bookDepth}
+          {/* Soft Ambient Glow Halo (Strictly flat: diffuse blur, no box-shadows, deintensified in light mode) */}
+          <div
+            className="absolute inset-0 rounded-full blur-[70px] pointer-events-none opacity-[0.10] dark:opacity-20 transition-all duration-700"
+            style={{ background: getBookGlowColor(book) }}
           />
-        </motion.div>
+
+          {/* 3D Transform Origin Rig (No CSS transition here to prevent fighting Framer Motion spring) */}
+          <motion.div
+            style={{
+              width: bookWidth,
+              height: bookHeight,
+              transformStyle: "preserve-3d",
+              rotateY: smoothRotateY,
+              rotateX: smoothRotateX,
+            }}
+            className="relative pointer-events-none"
+          >
+            <Book3DModelFaces
+              book={book}
+              bookWidth={bookWidth}
+              bookHeight={bookHeight}
+              bookDepth={bookDepth}
+            />
+          </motion.div>
+        </div>
       </div>
     </div>
   );

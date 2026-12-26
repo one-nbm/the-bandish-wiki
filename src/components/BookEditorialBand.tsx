@@ -120,7 +120,7 @@ export function BookBackToTopButton() {
     <button
       type="button"
       onClick={handleBackToTop}
-      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+      className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3 rounded-full text-xs sm:text-sm font-bold text-gray-600 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:bg-m3-surface-container dark:hover:bg-m3-surface-container-dark transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
     >
       <span className="material-symbols-rounded text-base" aria-hidden="true">
         arrow_upward

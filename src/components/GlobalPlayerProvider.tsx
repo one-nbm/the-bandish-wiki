@@ -140,6 +140,21 @@ export function GlobalPlayerProvider({
     playerState && pathname === `/bandish/${playerState.bandish.id}`
   );
 
+  const isPlayerActive = Boolean(playerState && activeRendition && activeEmbedUrl);
+
+  // Expose active player dock height as a CSS custom property so fixed/sticky overlays (e.g. A–Z scrubber) clear the dock
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isPlayerActive) {
+      root.style.setProperty("--global-player-height", "4.75rem");
+    } else {
+      root.style.setProperty("--global-player-height", "0px");
+    }
+    return () => {
+      root.style.setProperty("--global-player-height", "0px");
+    };
+  }, [isPlayerActive]);
+
   const contextValue = useMemo<GlobalPlayerContextValue>(
     () => ({
       activeBandish: playerState?.bandish ?? null,
@@ -243,7 +258,7 @@ export function GlobalPlayerProvider({
               aria-hidden={!isExpanded}
               className={`mx-auto max-w-2xl overflow-hidden transition-[max-height,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isExpanded
-                  ? "max-h-[460px] opacity-100 mb-3.5 pointer-events-auto"
+                  ? "max-h-[min(460px,68dvh)] opacity-100 mb-3.5 pointer-events-auto"
                   : "max-h-0 opacity-0 mb-0 pointer-events-none"
               }`}
             >
@@ -257,7 +272,7 @@ export function GlobalPlayerProvider({
                         aria-label="Previous rendition"
                         tabIndex={isExpanded ? 0 : -1}
                         onClick={() => stepQueue(-1)}
-                        className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-gray-800 dark:text-gray-200 cursor-pointer shrink-0"
+                        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-gray-800 dark:text-gray-200 cursor-pointer shrink-0"
                       >
                         <span
                           className="material-symbols-rounded text-lg"
@@ -271,7 +286,7 @@ export function GlobalPlayerProvider({
                         aria-label="Next rendition"
                         tabIndex={isExpanded ? 0 : -1}
                         onClick={() => stepQueue(1)}
-                        className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-gray-800 dark:text-gray-200 cursor-pointer shrink-0"
+                        className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-gray-800 dark:text-gray-200 cursor-pointer shrink-0"
                       >
                         <span
                           className="material-symbols-rounded text-lg"
@@ -287,7 +302,7 @@ export function GlobalPlayerProvider({
                       href={`/bandish/${playerState.bandish.id}`}
                       tabIndex={isExpanded ? 0 : -1}
                       onClick={() => setIsExpanded(false)}
-                      className="inline-flex items-center min-h-[40px] px-3 rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-xs font-bold text-m3-primary dark:text-m3-primary-dark truncate"
+                      className="inline-flex items-center min-h-[44px] px-3 rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-xs font-bold text-m3-primary dark:text-m3-primary-dark truncate"
                     >
                       {playerState.bandish.title}
                     </Link>
@@ -298,7 +313,7 @@ export function GlobalPlayerProvider({
                   target="_blank"
                   rel="noopener noreferrer"
                   tabIndex={isExpanded ? 0 : -1}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-xs font-bold text-gray-800 dark:text-gray-200 shrink-0"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full bg-m3-surface-container/75 dark:bg-m3-surface-container-dark/75 text-xs font-bold text-gray-800 dark:text-gray-200 shrink-0"
                 >
                   <span>YouTube</span>
                   <span
@@ -310,7 +325,7 @@ export function GlobalPlayerProvider({
                 </a>
               </div>
 
-              <div className="w-full aspect-video max-h-[380px] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-m3-surface-high/70 dark:border-m3-surface-high-dark/80">
+              <div className="w-full aspect-video max-h-[min(380px,52dvh)] rounded-2xl sm:rounded-3xl overflow-hidden bg-black border border-m3-surface-high/70 dark:border-m3-surface-high-dark/80">
                 <iframe
                   key={activeEmbedUrl}
                   src={activeEmbedUrl}
@@ -410,7 +425,7 @@ export function GlobalPlayerProvider({
                   aria-expanded={isExpanded}
                   aria-controls="bandish-glur-video-drawer"
                   onClick={() => setIsExpanded((v) => !v)}
-                  className="inline-flex items-center gap-1 min-h-[40px] px-3.5 sm:px-4 rounded-full bg-m3-primary/14 hover:bg-m3-primary dark:bg-m3-primary-dark/18 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-900 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[40px] px-3.5 sm:px-4 rounded-full bg-m3-primary/14 hover:bg-m3-primary dark:bg-m3-primary-dark/18 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-900 text-xs sm:text-sm font-bold transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
                 >
                   <span className="hidden sm:inline">
                     {isExpanded ? "Hide video" : "Show video"}
@@ -446,7 +461,7 @@ export function GlobalPlayerProvider({
                   type="button"
                   aria-label="Stop and close player"
                   onClick={closePlayer}
-                  className="inline-flex items-center justify-center min-w-[40px] min-h-[40px] rounded-full text-gray-800 dark:text-gray-200 hover:bg-m3-error/15 hover:text-m3-error dark:hover:text-m3-error-dark transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[40px] sm:min-h-[40px] rounded-full text-gray-800 dark:text-gray-200 hover:bg-m3-error/15 hover:text-m3-error dark:hover:text-m3-error-dark transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
                 >
                   <span
                     className="material-symbols-rounded text-lg"

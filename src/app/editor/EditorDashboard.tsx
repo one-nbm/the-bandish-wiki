@@ -744,7 +744,7 @@ export default function EditorDashboard({
       </div>
 
       {/* Google Health Inspired Expressive Contributions Graph */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-6 sm:p-8 rounded-[2.5rem] animate-page-enter animate-page-delay-2">
+      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-8 rounded-[2rem] sm:rounded-[2.5rem] animate-page-enter animate-page-delay-2">
         {/* Header with Google Health Top Metric Hierarchy & Scope Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5 mb-6">
           <div className="min-w-0">
@@ -762,12 +762,12 @@ export default function EditorDashboard({
 
               {/* Admin Metrics Pill with Interactive Sliding Switch */}
               {activeTab === "bandishes" && userRole === "admin" && (
-                <div className="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs">
+                <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 max-w-full px-3 py-1.5 rounded-2xl sm:rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs">
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
                     {bandishMetrics.currentPublished} Published
                   </span>
                   <span className="text-gray-300 dark:text-gray-700">·</span>
-                  <span className="text-gray-500 dark:text-gray-400 font-bold whitespace-nowrap flex items-center gap-1">
+                  <span className="text-gray-600 dark:text-gray-400 font-bold whitespace-nowrap flex items-center gap-1">
                     <span className="material-symbols-rounded text-[13px]">lock</span>
                     {bandishMetrics.currentDrafts} Drafts
                   </span>
@@ -777,7 +777,7 @@ export default function EditorDashboard({
                     role="switch"
                     aria-checked={showUnpublished}
                     onClick={() => setShowUnpublished(!showUnpublished)}
-                    className="flex items-center gap-1.5 font-bold cursor-pointer transition-colors text-gray-600 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark"
+                    className="dir-touch-pill flex items-center gap-1.5 font-bold cursor-pointer transition-colors text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark rounded-full"
                     title={showUnpublished ? "Click to hide unpublished bandishes from stats and table" : "Click to include unpublished bandishes in stats and table"}
                   >
                     <span className="text-xs uppercase tracking-wider text-gray-600 dark:text-gray-400 font-semibold whitespace-nowrap">
@@ -813,14 +813,14 @@ export default function EditorDashboard({
           </div>
 
           {/* Controls: Scope Switcher + Metric Category Pills */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 max-w-full self-start lg:self-auto">
             {/* Scope Switcher: My Stats vs Entire Database */}
             <SegmentedControl<"user" | "all">
               ariaLabel="Analytics dataset scope"
               size="sm"
               surface="surface"
-              className="shrink-0"
-              buttonClassName="px-4 py-2"
+              scrollable
+              buttonClassName="px-3 sm:px-4 py-2"
               value={datasetScope}
               onChange={(next) => {
                 setDatasetScope(next);
@@ -838,8 +838,8 @@ export default function EditorDashboard({
                 ariaLabel="Bandish chart category"
                 size="sm"
                 surface="surface"
-                className="shrink-0"
-                buttonClassName="px-4 py-2"
+                scrollable
+                buttonClassName="px-3 sm:px-4 py-2"
                 value={bandishCategory}
                 onChange={(next) => {
                   setBandishCategory(next);
@@ -868,8 +868,8 @@ export default function EditorDashboard({
                 ariaLabel="Raag chart category"
                 size="sm"
                 surface="surface"
-                className="shrink-0"
-                buttonClassName="px-4 py-2"
+                scrollable
+                buttonClassName="px-3 sm:px-4 py-2"
                 value={raagCategory}
                 onChange={(next) => {
                   setRaagCategory(next);
@@ -964,9 +964,9 @@ export default function EditorDashboard({
                 </div>
               )}
 
-              {/* 7 Vertical Pill Columns Grid - with right gutter reserving space for the benchmark indicator */}
+              {/* 7 Vertical Pill Columns Grid - compact gutter on mobile so bars keep generous tap width */}
               <div
-                className="grid gap-2 sm:gap-4 h-full items-end relative z-10 pr-20 sm:pr-24"
+                className="grid gap-1.5 sm:gap-4 h-full items-end relative z-10 pr-12 sm:pr-24"
                 style={{
                   gridTemplateColumns: `repeat(${currentChartStats.length}, minmax(0, 1fr))`
                 }}
@@ -1231,7 +1231,7 @@ export default function EditorDashboard({
       {/* Interactive "My Contributions" Management Workspace */}
       <div
         ref={tableContainerRef}
-        className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-6 sm:p-8 rounded-[2.5rem] animate-page-enter animate-page-delay-3"
+        className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-8 rounded-[2rem] sm:rounded-[2.5rem] animate-page-enter animate-page-delay-3"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>
@@ -1250,8 +1250,9 @@ export default function EditorDashboard({
             ariaLabel="Contribution type"
             size="sm"
             surface="surface"
-            className="shrink-0 self-start md:self-auto"
-            buttonClassName="px-5 py-2.5"
+            scrollable
+            className="self-start md:self-auto"
+            buttonClassName="px-4 sm:px-5 py-2.5"
             value={activeTab}
             onChange={setActiveTab}
             options={[
@@ -1280,25 +1281,25 @@ export default function EditorDashboard({
               type="text"
               placeholder={
                 activeTab === "bandishes"
-                  ? "Filter your bandishes by title, raag, or composer... (Press '/' to search)"
-                  : "Filter your raags by name, thaat, or time... (Press '/' to search)"
+                  ? "Filter your bandishes by title, raag, or composer..."
+                  : "Filter your raags by name, thaat, or time..."
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-20 py-2.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-xs sm:text-sm text-gray-900 dark:text-white outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400"
+              className="w-full min-h-[44px] pl-11 pr-12 sm:pr-14 py-2.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-base sm:text-sm text-gray-900 dark:text-white outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400"
             />
-            <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            <div className="absolute right-1.5 sm:right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
               {searchQuery ? (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full transition-colors flex items-center justify-center"
+                  className="w-10 h-10 sm:w-7 sm:h-7 text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 rounded-full transition-colors flex items-center justify-center cursor-pointer"
                   aria-label="Clear search query"
                 >
                   <span className="material-symbols-rounded text-base">close</span>
                 </button>
               ) : (
-                <kbd className="hidden sm:inline-flex items-center justify-center w-6 h-6 text-xs font-mono font-bold text-gray-600 dark:text-gray-400 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-full">
+                <kbd className="dir-kbd-hint hidden sm:inline-flex items-center justify-center w-6 h-6 text-xs font-mono font-bold text-gray-600 dark:text-gray-400 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-full">
                   /
                 </kbd>
               )}
@@ -1569,7 +1570,7 @@ export default function EditorDashboard({
                     setCurrentPage((p) => Math.max(1, p - 1));
                     tableContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                   }}
-                  className="px-3 py-1.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60 transition-all flex items-center gap-1"
+                  className="dir-touch-pill px-3 py-1.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60 transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-base">chevron_left</span>
                   <span className="hidden sm:inline">Prev</span>
@@ -1604,7 +1605,7 @@ export default function EditorDashboard({
                           setCurrentPage(pageNum);
                           tableContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                         }}
-                        className={`w-7 h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center ${
+                        className={`dir-touch-action w-8 h-8 sm:w-7 sm:h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                           isActive
                             ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
                             : "border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60"
@@ -1623,7 +1624,7 @@ export default function EditorDashboard({
                     setCurrentPage((p) => Math.min(currentTotalPages, p + 1));
                     tableContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                   }}
-                  className="px-3 py-1.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60 transition-all flex items-center gap-1"
+                  className="dir-touch-pill px-3 py-1.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60 transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span className="hidden sm:inline">Next</span>
                   <span className="material-symbols-rounded text-base">chevron_right</span>
