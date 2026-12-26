@@ -33,47 +33,77 @@ export default async function RaagsDirectoryPage() {
   const role = await getUserRole();
   const isAdmin = role === "admin";
 
-  const [raagsResult, countsByRaag] = await Promise.all([
+  const [raagsResult, countsData] = await Promise.all([
     getCachedPublicRaags(),
     isAdmin
       ? (async () => {
           const supabase = await createClient();
-          const rows = await fetchAllBandishes<{ raag: string | null }>((from, to, countExact) =>
+          const rows = await fetchAllBandishes<{
+            raag: string | null;
+            is_published: boolean | null;
+          }>((from, to, countExact) =>
             supabase
               .from("bandishes")
-              .select("raag", countExact ? { count: "exact" } : undefined)
+              .select("raag, is_published", countExact ? { count: "exact" } : undefined)
               .order("id", { ascending: true })
               .range(from, to)
           );
-          const counts: Record<string, number> = {};
+          const published: Record<string, number> = {};
+          const total: Record<string, number> = {};
           for (const b of rows || []) {
-            if (b.raag) counts[b.raag] = (counts[b.raag] || 0) + 1;
+            const key = b.raag?.trim().toLowerCase();
+            if (!key) continue;
+            total[key] = (total[key] || 0) + 1;
+            if (b.is_published !== false) {
+              published[key] = (published[key] || 0) + 1;
+            }
           }
-          return counts;
+          return { published, total };
         })()
-      : getCachedPublishedBandishCountsByRaag(),
+      : (async () => {
+          const raw = await getCachedPublishedBandishCountsByRaag();
+          const published: Record<string, number> = {};
+          for (const [name, count] of Object.entries(raw || {})) {
+            const key = name.trim().toLowerCase();
+            if (key) published[key] = (published[key] || 0) + count;
+          }
+          return { published, total: published };
+        })(),
   ]);
 
   const raags = raagsResult.data;
   const raagsError = raagsResult.hasError;
 
-  const directoryItems: DirectoryRaagItem[] = (raags || [])
+  const allDirectoryItems: DirectoryRaagItem[] = (raags || [])
     .filter((r) => r.slug && r.name)
-    .map((r) => ({
-      id: r.id,
-      name: r.name,
-      slug: r.slug,
-      thaat: r.thaat,
-      samay: r.samay,
-      vadi: r.vadi,
-      samvadi: r.samvadi,
-      angNames: Array.isArray(r.angs)
-        ? (r.angs as Array<{ name?: string }>)
-            .map((a) => a?.name)
-            .filter((n): n is string => Boolean(n && n.trim()))
-        : [],
-      bandishCount: countsByRaag[r.name] || 0,
-    }));
+    .map((r) => {
+      const key = r.name.trim().toLowerCase();
+      const publishedBandishCount = countsData.published[key] || 0;
+      const totalBandishCount = countsData.total[key] || 0;
+      return {
+        id: r.id,
+        name: r.name,
+        slug: r.slug,
+        thaat: r.thaat,
+        samay: r.samay,
+        vadi: r.vadi,
+        samvadi: r.samvadi,
+        angNames: Array.isArray(r.angs)
+          ? (r.angs as Array<{ name?: string }>)
+              .map((a) => a?.name)
+              .filter((n): n is string => Boolean(n && n.trim()))
+          : [],
+        bandishCount: publishedBandishCount,
+        publishedBandishCount,
+        totalBandishCount,
+      };
+    });
+
+  // Public visitors only ever receive raags with published bandishes; admins receive all raags and toggle drafts client-side
+  const directoryItems = isAdmin
+    ? allDirectoryItems
+    : allDirectoryItems.filter((r) => r.publishedBandishCount > 0);
+  const publicJsonLdItems = allDirectoryItems.filter((r) => r.publishedBandishCount > 0);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -83,8 +113,8 @@ export default async function RaagsDirectoryPage() {
     url: "https://bandish-wiki.vercel.app/raags",
     mainEntity: {
       "@type": "ItemList",
-      numberOfItems: directoryItems.length,
-      itemListElement: directoryItems.map((r, index) => ({
+      numberOfItems: publicJsonLdItems.length,
+      itemListElement: publicJsonLdItems.map((r, index) => ({
         "@type": "ListItem",
         position: index + 1,
         name: r.name,
@@ -161,12 +191,12 @@ export default async function RaagsDirectoryPage() {
         ) : (
           <Suspense
             fallback={
-              <div className="max-w-7xl mx-auto px-4 sm:px-8 md:px-16 lg:px-24 py-6">
+              <div className="max-w-6xl mx-auto dir-safe-x py-6">
                 <div className="h-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark animate-pulse" />
               </div>
             }
           >
-            <RaagsDirectoryClient raags={directoryItems} />
+            <RaagsDirectoryClient raags={directoryItems} isAdmin={isAdmin} />
           </Suspense>
         )}
       </div>

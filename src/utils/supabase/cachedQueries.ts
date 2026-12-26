@@ -89,7 +89,7 @@ export const getCachedPublicRaags = unstable_cache(
     }
     return { data: (data as CachedRaagDirectoryRow[]) || [], hasError: false };
   },
-  ["public-raags-directory-v2"],
+  ["public-raags-directory-v3"],
   { tags: [CACHE_TAG_RAAGS], revalidate: 3600 }
 );
 

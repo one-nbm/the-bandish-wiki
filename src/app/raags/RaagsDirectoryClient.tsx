@@ -42,6 +42,8 @@ export interface DirectoryRaagItem {
   samvadi?: string | null;
   angNames: string[];
   bandishCount: number;
+  publishedBandishCount: number;
+  totalBandishCount: number;
 }
 
 type SortMode = "name" | "count" | "samay";
@@ -79,9 +81,13 @@ const SAMAY_ORDER: Record<SamayBucket, number> = {
 
 interface RaagsDirectoryClientProps {
   raags: DirectoryRaagItem[];
+  isAdmin?: boolean;
 }
 
-export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProps) {
+export default function RaagsDirectoryClient({
+  raags,
+  isAdmin = false,
+}: RaagsDirectoryClientProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -89,7 +95,8 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
   const filterAreaRef = useRef<HTMLDivElement | null>(null);
   const samayStripRef = useRef<HTMLDivElement | null>(null);
-  const { enableGlur } = usePreferences();
+  const { enableGlur, showUnpublished, setShowUnpublished } = usePreferences();
+  const showDrafts = isAdmin && showUnpublished;
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [stickyHeight, setStickyHeight] = useState(148);
@@ -327,10 +334,26 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [query, updateQuery]);
 
-  // Pre-compute normalized display & phonetic fields once per raags payload
+  // Gate raag visibility: only raags with published bandishes by default; admins with View Drafts ON see all raags + draft counts
+  const visibleRaags = useMemo<DirectoryRaagItem[]>(() => {
+    if (showDrafts) {
+      return raags.map((r) => ({
+        ...r,
+        bandishCount: r.totalBandishCount,
+      }));
+    }
+    return raags
+      .filter((r) => r.publishedBandishCount > 0)
+      .map((r) => ({
+        ...r,
+        bandishCount: r.publishedBandishCount,
+      }));
+  }, [raags, showDrafts]);
+
+  // Pre-compute normalized display & phonetic fields once per active raags pool
   const enrichedRaags = useMemo<EnrichedRaagItem[]>(
     () =>
-      raags.map((r) => ({
+      visibleRaags.map((r) => ({
         ...r,
         samayBucket: classifySamayBucket(r.samay),
         samayTags: classifySamayTags(r.samay),
@@ -342,7 +365,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
             .join(" ")
         ),
       })),
-    [raags]
+    [visibleRaags]
   );
 
   // Relevant Ritus present in the catalog (Spring, Summer, Monsoon, Autumn, Pre-Winter, Winter)
@@ -389,6 +412,8 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     () => enrichedRaags.filter((r) => r.bandishCount > 0).length,
     [enrichedRaags]
   );
+  const hasEmptyRaags = showDrafts && populatedCount < enrichedRaags.length;
+  const effectiveWithBandishesOnly = hasEmptyRaags && withBandishesOnly;
 
   const searchMatches = useMemo(() => {
     const rawQ = query.trim();
@@ -435,7 +460,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     const list = applyFacetFilters(searchMatches, {
       thaat: activeThaat,
       samay: activeSamay,
-      withBandishes: withBandishesOnly,
+      withBandishes: effectiveWithBandishesOnly,
     });
 
     if (sortBy === "count") {
@@ -459,7 +484,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     searchMatches,
     activeThaat,
     activeSamay,
-    withBandishesOnly,
+    effectiveWithBandishesOnly,
     sortBy,
     query,
   ]);
@@ -472,7 +497,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         ? applyFacetFilters(searchMatches, {
             thaat: "All",
             samay: activeSamay,
-            withBandishes: withBandishesOnly,
+            withBandishes: effectiveWithBandishesOnly,
           }).length
         : 0;
     const withoutSamay =
@@ -480,10 +505,10 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         ? applyFacetFilters(searchMatches, {
             thaat: activeThaat,
             samay: "All",
-            withBandishes: withBandishesOnly,
+            withBandishes: effectiveWithBandishesOnly,
           }).length
         : 0;
-    const includingStubs = withBandishesOnly
+    const includingStubs = effectiveWithBandishesOnly
       ? applyFacetFilters(searchMatches, {
           thaat: activeThaat,
           samay: activeSamay,
@@ -495,7 +520,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
     filteredRaags.length,
     activeThaat,
     activeSamay,
-    withBandishesOnly,
+    effectiveWithBandishesOnly,
     applyFacetFilters,
     searchMatches,
   ]);
@@ -547,14 +572,14 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
   const activeFacetCount =
     (activeThaat !== "All" ? 1 : 0) +
     (activeSamay !== "All" ? 1 : 0) +
-    (withBandishesOnly ? 1 : 0) +
+    (effectiveWithBandishesOnly ? 1 : 0) +
     (sortBy !== "name" ? 1 : 0);
 
   const hasActiveFilters =
     Boolean(query.trim()) ||
     activeThaat !== "All" ||
     activeSamay !== "All" ||
-    withBandishesOnly;
+    effectiveWithBandishesOnly;
 
   const stripMaskImage =
     stripFade.left && stripFade.right
@@ -689,20 +714,60 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
       >
         {/* Mobile Compact Summary + Filters Toggle Row (< md) — wraps cleanly on 320px–390px */}
         <div className="flex md:hidden flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1 text-xs">
-          <p
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            className="text-gray-600 dark:text-gray-400 font-medium tabular-nums min-w-0"
-          >
-            <span className="font-bold text-gray-900 dark:text-white">
-              {filteredRaags.length}
-            </span>{" "}
-            raag{filteredRaags.length !== 1 ? "s" : ""}
-            <span className="mx-1.5 opacity-30">·</span>
-            <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
-            with bandishes
-          </p>
+          <div className="flex items-center gap-2 min-w-0">
+            <p
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              className="text-gray-600 dark:text-gray-400 font-medium tabular-nums min-w-0"
+            >
+              <span className="font-bold text-gray-900 dark:text-white">
+                {filteredRaags.length}
+              </span>{" "}
+              raag{filteredRaags.length !== 1 ? "s" : ""}
+              {hasEmptyRaags && (
+                <>
+                  <span className="mx-1.5 opacity-30">·</span>
+                  <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
+                  with bandishes
+                </>
+              )}
+            </p>
+            {isAdmin && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showUnpublished}
+                onClick={() => setShowUnpublished(!showUnpublished)}
+                className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer shrink-0 ${FOCUS_RING} ${
+                  showUnpublished
+                    ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
+                    : "bg-transparent text-gray-500 dark:text-gray-400 border-dashed border-gray-400/50 dark:border-gray-600/50 hover:text-gray-700 dark:hover:text-gray-200"
+                }`}
+                title={
+                  showUnpublished
+                    ? "Admin: Click to hide draft & empty raags"
+                    : "Admin: Click to show draft & empty raags"
+                }
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-6 h-3.5 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
+                    showUnpublished
+                      ? "bg-m3-primary dark:bg-m3-primary-dark"
+                      : "bg-gray-300 dark:bg-gray-600"
+                  }`}
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full bg-white dark:bg-gray-950 transition-transform ${
+                      showUnpublished ? "translate-x-2.5" : "translate-x-0"
+                    }`}
+                  />
+                </span>
+                <span className="whitespace-nowrap">{showUnpublished ? "Drafts on" : "Drafts off"}</span>
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
             {hasActiveFilters && (
@@ -757,7 +822,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
           } md:static md:flex md:bg-transparent md:dark:bg-transparent md:border-0 md:p-0 md:mt-0 md:max-h-none md:overflow-visible flex-col gap-3`}
         >
           {/* Row 2: Distilled Summary (md+) + Facet Controls + Sort SegmentedControl */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5 md:px-2 pt-0.5 text-xs md:text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5 text-xs md:text-sm">
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
               <p
                 role="status"
@@ -769,29 +834,73 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                   {filteredRaags.length}
                 </span>{" "}
                 raag{filteredRaags.length !== 1 ? "s" : ""}
-                <span className="mx-2 opacity-30">·</span>
-                <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
-                with bandishes
+                {hasEmptyRaags && (
+                  <>
+                    <span className="mx-2 opacity-30">·</span>
+                    <span className="font-bold text-gray-900 dark:text-white">{populatedCount}</span>{" "}
+                    with bandishes
+                  </>
+                )}
               </p>
 
               <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                {/* With Bandishes Switch Pill */}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={withBandishesOnly}
-                  onClick={() => updateWithBandishes(!withBandishesOnly)}
-                  className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-3.5 sm:px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
-                    withBandishesOnly
-                      ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
-                      : "bg-m3-surface-container/60 md:bg-white dark:bg-m3-surface-dark/70 md:dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
-                  }`}
-                >
-                  <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
-                    library_music
-                  </span>
-                  <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
-                </button>
+                {/* Admin Drafts Toggle Pill (md+, synced with PreferencesProvider) */}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={showUnpublished}
+                    onClick={() => setShowUnpublished(!showUnpublished)}
+                    className={`hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer shrink-0 ${FOCUS_RING} ${
+                      showUnpublished
+                        ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
+                        : "bg-transparent text-gray-500 dark:text-gray-400 border-dashed border-gray-400/50 dark:border-gray-600/50 hover:text-gray-700 dark:hover:text-gray-200"
+                    }`}
+                    title={
+                      showUnpublished
+                        ? "Admin: Click to hide draft & empty raags"
+                        : "Admin: Click to show draft & empty raags"
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`w-6 h-3.5 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
+                        showUnpublished
+                          ? "bg-m3-primary dark:bg-m3-primary-dark"
+                          : "bg-gray-300 dark:bg-gray-600"
+                      }`}
+                    >
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full bg-white dark:bg-gray-950 transition-transform ${
+                          showUnpublished ? "translate-x-2.5" : "translate-x-0"
+                        }`}
+                      />
+                    </span>
+                    <span className="whitespace-nowrap">
+                      {showUnpublished ? "Drafts on" : "Drafts off"}
+                    </span>
+                  </button>
+                )}
+
+                {/* With Bandishes Switch Pill (only shown when empty/reference raags are visible in admin Drafts mode) */}
+                {hasEmptyRaags && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={withBandishesOnly}
+                    onClick={() => updateWithBandishes(!withBandishesOnly)}
+                    className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-3.5 sm:px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
+                      withBandishesOnly
+                        ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
+                        : "bg-m3-surface-container/60 md:bg-white dark:bg-m3-surface-dark/70 md:dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
+                    }`}
+                  >
+                    <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
+                      library_music
+                    </span>
+                    <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
+                  </button>
+                )}
 
                 {/* Count-Aware Thaat Selector (Full-width on < sm so count is never truncated) */}
                 {thaatOptions.length > 1 && (
@@ -837,7 +946,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
           </div>
 
           {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills — wrap cleanly inside mobile drawer (no clipped half-pills), horizontal edge-fade strip on md+ */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 md:px-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div
               ref={samayStripRef}
               onScroll={syncStripFade}
