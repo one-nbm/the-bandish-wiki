@@ -259,26 +259,26 @@ export default async function BookDetailPage({ params }: PageProps) {
         />
 
         {/* Centered Main Book Showcase */}
-        <section className="sm:my-auto py-4 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-14 items-center">
+        <section className="sm:my-auto py-2 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-10 lg:gap-14 items-center">
           {/* Left Column: 3D Interactive Model */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center">
             <Book3D book={book} />
           </div>
 
           {/* Right Column: Title, Inline Credits, Description, Primary CTA & Open Stats */}
-          <div className="lg:col-span-7 flex flex-col gap-5 sm:gap-6">
+          <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-6">
             <div>
-              <h1 className="display-page-title text-[2rem] sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
+              <h1 className="display-page-title text-[1.85rem] sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
                 {book.title}
               </h1>
               {book.originalTitleDevanagari && (
-                <p className="text-base sm:text-lg font-bold text-gray-700 dark:text-gray-300 mt-2 tracking-wide">
+                <p className="text-sm sm:text-lg font-bold text-gray-700 dark:text-gray-300 mt-1.5 sm:mt-2 tracking-wide">
                   {book.originalTitleDevanagari}
                 </p>
               )}
 
               {/* Unboxed Inline Editorial Attribution Line */}
-              <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-2.5 gap-y-1 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 mt-3.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 mt-2.5 sm:mt-3.5">
                 <span className="font-bold text-m3-primary dark:text-m3-primary-dark">
                   {book.authors.join(", ")}
                 </span>
@@ -420,9 +420,9 @@ export default async function BookDetailPage({ params }: PageProps) {
       {/* ================= SECTION 2 — FULL-BLEED EDITORIAL BAND WITH POINTER GLOW ================= */}
       {hasAnyEditorial && (
         <BookEditorialBand glowColor={glowColor}>
-          <div className="max-w-6xl mx-auto editorial-safe-x editorial-safe-bottom pt-12 sm:pt-20 lg:pt-24 space-y-12">
+          <div className="max-w-6xl mx-auto editorial-safe-x editorial-safe-bottom pt-9 sm:pt-20 lg:pt-24 space-y-10 sm:space-y-12">
             {(hasQuote || hasRightCol) && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
                 {/* Open Editorial Pull-Quote */}
                 {hasQuote && (
                   <figure
@@ -431,13 +431,13 @@ export default async function BookDetailPage({ params }: PageProps) {
                     } flex flex-col sm:flex-row items-start gap-2 sm:gap-4 self-center`}
                   >
                     <span
-                      className="material-symbols-rounded text-3xl text-m3-tertiary dark:text-m3-tertiary-dark shrink-0 -mt-0.5"
+                      className="material-symbols-rounded text-2xl sm:text-3xl text-m3-tertiary dark:text-m3-tertiary-dark shrink-0 -mt-0.5"
                       aria-hidden="true"
                     >
                       format_quote
                     </span>
-                    <div className="flex flex-col gap-3.5 flex-1 min-w-0">
-                      <blockquote className="italic text-lg sm:text-2xl text-pretty leading-relaxed text-gray-900 dark:text-gray-100">
+                    <div className="flex flex-col gap-3 flex-1 min-w-0">
+                      <blockquote className="italic text-[1.02rem] sm:text-2xl text-pretty leading-relaxed text-gray-900 dark:text-gray-100">
                         &ldquo;{book.historicalSignificance}&rdquo;
                       </blockquote>
                       {book.citation && (

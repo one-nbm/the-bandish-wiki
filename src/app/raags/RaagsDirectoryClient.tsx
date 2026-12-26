@@ -607,7 +607,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
             )}
           </div>
 
-          {/* Borderless Tinted M3 Metadata Pills (mirrors BandishCard palette & click-to-filter) */}
+          {/* Borderless Tinted M3 Metadata Pills (compact editorial proportions matching BandishCard) */}
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {raag.thaat && (
               <button
@@ -616,7 +616,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                   e.stopPropagation();
                   updateThaat(activeThaat === raag.thaat ? "All" : raag.thaat!);
                 }}
-                className={`dir-touch-pill inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
+                className={`touch-hit-expand inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/22 text-m3-secondary dark:text-m3-secondary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
               >
                 {raag.thaat}
               </button>
@@ -628,20 +628,20 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                 e.stopPropagation();
                 updateSamay(activeSamay === raag.samayBucket ? "All" : raag.samayBucket);
               }}
-              className={`dir-touch-pill inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 max-w-full cursor-pointer ${FOCUS_RING}`}
+              className={`touch-hit-expand inline-flex items-center gap-1 bg-m3-secondary/10 dark:bg-m3-secondary-dark/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/22 text-m3-secondary dark:text-m3-secondary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 max-w-full cursor-pointer ${FOCUS_RING}`}
             >
-              <span className="material-symbols-rounded text-[15px] shrink-0" aria-hidden="true">
+              <span className="material-symbols-rounded text-[14px] sm:text-[15px] shrink-0" aria-hidden="true">
                 {samayIcon}
               </span>
               <span className="truncate">{raag.conciseSamay}</span>
             </button>
             {raag.angNames.length > 0 && (
-              <span className="inline-flex items-center bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide whitespace-nowrap">
+              <span className="inline-flex items-center bg-m3-primary/10 dark:bg-m3-primary-dark/12 text-m3-primary dark:text-m3-primary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide whitespace-nowrap">
                 {raag.angNames.length} {raag.angNames.length === 1 ? "Ang" : "Angs"}
               </span>
             )}
             {raag.vadiSamvadiText && (
-              <span className="inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide max-w-full min-w-0">
+              <span className="inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/12 text-m3-tertiary dark:text-m3-tertiary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide max-w-full min-w-0">
                 <span className="truncate">{raag.vadiSamvadiText}</span>
               </span>
             )}
@@ -652,7 +652,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
         <Link
           href={raagHref}
           onClick={(e) => e.stopPropagation()}
-          className={`dir-cta-reveal group/link pt-1 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold transition-opacity duration-200 w-fit rounded-lg print:hidden ${FOCUS_RING}`}
+          className={`dir-cta-reveal touch-hit-expand group/link py-1 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold transition-opacity duration-200 w-fit rounded-lg print:hidden ${FOCUS_RING}`}
         >
           <span className="[@media(hover:hover)]:group-hover/link:underline">Explore Raag</span>
           <span
@@ -774,17 +774,17 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                 with bandishes
               </p>
 
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
                 {/* With Bandishes Switch Pill */}
                 <button
                   type="button"
                   role="switch"
                   aria-checked={withBandishesOnly}
                   onClick={() => updateWithBandishes(!withBandishesOnly)}
-                  className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
+                  className={`dir-touch-pill inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-3.5 sm:px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer tabular-nums shrink-0 ${FOCUS_RING} ${
                     withBandishesOnly
                       ? "bg-m3-secondary text-white dark:bg-m3-secondary-dark dark:text-gray-950 border-transparent"
-                      : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
+                      : "bg-m3-surface-container/60 md:bg-white dark:bg-m3-surface-dark/70 md:dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60"
                   }`}
                 >
                   <span className="material-symbols-rounded text-[15px] leading-none" aria-hidden="true">
@@ -793,9 +793,9 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                   <span className="whitespace-nowrap">With bandishes ({populatedCount})</span>
                 </button>
 
-                {/* Count-Aware Thaat Selector (16px on mobile to prevent iOS Safari auto-zoom) */}
+                {/* Count-Aware Thaat Selector (Full-width on < sm so count is never truncated) */}
                 {thaatOptions.length > 1 && (
-                  <div className="relative flex-1 sm:flex-initial min-w-[140px]">
+                  <div className="relative w-full sm:w-auto sm:min-w-[160px]">
                     <label htmlFor="raags-thaat-select" className="sr-only">
                       Filter by Scale Family (Thaat)
                     </label>
@@ -803,7 +803,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                       id="raags-thaat-select"
                       value={activeThaat}
                       onChange={(e) => updateThaat(e.target.value)}
-                      className={`dir-touch-pill w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-8 pl-3 pr-7 rounded-full text-base sm:text-xs font-bold bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
+                      className={`w-full sm:w-auto min-h-[42px] sm:min-h-0 sm:h-8 pl-3.5 sm:pl-3 pr-8 rounded-full text-sm sm:text-xs font-bold bg-m3-surface-container/60 md:bg-white dark:bg-m3-surface-dark/70 md:dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 cursor-pointer transition-colors ${FOCUS_RING}`}
                     >
                       <option value="All">All Thaats ({enrichedRaags.length})</option>
                       {thaatOptions.map(([thaatName, count]) => (
@@ -824,8 +824,8 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
               size="sm"
               surface="container"
               scrollable
-              className="w-full sm:w-auto shrink-0"
-              buttonClassName="flex-1 sm:flex-initial min-h-[38px] md:min-h-[32px] px-2.5 sm:px-3"
+              className="!flex md:!inline-flex w-full md:w-auto shrink-0"
+              buttonClassName="flex-1 md:flex-initial min-h-[36px] md:min-h-[32px] px-2.5 sm:px-3"
               value={sortBy}
               onChange={updateSort}
               options={[
@@ -836,7 +836,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
             />
           </div>
 
-          {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills with Edge-Fade Scroll Affordance */}
+          {/* Row 3: Samay (Time of Day) + Ritus (Seasons) Pills — wrap cleanly inside mobile drawer (no clipped half-pills), horizontal edge-fade strip on md+ */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 md:px-2">
             <div
               ref={samayStripRef}
@@ -844,11 +844,11 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
               role="group"
               aria-label="Filter by Time of Day (Samay) and Season (Ritu)"
               style={
-                stripMaskImage
+                !mobileFiltersOpen && stripMaskImage
                   ? { maskImage: stripMaskImage, WebkitMaskImage: stripMaskImage }
                   : undefined
               }
-              className="flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 pr-2"
+              className="flex flex-wrap md:flex-nowrap items-center gap-1.5 max-w-full md:overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 md:pr-2"
             >
               {(["All", ...PRAHAR_BUCKETS] as const).map((period) => {
                 const active = activeSamay === period;
@@ -859,10 +859,10 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                     type="button"
                     aria-pressed={active}
                     onClick={() => updateSamay(period)}
-                    className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                    className={`touch-hit-expand shrink-0 inline-flex items-center gap-1.5 min-h-[34px] md:h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
                       active
                         ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                        : "bg-m3-surface-container/75 md:bg-white/80 dark:bg-m3-surface-high-dark/55 md:dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                        : "bg-m3-surface-container/80 md:bg-white/80 dark:bg-m3-surface-high-dark/55 md:dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
                     }`}
                   >
                     {isNow && (
@@ -889,7 +889,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                 <>
                   <span
                     aria-hidden="true"
-                    className="h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
+                    className="hidden md:inline-block h-4 w-px bg-m3-surface-high dark:bg-m3-surface-high-dark mx-1 shrink-0"
                   />
                   {availableRitus.map((ritu) => {
                     const active = activeSamay === ritu;
@@ -899,10 +899,10 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
                         type="button"
                         aria-pressed={active}
                         onClick={() => updateSamay(active ? "All" : ritu)}
-                        className={`dir-touch-pill shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
+                        className={`touch-hit-expand shrink-0 inline-flex items-center gap-1.5 min-h-[34px] md:h-8 px-3 rounded-full text-xs font-bold cursor-pointer ${BUTTON_MOTION} ${FOCUS_RING} ${
                           active
                             ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950"
-                            : "bg-m3-surface-container/75 md:bg-white/80 dark:bg-m3-surface-high-dark/55 md:dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
+                            : "bg-m3-surface-container/80 md:bg-white/80 dark:bg-m3-surface-high-dark/55 md:dark:bg-m3-surface-container-dark/90 text-gray-700 dark:text-gray-300 [@media(hover:hover)]:hover:bg-m3-surface-high/60 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white"
                         }`}
                       >
                         <span
@@ -931,13 +931,26 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
           </div>
 
           {/* Mobile popover footer action */}
-          <div className="flex md:hidden items-center justify-end pt-1 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark/70">
+          <div className="flex md:hidden items-center justify-between gap-2 pt-2.5 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark/70">
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className={`inline-flex items-center min-h-[42px] px-3 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark active:scale-95 cursor-pointer ${FOCUS_RING}`}
+              >
+                Reset filters
+              </button>
+            ) : (
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums pl-1">
+                {filteredRaags.length} matching
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(false)}
-              className={`inline-flex items-center justify-center min-h-[44px] px-5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-xs font-bold active:scale-95 transition-transform cursor-pointer ${FOCUS_RING}`}
+              className={`inline-flex items-center justify-center min-h-[42px] px-5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-950 text-xs font-bold active:scale-95 transition-transform cursor-pointer tabular-nums ${FOCUS_RING}`}
             >
-              Done
+              Show {filteredRaags.length} raag{filteredRaags.length !== 1 ? "s" : ""}
             </button>
           </div>
         </div>

@@ -134,15 +134,15 @@ export const BandishCard = memo(({
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-4 sm:mb-5">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-3.5 sm:mb-5">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onToggleFilter("raag", bandish.raag); }}
-            className="dir-touch-pill inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer"
+            className="touch-hit-expand inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/22 text-m3-secondary dark:text-m3-secondary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer"
           >
             <span>{bandish.raag}</span>
             {bandish.raag_ang && (
-              <span className="ml-1.5 font-semibold opacity-80">· {bandish.raag_ang}</span>
+              <span className="ml-1 font-semibold opacity-80">· {bandish.raag_ang}</span>
             )}
           </button>
           {parseTaalList(bandish.taal).map((taalItem, i) => (
@@ -150,7 +150,7 @@ export const BandishCard = memo(({
               key={`taal-${i}`}
               type="button"
               onClick={(e) => { e.stopPropagation(); onToggleFilter("taal", taalItem); }}
-              className="dir-touch-pill inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer"
+              className="touch-hit-expand inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/22 text-m3-secondary dark:text-m3-secondary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer"
             >
               {taalItem}
             </button>
@@ -160,20 +160,23 @@ export const BandishCard = memo(({
               key={`lay-${i}`}
               type="button"
               onClick={(e) => { e.stopPropagation(); onToggleFilter("lay", l); }}
-              className="dir-touch-pill inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/10 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/20 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer"
+              className="touch-hit-expand inline-flex items-center bg-m3-secondary/10 dark:bg-m3-secondary-dark/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/22 text-m3-secondary dark:text-m3-secondary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer"
             >
               {l}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onToggleFilter("composer", bandish.composer); }}
-            className="dir-touch-pill inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/10 [@media(hover:hover)]:hover:bg-m3-tertiary/20 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/20 text-m3-tertiary dark:text-m3-tertiary-dark px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer max-w-full"
-          >
-            <span className="truncate">{bandish.composer}</span>
-          </button>
+          {bandish.composer &&
+            !["unknown", "n/a", "none"].includes(String(bandish.composer).trim().toLowerCase()) && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onToggleFilter("composer", bandish.composer); }}
+                className="touch-hit-expand inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/12 [@media(hover:hover)]:hover:bg-m3-tertiary/20 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer max-w-full"
+              >
+                <span className="truncate">{bandish.composer}</span>
+              </button>
+            )}
         </div>
-        <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-3 sm:mb-4 whitespace-pre-wrap text-[0.98rem] sm:text-[1.05rem] transition-colors duration-300 line-clamp-4 min-w-0 break-words [overflow-wrap:anywhere]">
+        <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-3 sm:mb-4 whitespace-pre-wrap text-[0.95rem] sm:text-[1.02rem] transition-colors duration-300 line-clamp-4 min-w-0 break-words [overflow-wrap:anywhere]">
           {language === "english" ? bandish.lyrics.english : (bandish.lyrics.devanagari || "Devanagari lyrics not available")}
         </p>
         <Link
@@ -186,7 +189,7 @@ export const BandishCard = memo(({
               }
             }
           }}
-          className="dir-cta-reveal group/link mt-1 pt-1 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold transition-opacity duration-200 w-fit"
+          className="dir-cta-reveal touch-hit-expand group/link mt-0.5 py-1.5 inline-flex items-center text-m3-primary dark:text-m3-primary-dark text-sm font-bold transition-opacity duration-200 w-fit"
         >
           <span className="[@media(hover:hover)]:group-hover/link:underline">Read Full Bandish</span>
           <span className="material-symbols-rounded text-[1.15rem] ml-1 transition-transform duration-200 [@media(hover:hover)]:group-hover/link:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none">arrow_forward</span>

@@ -18,12 +18,12 @@ function LoginPageContent() {
       : null;
 
   return (
-    <main className="min-h-[calc(100dvh-76px)] bg-transparent flex flex-col items-center justify-center px-4 py-8 sm:py-10">
-      <div className="w-full max-w-[460px] bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-6 sm:p-8 md:p-10 border border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter">
-        <div className="mb-6 flex items-center justify-between">
+    <main className="min-h-[calc(100dvh-76px)] bg-transparent flex flex-col items-center justify-center px-4 py-6 sm:py-10">
+      <div className="w-full max-w-[460px] animate-page-enter space-y-3.5">
+        <div className="flex items-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark font-bold text-sm hover:opacity-85 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+            className="touch-hit-expand inline-flex items-center gap-1.5 py-1.5 px-2.5 -ml-2.5 rounded-full text-m3-primary dark:text-m3-primary-dark font-bold text-sm [@media(hover:hover)]:hover:bg-m3-surface-container dark:[@media(hover:hover)]:hover:bg-m3-surface-container-dark active:scale-[0.98] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
           >
             <span className="material-symbols-rounded text-lg" aria-hidden="true">
               arrow_back
@@ -32,11 +32,13 @@ function LoginPageContent() {
           </Link>
         </div>
 
-        <AuthFormCard
-          variant="page"
-          redirectPath={nextPath}
-          initialError={initialError}
-        />
+        <div className="w-full bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 md:p-10 border border-m3-surface-high dark:border-m3-surface-high-dark">
+          <AuthFormCard
+            variant="page"
+            redirectPath={nextPath}
+            initialError={initialError}
+          />
+        </div>
       </div>
     </main>
   );

@@ -67,9 +67,9 @@ export function ProvenanceBadge({
 
   const paddingClass =
     size === "sm"
-      ? "dir-touch-pill min-h-[36px] px-3 py-1 text-xs"
-      : "min-h-[44px] px-4 py-2 text-xs sm:text-sm";
-  const iconClass = size === "sm" ? "text-[1rem]" : "text-[1.1rem]";
+      ? "touch-hit-expand min-h-[30px] px-2.5 py-1 text-xs"
+      : "touch-hit-expand min-h-[34px] sm:min-h-[40px] px-3 sm:px-3.5 py-1 sm:py-1.5 text-xs sm:text-sm";
+  const iconClass = size === "sm" ? "text-[0.95rem]" : "text-[1rem] sm:text-[1.1rem]";
   const tooltipVisibility = isTapOpen
     ? "opacity-100 pointer-events-auto"
     : "opacity-0 pointer-events-none group-hover/provenance:opacity-100 group-focus-within/provenance:opacity-100";

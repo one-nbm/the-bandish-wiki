@@ -370,19 +370,35 @@ html.lenis, html.lenis body {
 
 /* --- ADAPTIVE DIRECTORY UTILITIES (/raags & /books) --- */
 
-/* Enforce 44px minimum touch targets on coarse pointers without inflating desktop toolbar density */
+/* Expand invisible touch hit area on coarse pointers without inflating visual pills into giant blocks */
 @media (pointer: coarse) {
+  .touch-hit-expand {
+    position: relative;
+  }
+  .touch-hit-expand::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
+    border-radius: inherit;
+  }
   .dir-touch-pill {
-    min-height: 44px;
-    padding-left: 0.875rem;
-    padding-right: 0.875rem;
+    position: relative;
+    min-height: 36px;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+  .dir-touch-pill::after {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
+    border-radius: inherit;
   }
   .dir-touch-action {
     min-height: 44px;
     min-width: 44px;
   }
   .dir-touch-segment {
-    min-height: 44px;
+    min-height: 40px;
   }
 }
 
@@ -402,26 +418,6 @@ html.lenis, html.lenis body {
 @media (min-width: 640px) {
   .display-page-title {
     font-variation-settings: "wght" 900, "wdth" 135, "ROND" 45;
-  }
-}
-
-/* Reserve a dedicated right gutter for the floating A-Z scrubber on mobile/tablet so it never overlaps cards */
-.dir-scrubber-clearance {
-  padding-right: max(2.25rem, calc(env(safe-area-inset-right) + 1.85rem));
-}
-@media (min-width: 640px) {
-  .dir-scrubber-clearance {
-    padding-right: max(3rem, calc(env(safe-area-inset-right) + 2.25rem));
-  }
-}
-@media (min-width: 768px) {
-  .dir-scrubber-clearance {
-    padding-right: max(4rem, env(safe-area-inset-right));
-  }
-}
-@media (min-width: 1024px) {
-  .dir-scrubber-clearance {
-    padding-right: max(6rem, env(safe-area-inset-right));
   }
 }
 
@@ -507,6 +503,26 @@ html.lenis, html.lenis body {
 @media (min-width: 1024px) {
   .dir-safe-x {
     padding-left: max(6rem, env(safe-area-inset-left));
+    padding-right: max(6rem, env(safe-area-inset-right));
+  }
+}
+
+/* Reserve a dedicated right gutter for the floating A-Z scrubber (declared AFTER .dir-safe-x so it wins the cascade) */
+.dir-scrubber-clearance {
+  padding-right: max(2.5rem, calc(env(safe-area-inset-right) + 2.25rem));
+}
+@media (min-width: 640px) {
+  .dir-scrubber-clearance {
+    padding-right: max(3.25rem, calc(env(safe-area-inset-right) + 2.5rem));
+  }
+}
+@media (min-width: 768px) {
+  .dir-scrubber-clearance {
+    padding-right: max(4.25rem, env(safe-area-inset-right));
+  }
+}
+@media (min-width: 1024px) {
+  .dir-scrubber-clearance {
     padding-right: max(6rem, env(safe-area-inset-right));
   }
 }

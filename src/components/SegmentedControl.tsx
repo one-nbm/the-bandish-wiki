@@ -286,7 +286,7 @@ export function SegmentedControl<T extends string>({
 
   if (scrollable) {
     return (
-      <div className="max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain py-0.5 -my-0.5">
+      <div className="max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain">
         {controlEl}
       </div>
     );

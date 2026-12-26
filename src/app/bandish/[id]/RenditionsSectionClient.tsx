@@ -125,7 +125,7 @@ export default function RenditionsSectionClient({
         <Link
           key={key}
           href={`/bandish/${relatedId}`}
-          className="dir-touch-pill bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary dark:hover:border-m3-secondary-dark text-m3-secondary dark:text-m3-secondary-dark px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1 max-w-full min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
+          className="touch-hit-expand bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary dark:hover:border-m3-secondary-dark text-m3-secondary dark:text-m3-secondary-dark px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 max-w-full min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
         >
           <span className="truncate">{title}</span>
           <span className="material-symbols-rounded text-[0.8rem] shrink-0" aria-hidden="true">
@@ -137,7 +137,7 @@ export default function RenditionsSectionClient({
     return (
       <span
         key={key}
-        className="bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300 px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center max-w-full min-w-0"
+        className="bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300 px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center max-w-full min-w-0"
       >
         <span className="truncate">{title}</span>
       </span>
@@ -336,7 +336,7 @@ export default function RenditionsSectionClient({
                                   ? `Hide ${overflowBandishes.length} extra bandishes in ${video.artist}'s recording`
                                   : `Show ${overflowBandishes.length} more bandishes in ${video.artist}'s recording`
                               }
-                              className="dir-touch-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-m3-primary/10 dark:bg-m3-primary-dark/15 border border-m3-primary/25 dark:border-m3-primary-dark/30 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/18 dark:hover:bg-m3-primary-dark/25 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                              className="touch-hit-expand inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-m3-primary/10 dark:bg-m3-primary-dark/15 border border-m3-primary/25 dark:border-m3-primary-dark/30 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/18 dark:hover:bg-m3-primary-dark/25 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                             >
                               <span>
                                 {isMedleyExpanded

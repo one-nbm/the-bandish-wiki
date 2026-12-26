@@ -560,11 +560,11 @@ export function BandishModal({
         {/* Scrollable Content Stage */}
         <div
           data-lenis-prevent="true"
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain m3-scrollbar relative isolate bg-white dark:bg-m3-surface-container-dark"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar sm:m3-scrollbar relative isolate bg-white dark:bg-m3-surface-container-dark"
           onWheel={(e) => e.stopPropagation()}
         >
           {/* Sticky Top Header with Compressed iOS-Style 6-Octave Progressive Glur */}
-          <header className="sticky top-0 z-20 px-5 sm:px-8 pt-5 sm:pt-6 pb-1.5 sm:pb-2">
+          <header className="sticky top-0 z-20 px-4 sm:px-8 pt-4 sm:pt-6 pb-1.5 sm:pb-2">
             {enableGlur ? (
               <div
                 aria-hidden="true"
@@ -879,7 +879,7 @@ export function BandishModal({
           </header>
 
           {/* Open Borderless Lyrics Canvas (slides smoothly beneath the sticky top Glur) */}
-          <div className="px-5 sm:px-8 pt-10 sm:pt-11 pb-8 space-y-7">
+          <div className="px-4 sm:px-8 pt-8 sm:pt-11 pb-7 sm:pb-8 space-y-6 sm:space-y-7">
             {/* Version Switcher — rendered when alternate lyric versions exist */}
             {versions.length > 0 && (
               <div className="pb-5 border-b border-m3-surface-high/70 dark:border-m3-surface-high-dark space-y-2.5">

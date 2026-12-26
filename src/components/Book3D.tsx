@@ -213,14 +213,14 @@ export function Book3D({ book, className = "" }: Book3DProps) {
         isTransitioning ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* 3D Scene Viewport — compact on phones so book title & CTA sit above the fold */}
-      <div className="relative flex items-center justify-center w-[210px] h-[270px] sm:w-[270px] sm:h-[360px]">
+      {/* 3D Scene Viewport — compact on phones so book title, description & CTA sit above the fold */}
+      <div className="relative flex items-center justify-center w-[170px] h-[215px] sm:w-[270px] sm:h-[360px]">
         <div
           id="hero-book-3d-viewport"
           tabIndex={0}
           role="region"
           aria-label={`Interactive 3D model of ${book.title}. Drag horizontally or use arrow keys to rotate 360 degrees.`}
-          className="relative flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark rounded-2xl scale-[0.75] sm:scale-100 origin-center"
+          className="relative flex items-center justify-center cursor-grab active:cursor-grabbing touch-pan-y focus:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark rounded-2xl scale-[0.62] sm:scale-100 origin-center"
           style={{
             perspective: 1200,
             width: bookWidth + 40,

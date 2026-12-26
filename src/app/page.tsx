@@ -612,10 +612,13 @@ export default function Home() {
     return () => window.removeEventListener("pointerdown", onPointerDown, { capture: true });
   }, [clearActiveCard]);
 
-  // Close the Filter panel on click outside
+  // Close the Filter panel on click outside (ignore portaled mobile bottom sheet)
   useEffect(() => {
     if (!isFilterOpen) return;
     const onOutsidePointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest("#archive-filter-panel")) {
+        return;
+      }
       if (filterAreaRef.current && e.target instanceof Node && !filterAreaRef.current.contains(e.target)) {
         setIsFilterOpen(false);
       }
@@ -1167,16 +1170,20 @@ export default function Home() {
                       activeFilters={activeFilters}
                       compiledFilters={compiledFilters}
                       onToggleFilter={toggleFilter}
+                      onClearAll={clearAllFiltersWithUndo}
+                      resultCount={processedData.length}
                     />
                   }
                 >
-                  {/* Meta/Summary Row - Distilled & Bilaterally Balanced */}
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm">
-                    <div className="flex items-center gap-2 flex-wrap min-w-0">
-                      <p className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums">
+                  {/* Meta/Summary Row - Single Balanced Line on Mobile (320px+) & Desktop */}
+                  <div className="flex items-center justify-between gap-x-2 gap-y-1.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm flex-nowrap sm:flex-wrap">
+                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                      <p className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums truncate">
                         <span className="font-bold text-gray-900 dark:text-white">{bandishCount}</span> bandish{bandishCount !== 1 ? "es" : ""}
-                        <span className="mx-1.5 sm:mx-2 opacity-30">·</span>
-                        <span className="font-bold text-gray-900 dark:text-white">{uniqueRaagsCount}</span> raag{uniqueRaagsCount !== 1 ? "s" : ""}
+                        <span className="hidden min-[360px]:inline">
+                          <span className="mx-1.5 opacity-35">·</span>
+                          <span className="font-bold text-gray-900 dark:text-white">{uniqueRaagsCount}</span> raag{uniqueRaagsCount !== 1 ? "s" : ""}
+                        </span>
                       </p>
 
                       <AdaptiveFilterChip
@@ -1187,6 +1194,13 @@ export default function Home() {
                         icon="favorite"
                         iconFilled={showFavoritesOnly}
                         onClick={() => setShowFavoritesOnly((prev) => !prev)}
+                        aria-label={
+                          favorites.length === 0 && !showFavoritesOnly
+                            ? "No saved favorites yet"
+                            : showFavoritesOnly
+                              ? "Showing saved favorites"
+                              : `Filter to ${favorites.length} saved favorites`
+                        }
                         title={
                           favorites.length === 0 && !showFavoritesOnly
                             ? "Heart any bandish to save it for practice"
@@ -1194,13 +1208,17 @@ export default function Home() {
                               ? "Showing saved favorites — click to show all bandishes"
                               : `Filter to ${favorites.length} saved favorite${favorites.length !== 1 ? "s" : ""}`
                         }
-                        className={
+                        className={`shrink-0 ${
                           !showFavoritesOnly && favorites.length > 0
                             ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-secondary/60 dark:[@media(hover:hover)]:hover:border-m3-secondary-dark/60"
-                            : ""
-                        }
+                            : favorites.length === 0 && !showFavoritesOnly
+                              ? "!text-gray-500 dark:!text-gray-400 !border-m3-surface-high dark:!border-m3-surface-high-dark !opacity-80"
+                              : ""
+                        }`}
                       >
-                        Favorites{favorites.length > 0 ? ` (${favorites.length})` : ""}
+                        <span className="hidden sm:inline">Favorites</span>
+                        <span className="sm:hidden">{favorites.length > 0 ? favorites.length : "Saved"}</span>
+                        {favorites.length > 0 && <span className="hidden sm:inline"> ({favorites.length})</span>}
                       </AdaptiveFilterChip>
 
                       {isAdmin && (
@@ -1209,10 +1227,10 @@ export default function Home() {
                           role="switch"
                           aria-checked={showUnpublished}
                           onClick={() => setShowUnpublished(!showUnpublished)}
-                          className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+                          className={`dir-touch-pill inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full text-xs font-bold leading-none border transition-colors duration-150 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
                             showUnpublished
                               ? "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary dark:hover:border-m3-primary-dark"
-                              : "bg-transparent text-gray-400 dark:text-gray-500 border-dashed border-gray-400/40 dark:border-gray-600/40 hover:text-gray-600 dark:hover:text-gray-300"
+                              : "bg-transparent text-gray-500 dark:text-gray-400 border-dashed border-gray-400/50 dark:border-gray-600/50 hover:text-gray-700 dark:hover:text-gray-200"
                           }`}
                           title={showUnpublished ? "Admin: Click to hide unpublished compositions" : "Admin: Click to show unpublished compositions"}
                         >
@@ -1229,12 +1247,12 @@ export default function Home() {
                               }`}
                             />
                           </div>
-                          <span className="whitespace-nowrap">{showUnpublished ? "Drafts on" : "Drafts off"}</span>
+                          <span className="hidden sm:inline whitespace-nowrap">{showUnpublished ? "Drafts on" : "Drafts off"}</span>
                         </button>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0 ml-auto">
+                    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 ml-auto">
                       {bandishCount > 0 && (
                         <div className="dir-kbd-hint hidden lg:inline-flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-400 font-medium select-none" title="Use arrow keys to navigate bandish cards">
                           <kbd className={KBD_CAP_CLASS}>↑</kbd>
@@ -1243,15 +1261,15 @@ export default function Home() {
                         </div>
                       )}
 
-                      {/* Mobile/Tablet Secondary Actions (< md): 44px touch targets fitting on one clean row at 390px */}
+                      {/* Mobile/Tablet Secondary Actions (< md): sleek inline icons on the exact same row */}
                       <button
                         type="button"
                         onClick={() => setIsInfoOpen(true)}
                         aria-label="How to use the wiki"
                         title="How to use the wiki"
-                        className="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] -my-1.5 rounded-full text-m3-primary dark:text-m3-primary-dark active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                        className="md:hidden touch-hit-expand inline-flex items-center justify-center w-9 h-9 rounded-full text-m3-primary dark:text-m3-primary-dark active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                       >
-                        <span className="material-symbols-rounded text-[1.25rem]" aria-hidden="true">info</span>
+                        <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">info</span>
                       </button>
 
                       {userRole === "admin" || userRole === "contributor" ? (
@@ -1260,9 +1278,9 @@ export default function Home() {
                           onClick={() => setIsAddOpen(true)}
                           aria-label={userRole === "admin" ? "Add a new Bandish" : "Contribute a new Bandish"}
                           title={userRole === "admin" ? "Add a new Bandish" : "Contribute a new Bandish"}
-                          className="md:hidden inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] -my-1.5 sm:px-3.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                          className="md:hidden touch-hit-expand inline-flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-3.5 rounded-full bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                         >
-                          <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">add</span>
+                          <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">add</span>
                           <span className="hidden sm:inline">Add</span>
                         </button>
                       ) : (
@@ -1271,9 +1289,9 @@ export default function Home() {
                           onClick={() => setIsPublicSubmitOpen(true)}
                           aria-label="Submit a Bandish"
                           title="Submit a Bandish"
-                          className="md:hidden inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] -my-1.5 sm:px-3.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                          className="md:hidden touch-hit-expand inline-flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-3.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                         >
-                          <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">add</span>
+                          <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">add</span>
                           <span className="hidden sm:inline">Submit</span>
                         </button>
                       )}

@@ -739,14 +739,14 @@ export default function WelcomeScreen({
 
           {/* Unboxed Inline Starter Suggestions */}
           {trimmedQuery.length === 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-1 gap-y-0 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-5 sm:mb-9 px-1">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 sm:gap-x-1 sm:gap-y-0 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-6 sm:mb-9 px-1">
               <span className="sm:mr-1.5 font-medium">Try:</span>
               {STARTER_QUERIES.map((starter, idx) => (
                 <span key={starter.term} className="inline-flex items-center">
                   <button
                     type="button"
                     onClick={() => handleStarterChipClick(starter.term)}
-                    className={`inline-flex items-center min-h-[44px] px-1.5 sm:px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                    className={`touch-hit-expand inline-flex items-center py-1 px-2.5 sm:px-2 sm:py-2 rounded-full bg-m3-surface-container/80 sm:bg-transparent dark:bg-m3-surface-container-dark sm:dark:bg-transparent border border-m3-surface-high sm:border-transparent dark:border-m3-surface-high-dark sm:dark:border-transparent font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark sm:underline sm:decoration-m3-primary/40 sm:dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
                   >
                     {starter.label}
                   </button>
@@ -832,8 +832,8 @@ export default function WelcomeScreen({
         </div>
 
         {/* Grounded Editorial Ledger Rule Anchoring the Bottom of Section 1 */}
-        <div className="w-full pt-5 mt-6 sm:pt-7 sm:mt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col items-start sm:flex-row sm:items-center sm:justify-between gap-x-6 gap-y-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-400 tabular-nums">
-          <div role="status" aria-live="polite" className="min-h-[1.5rem] flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="w-full pt-4 mt-4 sm:pt-7 sm:mt-8 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col items-center sm:flex-row sm:items-center sm:justify-between gap-x-6 gap-y-2 text-xs sm:text-sm text-gray-600 dark:text-gray-400 tabular-nums">
+          <div role="status" aria-live="polite" className="min-h-[1.5rem] flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 sm:gap-x-3 gap-y-1">
             {archiveError ? (
               <span className="inline-flex items-center gap-2 text-m3-error dark:text-m3-error-dark font-medium">
                 <span>Could not load the archive summary right now.</span>
@@ -892,7 +892,7 @@ export default function WelcomeScreen({
           <button
             type="button"
             onClick={scrollToSpotlight}
-            className={`group/down inline-flex items-center gap-1.5 min-h-[44px] px-1 text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+            className={`touch-hit-expand group/down inline-flex items-center gap-1.5 py-1.5 px-2 text-xs sm:text-sm font-semibold text-m3-primary dark:text-m3-primary-dark sm:text-gray-700 sm:dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
           >
             <span>Today&apos;s featured bandish</span>
             <span
@@ -929,7 +929,7 @@ export default function WelcomeScreen({
           }}
         />
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 py-12 sm:py-20 lg:py-24 text-left">
+        <div className="relative z-10 w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 py-9 sm:py-20 lg:py-24 text-left">
           {archiveError ? (
             <div role="alert" className="max-w-xl space-y-4">
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
@@ -976,17 +976,17 @@ export default function WelcomeScreen({
                 </div>
 
                 {/* Unboxed Editorial Metadata & Inline Controls */}
-                <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-2 gap-y-0.5 text-xs sm:text-sm mb-7 sm:mb-10">
+                <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-2 gap-y-1.5 text-xs sm:text-sm mb-6 sm:mb-10">
                   <Link
                     href={featuredSampleRaagSlug ? `/raag/${featuredSampleRaagSlug}` : "/raags"}
-                    className={`inline-flex items-center gap-1 min-h-[44px] pr-1 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                    className={`touch-hit-expand inline-flex items-center gap-1 py-1 pr-1 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
                   >
                     <span>Raag {featuredSample.raag}</span>
                     <span aria-hidden="true">→</span>
                   </Link>
                   {featuredSample.taal && (
                     <>
-                      <span aria-hidden="true" className="hidden sm:inline text-gray-400 dark:text-gray-600 select-none">
+                      <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
                         ·
                       </span>
                       {onFilterByTaal ? (
@@ -994,7 +994,7 @@ export default function WelcomeScreen({
                           type="button"
                           onClick={() => onFilterByTaal(featuredSample.taal!)}
                           title={`Filter archive by ${featuredSample.taal}`}
-                          className={`inline-flex items-center gap-1.5 min-h-[44px] px-1 sm:px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                          className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1 sm:px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                         >
                           <span className="material-symbols-rounded text-base" aria-hidden="true">
                             filter_list
@@ -1008,14 +1008,14 @@ export default function WelcomeScreen({
                       )}
                     </>
                   )}
-                  <span aria-hidden="true" className="hidden sm:inline text-gray-400 dark:text-gray-600 select-none">
+                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
                     ·
                   </span>
                   <button
                     type="button"
                     onClick={() => setLanguage(isEnglishPrimary ? "devanagari" : "english")}
                     aria-label={`Switch featured script to ${isEnglishPrimary ? "Devanagari first" : "Phonetic first"}`}
-                    className={`inline-flex items-center gap-1.5 min-h-[44px] px-1 sm:px-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                    className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1 sm:px-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                   >
                     <span className="material-symbols-rounded text-base" aria-hidden="true">
                       translate
@@ -1074,7 +1074,7 @@ export default function WelcomeScreen({
               </div>
 
               {/* Open Companion Column (Hairline Rule Only, One Highlighted Listen CTA) */}
-              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-8 lg:gap-9 pt-8 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark self-stretch">
+              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-6 lg:gap-9 pt-6 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark self-stretch">
                 <div className="space-y-2">
                   <p className="text-xs font-bold text-gray-600 dark:text-gray-400">
                     Attribution

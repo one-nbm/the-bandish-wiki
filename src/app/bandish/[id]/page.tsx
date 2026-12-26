@@ -385,7 +385,7 @@ export default async function BandishPage({
         />
 
         {/* Unboxed Editorial Header */}
-        <header className="mb-8 sm:mb-10 animate-page-enter animate-page-delay-1 space-y-4 sm:space-y-5">
+        <header className="mb-5 sm:mb-10 animate-page-enter animate-page-delay-1 space-y-3 sm:space-y-5">
           {bandish.is_published === false && (
             <div>
               <span className="inline-flex items-center gap-1.5 bg-amber-500/12 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 px-3.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
@@ -397,16 +397,16 @@ export default async function BandishPage({
             </div>
           )}
 
-          <div className="space-y-3">
-            <h1 className="display-page-title text-[2rem] sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
+          <div className="space-y-2 sm:space-y-3">
+            <h1 className="display-page-title text-[1.75rem] sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
               {bandish.title}
             </h1>
 
             {/* Unboxed Inline Editorial Metadata Strip (zero outlined pills) */}
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm sm:text-[0.95rem] font-semibold text-gray-700 dark:text-gray-300">
+            <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-2.5 gap-y-0.5 text-[13px] sm:text-[0.95rem] font-semibold text-gray-700 dark:text-gray-300">
               <Link
                 href={`/raag/${raagSlug}`}
-                className={`group inline-flex items-center gap-1 py-1.5 sm:py-0.5 font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                className={`touch-hit-expand group inline-flex items-center gap-1 py-1 sm:py-0.5 font-bold text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
               >
                 <span>Raag {raagName}</span>
                 <span
@@ -420,7 +420,7 @@ export default async function BandishPage({
               {bandish.raag_ang && bandish.raag_ang.trim() && (
                 <>
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
-                  <span className="text-m3-primary dark:text-m3-primary-dark font-bold py-1.5 sm:py-0.5">
+                  <span className="text-m3-primary dark:text-m3-primary-dark font-bold py-1 sm:py-0.5">
                     {bandish.raag_ang.trim()}
                   </span>
                 </>
@@ -431,7 +431,7 @@ export default async function BandishPage({
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
                   <Link
                     href={filterHref("taal", primaryTaal || taalDisplay)}
-                    className={`py-1.5 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                    className={`touch-hit-expand py-1 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
                   >
                     {taalDisplay}
                   </Link>
@@ -441,7 +441,7 @@ export default async function BandishPage({
               {layDisplay && (
                 <>
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
-                  <span className="text-gray-600 dark:text-gray-400 py-1.5 sm:py-0.5">{layDisplay}</span>
+                  <span className="text-gray-600 dark:text-gray-400 py-1 sm:py-0.5">{layDisplay}</span>
                 </>
               )}
 
@@ -450,7 +450,7 @@ export default async function BandishPage({
                   <span aria-hidden="true" className="opacity-35 select-none">·</span>
                   <Link
                     href={filterHref("composer", composerDisplay)}
-                    className={`py-1.5 sm:py-0.5 font-bold text-m3-tertiary dark:text-m3-tertiary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                    className={`touch-hit-expand py-1 sm:py-0.5 font-bold text-m3-tertiary dark:text-m3-tertiary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
                   >
                     {composerDisplay}
                   </Link>
@@ -462,7 +462,7 @@ export default async function BandishPage({
                   <span aria-hidden="true" className="hidden sm:inline opacity-35 select-none">·</span>
                   <Link
                     href={filterHref("tradition", g.replace(/\s+gharana$/i, "").trim())}
-                    className={`py-1.5 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                    className={`touch-hit-expand py-1 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
                   >
                     {g}
                   </Link>
@@ -471,8 +471,8 @@ export default async function BandishPage({
             </div>
           </div>
 
-          {/* Primary Action & Provenance Row — uniform 44px borderless rounded-full pills */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          {/* Primary Action & Provenance Row — compact on mobile so lyrics start above the fold */}
+          <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <HeroListenButton
               renditionCount={renditions.length}
               firstArtist={renditions[0]?.artist}
@@ -481,9 +481,9 @@ export default async function BandishPage({
             {bandish.book && bandish.book.trim() && bookMetadata && (
               <Link
                 href={`/book/${bookMetadata.slug}`}
-                className={`group inline-flex items-center gap-1.5 max-w-full min-w-0 min-h-[44px] px-4 py-2 rounded-full bg-m3-tertiary/12 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/14 dark:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark text-xs sm:text-sm font-bold transition-[transform,background-color] duration-200 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] ${FOCUS_RING}`}
+                className={`touch-hit-expand group inline-flex items-center gap-1.5 max-w-full min-w-0 min-h-[34px] sm:min-h-[40px] px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-m3-tertiary/12 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/14 dark:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark text-xs sm:text-sm font-bold transition-[transform,background-color] duration-200 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] ${FOCUS_RING}`}
               >
-                <span className="material-symbols-rounded text-[1.1rem] shrink-0" aria-hidden="true">
+                <span className="material-symbols-rounded text-[1rem] shrink-0" aria-hidden="true">
                   menu_book
                 </span>
                 <span className="truncate">
@@ -491,7 +491,7 @@ export default async function BandishPage({
                   {formattedSourcePage ? ` · ${formattedSourcePage}` : ""}
                 </span>
                 <span
-                  className="material-symbols-rounded text-[0.95rem] shrink-0 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5"
+                  className="material-symbols-rounded text-[0.9rem] shrink-0 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5"
                   aria-hidden="true"
                 >
                   arrow_outward

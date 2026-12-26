@@ -85,46 +85,46 @@ export function StickySearchToolbar({
           }`}
         >
           <div
-            className="absolute inset-0 bg-m3-surface-container/78 dark:bg-m3-surface-dark/80"
+            className="absolute inset-0 bg-m3-surface-container/90 dark:bg-m3-surface-dark/92"
             style={{
-              maskImage: "linear-gradient(to bottom, black 55%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 55%, transparent 100%)",
+              maskImage: "linear-gradient(to bottom, black 72%, rgba(0,0,0,0.68) 86%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 72%, rgba(0,0,0,0.68) 86%, transparent 100%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(2px)",
-              WebkitBackdropFilter: "blur(2px)",
-              maskImage: "linear-gradient(to bottom, black 65%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 65%, transparent 100%)",
+              backdropFilter: "blur(3px)",
+              WebkitBackdropFilter: "blur(3px)",
+              maskImage: "linear-gradient(to bottom, black 76%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 76%, transparent 100%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(8px)",
-              WebkitBackdropFilter: "blur(8px)",
-              maskImage: "linear-gradient(to bottom, black 42%, transparent 82%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 42%, transparent 82%)",
+              backdropFilter: "blur(10px)",
+              WebkitBackdropFilter: "blur(10px)",
+              maskImage: "linear-gradient(to bottom, black 58%, transparent 88%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 58%, transparent 88%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(14px)",
-              WebkitBackdropFilter: "blur(14px)",
-              maskImage: "linear-gradient(to bottom, black 22%, transparent 62%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 22%, transparent 62%)",
+              backdropFilter: "blur(16px)",
+              WebkitBackdropFilter: "blur(16px)",
+              maskImage: "linear-gradient(to bottom, black 34%, transparent 72%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 34%, transparent 72%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(22px)",
-              WebkitBackdropFilter: "blur(22px)",
-              maskImage: "linear-gradient(to bottom, black 0%, transparent 42%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 0%, transparent 42%)",
+              backdropFilter: "blur(24px)",
+              WebkitBackdropFilter: "blur(24px)",
+              maskImage: "linear-gradient(to bottom, black 0%, transparent 52%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 0%, transparent 52%)",
             }}
           />
         </div>

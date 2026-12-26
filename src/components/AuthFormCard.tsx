@@ -404,7 +404,7 @@ export default function AuthFormCard({
                 <button
                   type="button"
                   onClick={() => switchMode("reset")}
-                  className="dir-touch-pill inline-flex items-center px-1.5 py-1 -my-1 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
+                  className="touch-hit-expand inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
