@@ -559,7 +559,7 @@ function ArchiveFilterPanelImpl({
       role="region"
       aria-label="Filter bandishes"
       data-lenis-prevent="true"
-      className="absolute left-3 right-3 sm:left-8 sm:right-8 md:left-16 md:right-16 lg:left-24 lg:right-24 top-full mt-1.5 z-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-5 space-y-3 max-h-[min(72dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar"
+      className="absolute left-6 right-6 sm:left-9 sm:right-9 md:left-16 md:right-16 lg:left-12 lg:right-12 xl:left-8 xl:right-8 top-full mt-1.5 z-40 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-5 space-y-3 max-h-[min(72dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar"
     >
       {/* Single Quiet Header Row: Category Tabs + With Recordings Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -33,6 +33,7 @@ interface ScanAuditPaneProps {
   onLoadPass: (which: "a" | "b") => void;
   onApplyDiffChunk: (chunkIndex: number, choice: "a" | "b") => void;
   compactSplitHeight?: boolean;
+  isDesktopSplit?: boolean;
   className?: string;
 }
 
@@ -51,6 +52,7 @@ export default function ScanAuditPane({
   onLoadPass,
   onApplyDiffChunk,
   compactSplitHeight = false,
+  isDesktopSplit = false,
   className = "",
 }: ScanAuditPaneProps) {
   const isPassBNoisy = useMemo(
@@ -141,7 +143,7 @@ export default function ScanAuditPane({
   return (
     <section
       aria-label="Source scan and dual-OCR audit"
-      className={`bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] overflow-hidden flex flex-col ${
+      className={`bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden flex flex-col ${
         compactSplitHeight
           ? "min-h-[320px] max-h-[48dvh] lg:max-h-none lg:min-h-0"
           : "min-h-[60dvh] sm:min-h-[66dvh] lg:min-h-0"
@@ -257,7 +259,7 @@ export default function ScanAuditPane({
       {/* Scrollable + Drag-Pannable 300 DPI Scan Canvas (native touch scroll/pinch, mouse drag-pan, Lenis-safe) */}
       <div
         ref={canvasRef}
-        data-lenis-prevent="true"
+        data-lenis-prevent={isDesktopSplit || compactSplitHeight || zoomMode !== "fit" ? "true" : undefined}
         onWheel={handleCanvasWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -266,7 +268,11 @@ export default function ScanAuditPane({
         style={{
           touchAction: zoomMode === "fit" ? "pan-y pinch-zoom" : "pan-x pan-y pinch-zoom",
         }}
-        className={`flex-1 min-h-[200px] p-2.5 sm:p-4 bg-m3-surface-container/60 dark:bg-m3-surface-dark overflow-auto m3-scrollbar overscroll-contain ${
+        className={`flex-1 min-h-[200px] p-2.5 sm:p-4 bg-m3-surface-container/60 dark:bg-m3-surface-dark m3-scrollbar ${
+          isDesktopSplit || compactSplitHeight || zoomMode !== "fit"
+            ? "overflow-auto overscroll-contain"
+            : "overflow-visible"
+        } ${
           zoomMode !== "fit"
             ? isDragging
               ? "cursor-grabbing select-none"
@@ -358,9 +364,9 @@ export default function ScanAuditPane({
         {showCrossCheck && (
           <div
             id="ocr-crosscheck-panel"
-            data-lenis-prevent="true"
+            data-lenis-prevent={isDesktopSplit ? "true" : undefined}
             lang="hi"
-            className="px-3.5 sm:px-4 pb-3.5 space-y-2.5 overflow-y-auto m3-scrollbar overscroll-contain font-[family-name:var(--font-devanagari)]"
+            className="px-3.5 sm:px-4 pb-3.5 space-y-2.5 lg:overflow-y-auto lg:overscroll-contain m3-scrollbar font-[family-name:var(--font-devanagari)]"
           >
             {(item.ocr_pass_a || item.ocr_pass_b) && (
               <div className="flex flex-wrap items-center gap-1.5 font-sans">

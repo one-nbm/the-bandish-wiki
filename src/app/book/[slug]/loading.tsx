@@ -1,7 +1,7 @@
 export default function BookDetailLoading() {
   return (
     <main className="min-h-screen bg-transparent relative overflow-x-clip">
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 md:px-12 pt-3 sm:pt-6 pb-6 sm:pb-8 min-h-[calc(100svh-4.25rem)] sm:min-h-[calc(100vh-4.5rem)] flex flex-col justify-between animate-pulse">
+      <div className="max-w-6xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-6 sm:pb-8 min-h-[calc(100svh-4.5rem)] flex flex-col justify-between animate-pulse">
         {/* Breadcrumb Skeleton */}
         <div className="flex items-center gap-2">
           <div className="h-5 w-16 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark" />

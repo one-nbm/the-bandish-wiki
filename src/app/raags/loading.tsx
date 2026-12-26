@@ -5,7 +5,7 @@ export default function RaagsDirectoryLoading() {
         role="status"
         aria-live="polite"
         aria-busy="true"
-        className="max-w-7xl mx-auto dir-safe-x pt-3 dir-safe-bottom relative z-10 space-y-6"
+        className="max-w-6xl mx-auto dir-safe-x pt-3 dir-safe-bottom relative z-10 space-y-6"
       >
         <span className="sr-only">Loading raag directory...</span>
 

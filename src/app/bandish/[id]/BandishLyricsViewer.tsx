@@ -71,6 +71,11 @@ export default function BandishLyricsViewer({
   const { showToast } = useToast();
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  // Keep local state synced when server props refresh (e.g. after editing from Browse or router.refresh)
+  useEffect(() => {
+    setBandishState(initialBandish);
+  }, [initialBandish]);
+
   // Sync live changes from global Reading Script preference into the lyrics viewer
   useEffect(() => {
     if (prevGlobalLanguageRef.current !== language) {
@@ -209,12 +214,12 @@ export default function BandishLyricsViewer({
     <>
       <section
         aria-label="Composition lyrics"
-        className="max-w-4xl mt-5 sm:mt-10 animate-page-enter animate-page-delay-2"
+        className="w-full mt-5 sm:mt-10 animate-page-enter animate-page-delay-2"
       >
-        {/* Version Switcher — single swipeable row on mobile so lyrics stay above the fold */}
+        {/* Version Switcher — wraps cleanly into independent M3 pills so long book labels never clip mid-word */}
         {versions.length > 0 && (
-          <div className="mb-3.5 sm:mb-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div className="mb-4 sm:mb-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
                 Lyric Versions ({versions.length + 1})
               </span>
@@ -222,10 +227,10 @@ export default function BandishLyricsViewer({
             <SegmentedControl<string>
               role="tablist"
               ariaLabel="Lyric versions"
-              scrollable
+              wrap
               size="sm"
               surface="white"
-              buttonClassName="min-h-[34px] sm:min-h-[38px] px-3 sm:px-4 whitespace-nowrap"
+              buttonClassName="min-h-[36px] sm:min-h-[38px] px-3.5 sm:px-4"
               value={activeVersionId}
               onChange={setActiveVersionId}
               options={[
@@ -313,6 +318,18 @@ export default function BandishLyricsViewer({
             </div>
           </div>
         </div>
+
+        {/* Primary Bandish Notes — open, unboxed editorial prose (only shown on Primary version when notes exist) */}
+        {!activeAltVersion && bandishState.notes && bandishState.notes.trim().length > 0 && (
+          <div className="mb-7 sm:mb-9 pb-6 sm:pb-7 border-b border-m3-surface-high/70 dark:border-m3-surface-high-dark space-y-1.5">
+            <h2 className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
+              Notes on this bandish
+            </h2>
+            <p className="max-w-[65ch] text-sm sm:text-[0.98rem] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line text-pretty">
+              {bandishState.notes.trim()}
+            </p>
+          </div>
+        )}
 
         {/* Alternate Version Metadata Bar (only shown when viewing an alternate version) */}
         {activeAltVersion && (
@@ -427,7 +444,7 @@ export default function BandishLyricsViewer({
       {(activeBookMetadata || activeScanUrl) && (
         <section
           id="source-book"
-          className="mt-16 pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28"
+          className="mt-12 sm:mt-16 pt-10 sm:pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark animate-page-enter animate-page-delay-3 scroll-mt-28"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div className="flex flex-wrap items-center gap-2.5">

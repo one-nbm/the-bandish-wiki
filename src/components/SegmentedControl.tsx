@@ -208,7 +208,7 @@ export function SegmentedControl<T extends string>({
     );
   }
 
-  const controlEl = (
+  return (
     <LayoutGroup id={pillLayoutId}>
       <div
         role={role}
@@ -216,6 +216,8 @@ export function SegmentedControl<T extends string>({
         onKeyDown={handleKeyDown}
         className={`relative isolate ${
           fullWidth ? "flex w-full" : "inline-flex"
+        } ${
+          scrollable ? "max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain" : ""
         } items-center rounded-full ${TRACK_SURFACE_CLASSES[surface]} ${sizePreset.track} ${className}`}
       >
         {options.map((option, idx) => {
@@ -255,7 +257,7 @@ export function SegmentedControl<T extends string>({
               onClick={() => onChange(option.value)}
               {...ariaProps}
               className={`relative ${
-                fullWidth ? "flex-1" : ""
+                fullWidth ? "flex-1" : "shrink-0"
               } rounded-full font-bold transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark disabled:opacity-50 disabled:cursor-not-allowed ${
                 sizePreset.button
               } ${isActive ? activeTextCls : inactiveTextCls} ${buttonClassName}`}
@@ -283,14 +285,4 @@ export function SegmentedControl<T extends string>({
       </div>
     </LayoutGroup>
   );
-
-  if (scrollable) {
-    return (
-      <div className="max-w-full overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain">
-        {controlEl}
-      </div>
-    );
-  }
-
-  return controlEl;
 }

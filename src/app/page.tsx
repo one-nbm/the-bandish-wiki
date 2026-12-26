@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Fuse from "fuse.js";
 import { createClient } from "@/utils/supabase/client";
 import { getUserRole, UserRole } from "./actions";
@@ -14,7 +15,6 @@ import { BandishCard } from "@/components/BandishCard";
 import { BandishModal } from "@/components/BandishModal";
 import BandishFormModal from "@/components/BandishFormModal";
 import PublicBandishSubmitModal from "@/components/PublicBandishSubmitModal";
-import WikiInfoModal from "@/components/WikiInfoModal";
 import {
   ArchiveFilterPanel,
   compileFilterGroups,
@@ -53,9 +53,10 @@ const KBD_CAP_CLASS = "inline-flex items-center justify-center min-w-[1.15rem] h
 const ARCHIVE_CACHE_TTL_MS = 3 * 60 * 1000;
 let archiveSessionCache: { role: UserRole; data: Record<string, unknown>[]; ts: number } | null = null;
 const HOME_BANDISH_COLUMNS =
-  "id, title, raag, raag_ang, taal, lay, composer, tradition, book, source_page, source_type, scan_image_url, lyrics, lyric_versions, youtube_renditions, contributor, is_published";
+  "id, title, raag, raag_ang, taal, lay, composer, tradition, book, source_page, source_type, scan_image_url, notes, lyrics, lyric_versions, youtube_renditions, contributor, is_published";
 
 export default function Home() {
+  const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const { showToast } = useToast();
   const {
@@ -105,7 +106,6 @@ export default function Home() {
   const [selectedBandish, setSelectedBandish] = useState<any | null>(null);
   const [isModalAnimating, setIsModalAnimating] = useState(false);
   const [selectedBandishRect, setSelectedBandishRect] = useState<DOMRect | null>(null);
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
@@ -386,6 +386,7 @@ export default function Home() {
             taal: b.taal || null,
             composer: b.composer || null,
             book: b.book || null,
+            notes: typeof b.notes === "string" && b.notes.trim() ? b.notes.trim() : null,
             hasAudio,
             renditionCount,
             renditionArtists,
@@ -423,7 +424,6 @@ export default function Home() {
     setSelectedBandishRect(rect);
     setIsModalAnimating(true);
   }, []);
-  const closeInfoModal = () => setIsInfoOpen(false);
 
   const openEditModal = (bandish: any, versionId: string = "primary") => {
     setEditingVersionId(versionId || "primary");
@@ -552,6 +552,7 @@ export default function Home() {
           setBaseData(prev => prev.map(b => b.id === id ? data : b));
           setSelectedBandish(data);
         }
+        router.refresh();
         showToast({ message: "Bandish updated successfully!", type: "success" });
       }
       setEditingBandish(null);
@@ -559,11 +560,12 @@ export default function Home() {
       if (id) {
         setBaseData(prev => prev.filter(b => b.id !== id));
       }
+      router.refresh();
       setEditingBandish(null);
       setSelectedBandish(null);
       showToast({ message: "Bandish deleted.", type: "success" });
     }
-  }, [userRole, showToast]);
+  }, [userRole, showToast, router]);
 
   // --- KEYBOARD CARD NAVIGATION ---
   // Zero-render design: the active card is tracked in a ref and highlighted by toggling a data attribute
@@ -634,7 +636,6 @@ export default function Home() {
       if (e.key === "Escape") {
         if (confirmDialog) setConfirmDialog(null);
         else if (isSettingsOpen) closeSettings();
-        else if (isInfoOpen) closeInfoModal();
         else if (isFilterOpen) setIsFilterOpen(false);
         else if (!isModalOpen) clearActiveCard(); // closing the bandish modal with Esc keeps the highlight
         return;
@@ -651,7 +652,7 @@ export default function Home() {
       }
 
       // Arrow / Enter navigation across cards while browsing
-      if (!hasStartedBrowsing || isModalOpen || isInfoOpen || isFilterOpen || confirmDialog || isSettingsOpen) return;
+      if (!hasStartedBrowsing || isModalOpen || isFilterOpen || confirmDialog || isSettingsOpen) return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 
       const key = e.key;
@@ -810,7 +811,7 @@ export default function Home() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("reset-browsing", handleResetBrowsing);
     };
-  }, [confirmDialog, isSettingsOpen, closeSettings, isInfoOpen, isFilterOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
+  }, [confirmDialog, isSettingsOpen, closeSettings, isFilterOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
 
   const clearAllFiltersWithUndo = useCallback(() => {
     if (activeFilters.length === 0) return;
@@ -1032,7 +1033,6 @@ export default function Home() {
                       setIsPublicSubmitOpen(true);
                     }
                   }}
-                  onOpenInfo={() => setIsInfoOpen(true)}
                   onOpenFavorites={() => {
                     setShowFavoritesOnly(true);
                     enterBrowseMode();
@@ -1127,16 +1127,15 @@ export default function Home() {
                         )}
                       </button>
 
-                      {/* Info Button (Desktop Row 1; moved to Row 2 on < md to keep search spacious) */}
-                      <button
-                        type="button"
-                        onClick={() => setIsInfoOpen(true)}
+                      {/* Info Link (Desktop Row 1; moved to Row 2 on < md to keep search spacious) */}
+                      <Link
+                        href="/guide"
                         aria-label="How to use the wiki"
                         className="group hidden md:flex items-center justify-center w-[3.25rem] h-[3.25rem] p-0 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
-                        title="How to use the wiki"
+                        title="Wiki Guide"
                       >
                         <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">info</span>
-                      </button>
+                      </Link>
 
                       {/* Add / Submit Button (Desktop Row 1; moved to Row 2 on < md to keep search spacious) */}
                       {userRole === "admin" || userRole === "contributor" ? (
@@ -1176,7 +1175,7 @@ export default function Home() {
                   }
                 >
                   {/* Meta/Summary Row - Single Balanced Line on Mobile (320px+) & Desktop */}
-                  <div className="flex items-center justify-between gap-x-2 gap-y-1.5 px-1 md:px-2 pt-0.5 text-xs md:text-sm flex-nowrap sm:flex-wrap">
+                  <div className="flex items-center justify-between gap-x-2 gap-y-1.5 pt-0.5 text-xs md:text-sm flex-nowrap sm:flex-wrap">
                     <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                       <p className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap tabular-nums truncate">
                         <span className="font-bold text-gray-900 dark:text-white">{bandishCount}</span> bandish{bandishCount !== 1 ? "es" : ""}
@@ -1262,15 +1261,14 @@ export default function Home() {
                       )}
 
                       {/* Mobile/Tablet Secondary Actions (< md): sleek inline icons on the exact same row */}
-                      <button
-                        type="button"
-                        onClick={() => setIsInfoOpen(true)}
+                      <Link
+                        href="/guide"
                         aria-label="How to use the wiki"
-                        title="How to use the wiki"
+                        title="Wiki Guide"
                         className="md:hidden touch-hit-expand inline-flex items-center justify-center w-9 h-9 rounded-full text-m3-primary dark:text-m3-primary-dark active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                       >
                         <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">info</span>
-                      </button>
+                      </Link>
 
                       {userRole === "admin" || userRole === "contributor" ? (
                         <button
@@ -1332,7 +1330,7 @@ export default function Home() {
                 </StickySearchToolbar>
 
                 {/* --- BANDISH GRID --- */}
-                <div className="max-w-7xl mx-auto dir-safe-x dir-safe-bottom space-y-6 md:space-y-8">
+                <div className="max-w-6xl mx-auto dir-safe-x dir-safe-bottom space-y-6 md:space-y-8">
                   {!isMounted ? (
                   /* Masonry Skeleton Preview */
                   <div className="columns-1 md:columns-2 xl:columns-3 gap-4">
@@ -1402,14 +1400,6 @@ export default function Home() {
                 </div>
               </motion.div>
             )}
-
-      {/* --- UNIFIED WIKI INFO & GUIDE MODAL --- */}
-      <WikiInfoModal
-        isOpen={isInfoOpen}
-        onClose={closeInfoModal}
-        initialTab="wiki"
-      />
-
 
       {/* --- ADD BANDISH MODAL --- */}
       <BandishFormModal

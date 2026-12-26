@@ -14,7 +14,10 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
   const [browsingHome, setBrowsingHome] = useState(false);
 
   useEffect(() => {
-    if (pathname !== "/") return;
+    if (pathname !== "/") {
+      setBrowsingHome(false);
+      return;
+    }
 
     const handleStart = () => setBrowsingHome(true);
     const handleReset = () => setBrowsingHome(false);
@@ -33,10 +36,10 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
   return (
     <header className="relative w-full z-40 bg-transparent transition-colors duration-500">
       <div
-        className={`mx-auto px-4 sm:px-6 grid grid-cols-[auto_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 relative ${
+        className={`mx-auto flex items-center justify-between md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 relative ${
           isCompactStudio
-            ? "max-w-[1600px] px-3 sm:px-4 lg:px-4 py-1.5"
-            : "max-w-6xl md:px-8 py-3.5 sm:py-4"
+            ? "max-w-[1600px] px-4 sm:px-5 lg:px-4 py-2.5 lg:py-1.5"
+            : "max-w-6xl page-safe-x py-3.5 sm:py-4"
         }`}
       >
         <Link
@@ -59,8 +62,8 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
             height={40}
             className={
               isCompactStudio
-                ? "w-8 h-8 rounded-full"
-                : "w-9 h-9 sm:w-10 sm:h-10 rounded-full"
+                ? "w-9 h-9 lg:w-8 lg:h-8 rounded-full"
+                : "w-10 h-10 rounded-full"
             }
             priority
           />

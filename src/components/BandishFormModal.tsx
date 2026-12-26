@@ -51,6 +51,7 @@ export interface BandishFormRecord {
   source_type?: "human" | "ocr" | null;
   scan_image_url?: string | null;
   source_page?: string | null;
+  notes?: string | null;
   lyrics?: {
     english?: string | null;
     devanagari?: string | null;
@@ -143,6 +144,7 @@ export default function BandishFormModal({
   const [formScanImageUrl, setFormScanImageUrl] = useState<string | null>(null);
   const [formEnglish, setFormEnglish] = useState("");
   const [formDevanagari, setFormDevanagari] = useState("");
+  const [formNotes, setFormNotes] = useState("");
   const [formIsPublished, setFormIsPublished] = useState(true);
   const [formSourceType, setFormSourceType] = useState<"human" | "ocr">("human");
 
@@ -279,6 +281,7 @@ export default function BandishFormModal({
         setFormScanImageUrl(bandish.scan_image_url || null);
         setFormEnglish(bandish.lyrics?.english || "");
         setFormDevanagari(bandish.lyrics?.devanagari || "");
+        setFormNotes(bandish.notes || "");
         setFormIsPublished(bandish.is_published !== false);
         setFormSourceType(bandish.source_type === "ocr" ? "ocr" : "human");
 
@@ -320,6 +323,7 @@ export default function BandishFormModal({
         setFormScanImageUrl(null);
         setFormEnglish("");
         setFormDevanagari("");
+        setFormNotes("");
         setFormIsPublished(true);
         setFormSourceType("human");
         setFormVersions([]);
@@ -465,7 +469,7 @@ export default function BandishFormModal({
       source_page: oldPrimaryPage || null,
       source_type: formSourceType,
       scan_image_url: formScanImageUrl,
-      notes: null,
+      notes: formNotes.trim() || null,
       contributor: bandish?.contributor || contributorName,
     };
 
@@ -480,6 +484,7 @@ export default function BandishFormModal({
     setFormSourcePage(altSourcePage);
     setFormScanImageUrl(altScanUrl);
     setFormSourceType(altSourceType);
+    setFormNotes((activeAltVersion.notes || "").trim());
 
     // Replace the promoted alt version with the demoted Primary (or drop if old Primary was blank)
     setFormVersions((prev) =>
@@ -582,6 +587,7 @@ export default function BandishFormModal({
       book: formBook.trim() && formBook.trim() !== "N/A" ? formBook.trim() : null,
       source_page: formSourcePage.trim() || null,
       scan_image_url: formScanImageUrl || null,
+      notes: formNotes.trim() || null,
       is_published: formIsPublished,
       source_type: formSourceType,
       lyrics: {
@@ -987,6 +993,23 @@ export default function BandishFormModal({
                       value={formEnglish}
                       onChange={(e) => setFormEnglish(e.target.value)}
                       className="w-full bg-m3-surface-container dark:bg-m3-surface-high-dark text-gray-900 dark:text-white px-6 py-5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-400 min-h-[140px] resize-y m3-scrollbar leading-relaxed"
+                      data-lenis-prevent="true"
+                      onWheel={(e: React.WheelEvent) => e.stopPropagation()}
+                      onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
+                    />
+                  </div>
+
+                  {/* Primary Notes on this Bandish */}
+                  <div>
+                    <label className="block text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-wider mb-2">
+                      Notes on this Bandish (Optional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="e.g. Historical context, poetic meaning, or performance notes (shown on the daily featured bandish)"
+                      value={formNotes}
+                      onChange={(e) => setFormNotes(e.target.value)}
+                      className="w-full bg-m3-surface-container dark:bg-m3-surface-high-dark text-gray-900 dark:text-white px-5 py-3.5 rounded-[1.5rem] focus:outline-none focus:ring-2 focus:ring-m3-primary transition-all duration-200 placeholder-gray-500 dark:placeholder-gray-400 text-sm min-h-[56px] resize-y m3-scrollbar leading-relaxed"
                       data-lenis-prevent="true"
                       onWheel={(e: React.WheelEvent) => e.stopPropagation()}
                       onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}

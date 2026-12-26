@@ -106,7 +106,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
                     {item.title}
                   </h3>
                 </div>
-                <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
+                <div className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span>Submitted {new Date(item.created_at).toLocaleDateString()}</span>
                   {item.reviewed_at && (
                     <span>• Reviewed {new Date(item.reviewed_at).toLocaleDateString()}</span>
@@ -124,7 +124,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
                 <button
                   type="button"
                   onClick={() => setSelectedSubmission(item)}
-                  className="w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-full border border-transparent hover:border-m3-surface-high dark:hover:border-m3-surface-high-dark hover:bg-white dark:hover:bg-m3-surface-container-dark transition-all cursor-pointer"
+                  className="touch-hit-expand w-9 h-9 flex items-center justify-center text-gray-500 hover:text-gray-900 dark:hover:text-white rounded-full border border-transparent hover:border-m3-surface-high dark:hover:border-m3-surface-high-dark hover:bg-white dark:hover:bg-m3-surface-container-dark transition-all cursor-pointer"
                   title="View Submitted Payload"
                 >
                   <span className="material-symbols-rounded text-lg">info</span>

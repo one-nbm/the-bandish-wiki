@@ -355,8 +355,8 @@ export default function BulkUploadClient() {
   const invalidCount = useMemo(() => validatedItems.filter((i) => !i.isValid).length, [validatedItems]);
 
   return (
-    <div className="min-h-screen p-4 sm:p-6 md:p-12 flex justify-center">
-      <div className="w-full max-w-[85rem] mt-4 md:mt-8">
+    <div className="min-h-screen page-safe-x pt-4 sm:pt-6 pb-12 sm:pb-16 overflow-x-clip flex justify-center">
+      <div className="w-full max-w-6xl">
 
         {/* Mobile/Tablet Segmented Control (< xl) */}
         <SegmentedControl<"form" | "preview" | "guide">
@@ -397,7 +397,7 @@ export default function BulkUploadClient() {
               activeMobileTab === "form" ? "block" : "hidden xl:block"
             } xl:sticky xl:top-24 animate-page-enter animate-page-delay-1`}
           >
-            <div className="bg-white dark:bg-m3-surface-container-dark p-4 sm:p-8 md:p-10 rounded-[2rem] sm:rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter">
+            <div className="bg-white dark:bg-m3-surface-container-dark p-5 sm:p-8 md:p-10 rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter">
               {/* Header */}
               <div className="mb-6 text-center">
                 <span className="material-symbols-rounded text-5xl text-m3-primary dark:text-m3-primary-dark mb-3 inline-block">
@@ -466,29 +466,27 @@ export default function BulkUploadClient() {
                     <span className="text-xs font-bold text-m3-primary dark:text-m3-primary-dark uppercase tracking-wider">
                       JSON Payload
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={handleLoadSample}
-                        className="dir-touch-pill text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:opacity-80 transition-opacity inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer"
+                        className="touch-hit-expand text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:opacity-80 transition-opacity inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm">lightbulb</span>
                         <span>Load Sample</span>
                       </button>
-                      <span className="hidden sm:inline text-gray-300 dark:text-gray-600">|</span>
                       <button
                         type="button"
                         onClick={handleFormatJson}
-                        className="dir-touch-pill text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer"
+                        className="touch-hit-expand text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm">auto_fix_high</span>
                         Prettify
                       </button>
-                      <span className="hidden sm:inline text-gray-300 dark:text-gray-600">|</span>
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="dir-touch-pill text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer"
+                        className="touch-hit-expand text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark cursor-pointer"
                       >
                         <span className="material-symbols-rounded text-sm">upload_file</span>
                         Upload File

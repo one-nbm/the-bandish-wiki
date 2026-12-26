@@ -61,7 +61,7 @@ export const getCachedPublicBandishes = unstable_cache(
       supabase
         .from("bandishes")
         .select(
-          "id, title, raag, raag_ang, taal, lay, composer, tradition, book, source_page, source_type, lyrics, lyric_versions, youtube_renditions, contributor, is_published",
+          "id, title, raag, raag_ang, taal, lay, composer, tradition, book, source_page, source_type, notes, lyrics, lyric_versions, youtube_renditions, contributor, is_published",
           countExact ? { count: "exact" } : undefined
         )
         .neq("is_published", false)
@@ -69,7 +69,7 @@ export const getCachedPublicBandishes = unstable_cache(
         .range(from, to)
     );
   },
-  ["public-bandishes-archive-v3"],
+  ["public-bandishes-archive-v4"],
   { tags: [CACHE_TAG_BANDISHES], revalidate: 3600 }
 );
 

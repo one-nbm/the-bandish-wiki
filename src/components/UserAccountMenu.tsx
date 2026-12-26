@@ -222,10 +222,10 @@ export default function UserAccountMenu({
             role="menu"
             data-lenis-prevent="true"
             style={{ top: menuPos.top, right: menuPos.right }}
-            className="fixed z-50 w-72 max-w-[calc(100vw-2rem)] max-h-[min(75dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-high-dark p-3.5 rounded-2xl border border-m3-surface-high dark:border-gray-700 animate-modal-enter space-y-2.5"
+            className="fixed z-50 w-72 max-w-[calc(100vw-2.5rem)] max-h-[min(75dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-container-dark p-4 rounded-[1.75rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter space-y-2.5"
           >
             {/* User Header */}
-            <div className="px-2.5 py-1.5 border-b border-gray-100 dark:border-gray-800">
+            <div className="px-2 py-1.5 border-b border-m3-surface-high/60 dark:border-m3-surface-high-dark">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
                   Signed in as
@@ -256,7 +256,7 @@ export default function UserAccountMenu({
               <Link
                 href="/editor"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center justify-between p-2.5 rounded-xl bg-m3-error/10 dark:bg-m3-error-dark/15 border border-m3-error/25 dark:border-m3-error-dark/30 text-m3-error dark:text-m3-error-dark hover:bg-m3-error/15 transition-colors"
+                className="flex items-center justify-between p-3 rounded-2xl bg-m3-error/10 dark:bg-m3-error-dark/15 border border-m3-error/25 dark:border-m3-error-dark/30 text-m3-error dark:text-m3-error-dark hover:bg-m3-error/15 transition-colors"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="material-symbols-rounded text-lg shrink-0" aria-hidden="true">
@@ -279,7 +279,7 @@ export default function UserAccountMenu({
 
             {/* User Approved Contributions Notification Card */}
             {unseenApproved.length > 0 && (
-              <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 space-y-1">
+              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold flex items-center gap-1.5">
                     <span className="material-symbols-rounded text-base text-emerald-600 dark:text-emerald-400" aria-hidden="true">
@@ -306,7 +306,7 @@ export default function UserAccountMenu({
 
             {/* User Deleted Contributions Notification Card */}
             {unseenDeleted.length > 0 && (
-              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 space-y-1">
+              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
                     <span className="material-symbols-rounded text-base text-rose-600 dark:text-rose-400" aria-hidden="true">
@@ -332,11 +332,11 @@ export default function UserAccountMenu({
             )}
 
             {/* Action Links */}
-            <div className="flex flex-col gap-1.5 pt-1">
+            <div className="flex flex-col gap-2 pt-1">
               {canAccessDashboard && (
                 <Link
                   href="/editor"
-                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-xl font-bold text-sm transition-colors active:scale-95 whitespace-nowrap"
+                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/12 dark:hover:bg-m3-primary-dark/22 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-sm transition-colors active:scale-95 whitespace-nowrap"
                   onClick={() => setIsOpen(false)}
                 >
                   <span className="material-symbols-rounded text-[1.25rem]" aria-hidden="true">
@@ -350,7 +350,7 @@ export default function UserAccountMenu({
                 <button
                   type="button"
                   onClick={openRoleApplication}
-                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white rounded-xl font-bold text-sm transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
+                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-dark dark:hover:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white rounded-full font-bold text-sm transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-[1.2rem] text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
                     edit_document

@@ -292,6 +292,11 @@ export async function addBandishSecurely(newBandish: any) {
   if ('taal' in sanitized && typeof sanitized.taal === 'string') {
     sanitized.taal = normalizeTaal(sanitized.taal);
   }
+  if ('notes' in sanitized) {
+    sanitized.notes = typeof sanitized.notes === 'string' && sanitized.notes.trim()
+      ? sanitized.notes.trim()
+      : null;
+  }
   if (!sanitized.source_type) sanitized.source_type = 'human';
 
   const { data, error: dbError } = await supabaseAdmin
@@ -331,6 +336,11 @@ export async function updateBandishSecurely(id: string, updatedBandish: any) {
   if ('lay' in sanitized) sanitized.lay = normalizeLayArray(sanitized.lay);
   if ('taal' in sanitized && typeof sanitized.taal === 'string') {
     sanitized.taal = normalizeTaal(sanitized.taal);
+  }
+  if ('notes' in sanitized) {
+    sanitized.notes = typeof sanitized.notes === 'string' && sanitized.notes.trim()
+      ? sanitized.notes.trim()
+      : null;
   }
 
   const { data, error: dbError } = await supabaseAdmin

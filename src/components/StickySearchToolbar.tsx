@@ -85,46 +85,46 @@ export function StickySearchToolbar({
           }`}
         >
           <div
-            className="absolute inset-0 bg-m3-surface-container/90 dark:bg-m3-surface-dark/92"
+            className="absolute inset-0 bg-m3-surface-container/80 dark:bg-m3-surface-dark/80"
             style={{
-              maskImage: "linear-gradient(to bottom, black 72%, rgba(0,0,0,0.68) 86%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 72%, rgba(0,0,0,0.68) 86%, transparent 100%)",
+              maskImage: "linear-gradient(to bottom, black 50%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 50%, transparent 100%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(3px)",
-              WebkitBackdropFilter: "blur(3px)",
-              maskImage: "linear-gradient(to bottom, black 76%, transparent 100%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 76%, transparent 100%)",
+              backdropFilter: "blur(2px)",
+              WebkitBackdropFilter: "blur(2px)",
+              maskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(10px)",
-              WebkitBackdropFilter: "blur(10px)",
-              maskImage: "linear-gradient(to bottom, black 58%, transparent 88%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 58%, transparent 88%)",
+              backdropFilter: "blur(8px)",
+              WebkitBackdropFilter: "blur(8px)",
+              maskImage: "linear-gradient(to bottom, black 40%, transparent 80%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 40%, transparent 80%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(16px)",
-              WebkitBackdropFilter: "blur(16px)",
-              maskImage: "linear-gradient(to bottom, black 34%, transparent 72%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 34%, transparent 72%)",
+              backdropFilter: "blur(14px)",
+              WebkitBackdropFilter: "blur(14px)",
+              maskImage: "linear-gradient(to bottom, black 20%, transparent 60%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 20%, transparent 60%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
-              backdropFilter: "blur(24px)",
-              WebkitBackdropFilter: "blur(24px)",
-              maskImage: "linear-gradient(to bottom, black 0%, transparent 52%)",
-              WebkitMaskImage: "linear-gradient(to bottom, black 0%, transparent 52%)",
+              backdropFilter: "blur(20px)",
+              WebkitBackdropFilter: "blur(20px)",
+              maskImage: "linear-gradient(to bottom, black 0%, transparent 40%)",
+              WebkitMaskImage: "linear-gradient(to bottom, black 0%, transparent 40%)",
             }}
           />
         </div>
@@ -158,10 +158,10 @@ export function StickySearchToolbar({
         />
       )}
 
-      <div ref={contentRef} className="relative z-10 pt-2.5 pb-2 md:pt-4 md:pb-3 max-w-7xl mx-auto dir-safe-x">
+      <div ref={contentRef} className="relative z-10 pt-2.5 pb-2 md:pt-4 md:pb-3 max-w-6xl mx-auto dir-safe-x">
         <div className="flex flex-col gap-2 md:gap-3">
           {/* Row 1: Back Button + Spacious Pill Search Input + Trailing Controls */}
-          <div className="flex flex-row items-center gap-2 md:gap-3 px-0.5 md:px-2">
+          <div className="flex flex-row items-center gap-2 md:gap-3">
             {backHref ? (
               <Link href={backHref} aria-label={backLabel} title={backLabel} className={backButtonClasses}>
                 <span

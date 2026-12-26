@@ -116,8 +116,8 @@ export default async function RaagsDirectoryPage() {
       <HeroSamayBackdrop samay="Evening" />
 
       <div id="raags-directory-top" className="relative z-10 w-full">
-        <div className="max-w-7xl mx-auto dir-safe-x pt-2 sm:pt-3 pb-1 animate-page-enter">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 md:px-2">
+        <div className="max-w-6xl mx-auto dir-safe-x pt-2 sm:pt-3 pb-1 animate-page-enter">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h1 className="display-page-title text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance">
               Raag Directory
             </h1>
@@ -128,7 +128,7 @@ export default async function RaagsDirectoryPage() {
         </div>
 
         {raagsError ? (
-          <div className="max-w-7xl mx-auto dir-safe-x py-8">
+          <div className="max-w-6xl mx-auto dir-safe-x py-8">
             <div
               role="alert"
               className="p-8 sm:p-10 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-error/30 dark:border-m3-error-dark/30 text-center space-y-3"

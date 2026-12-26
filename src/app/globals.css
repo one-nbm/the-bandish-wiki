@@ -30,6 +30,12 @@
   --font-devanagari: var(--font-noto-devanagari), "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
 }
 
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   font-variation-settings: "ROND" 50;
   caret-color: var(--color-m3-primary);
@@ -402,23 +408,13 @@ html.lenis, html.lenis body {
   }
 }
 
-/* Responsive display typography width: slightly narrower on phones so wide titles wrap cleanly */
+/* Consistent expressive display typography across mobile and desktop */
 .display-hero-title {
-  font-variation-settings: "wght" 900, "wdth" 114, "ROND" 50;
-}
-@media (min-width: 640px) {
-  .display-hero-title {
-    font-variation-settings: "wght" 900, "wdth" 141, "ROND" 50;
-  }
+  font-variation-settings: "wght" 900, "wdth" 141, "ROND" 50;
 }
 
 .display-page-title {
-  font-variation-settings: "wght" 850, "wdth" 112, "ROND" 45;
-}
-@media (min-width: 640px) {
-  .display-page-title {
-    font-variation-settings: "wght" 900, "wdth" 135, "ROND" 45;
-  }
+  font-variation-settings: "wght" 900, "wdth" 135, "ROND" 45;
 }
 
 /* Guard card hover-lift exclusively to devices that truly support hover (prevents sticky hover on tap) */
@@ -483,70 +479,73 @@ html.lenis, html.lenis body {
   }
 }
 
-/* Safe-area horizontal & bottom padding helper for notched phones & floating audio player */
-.dir-safe-x {
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
+/* Unified site-wide horizontal gutter scale (matches Navbar + max-w-6xl across every standard page) */
+.page-safe-x,
+.dir-safe-x,
+.editorial-safe-x {
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+  padding-right: max(1.5rem, env(safe-area-inset-right));
 }
 @media (min-width: 640px) {
-  .dir-safe-x {
-    padding-left: max(2rem, env(safe-area-inset-left));
-    padding-right: max(2rem, env(safe-area-inset-right));
+  .page-safe-x,
+  .dir-safe-x,
+  .editorial-safe-x {
+    padding-left: max(2.25rem, env(safe-area-inset-left));
+    padding-right: max(2.25rem, env(safe-area-inset-right));
   }
 }
 @media (min-width: 768px) {
-  .dir-safe-x {
+  .page-safe-x,
+  .dir-safe-x,
+  .editorial-safe-x {
     padding-left: max(4rem, env(safe-area-inset-left));
     padding-right: max(4rem, env(safe-area-inset-right));
   }
 }
 @media (min-width: 1024px) {
-  .dir-safe-x {
-    padding-left: max(6rem, env(safe-area-inset-left));
-    padding-right: max(6rem, env(safe-area-inset-right));
+  .page-safe-x,
+  .dir-safe-x,
+  .editorial-safe-x {
+    padding-left: max(3rem, env(safe-area-inset-left));
+    padding-right: max(3rem, env(safe-area-inset-right));
   }
 }
-
-/* Reserve a dedicated right gutter for the floating A-Z scrubber (declared AFTER .dir-safe-x so it wins the cascade) */
-.dir-scrubber-clearance {
-  padding-right: max(2.5rem, calc(env(safe-area-inset-right) + 2.25rem));
-}
-@media (min-width: 640px) {
-  .dir-scrubber-clearance {
-    padding-right: max(3.25rem, calc(env(safe-area-inset-right) + 2.5rem));
-  }
-}
-@media (min-width: 768px) {
-  .dir-scrubber-clearance {
-    padding-right: max(4.25rem, env(safe-area-inset-right));
-  }
-}
-@media (min-width: 1024px) {
-  .dir-scrubber-clearance {
-    padding-right: max(6rem, env(safe-area-inset-right));
-  }
-}
-
-.dir-safe-bottom {
-  padding-bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem));
-}
-
-/* Safe-area aware page container helpers for editorial detail pages (/bandish/[id], /raag/[slug], /book/[slug]) */
-.editorial-safe-x {
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
-}
-@media (min-width: 640px) {
+@media (min-width: 1280px) {
+  .page-safe-x,
+  .dir-safe-x,
   .editorial-safe-x {
     padding-left: max(2rem, env(safe-area-inset-left));
     padding-right: max(2rem, env(safe-area-inset-right));
   }
 }
-@media (min-width: 768px) {
-  .editorial-safe-x {
-    padding-left: max(3rem, env(safe-area-inset-left));
-    padding-right: max(3rem, env(safe-area-inset-right));
+
+/* Reserve a dedicated right gutter for the floating A-Z scrubber (declared AFTER .dir-safe-x so it wins the cascade) */
+.dir-scrubber-clearance {
+  padding-right: max(2.75rem, calc(env(safe-area-inset-right) + 2.5rem));
+}
+@media (min-width: 640px) {
+  .dir-scrubber-clearance {
+    padding-right: max(3.5rem, calc(env(safe-area-inset-right) + 2.75rem));
   }
+}
+@media (min-width: 768px) {
+  .dir-scrubber-clearance {
+    padding-right: max(4rem, env(safe-area-inset-right));
+  }
+}
+@media (min-width: 1024px) {
+  .dir-scrubber-clearance {
+    padding-right: max(3.75rem, env(safe-area-inset-right));
+  }
+}
+@media (min-width: 1280px) {
+  .dir-scrubber-clearance {
+    padding-right: max(2rem, env(safe-area-inset-right));
+  }
+}
+
+.dir-safe-bottom {
+  padding-bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem));
 }
 
 .editorial-safe-bottom {

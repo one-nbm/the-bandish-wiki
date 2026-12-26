@@ -251,7 +251,7 @@ export function GlobalPlayerProvider({
             />
           )}
 
-          <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 md:px-12 pt-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-5">
+          <div className="relative z-10 max-w-6xl mx-auto page-safe-x pt-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-5">
             {/* Expandable 16:9 Video Stage (Always mounted while playing so navigation & collapse never interrupt audio) */}
             <div
               id="bandish-glur-video-drawer"

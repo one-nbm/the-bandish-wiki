@@ -38,6 +38,7 @@ export interface BandishModalRecord {
   source_type?: BandishSourceType;
   scan_image_url?: string | null;
   source_page?: string | null;
+  notes?: string | null;
   lyrics?: {
     devanagari?: string | null;
     english?: string | null;
@@ -924,6 +925,18 @@ export function BandishModal({
                 <span className="sr-only" aria-live="polite" role="status">
                   {versionAnnouncement}
                 </span>
+              </div>
+            )}
+
+            {/* Primary Bandish Notes — open, borderless editorial text matching the lyrics canvas */}
+            {!activeAltVersion && bandish.notes && bandish.notes.trim().length > 0 && (
+              <div className="pb-6 border-b border-m3-surface-high/60 dark:border-m3-surface-high-dark space-y-1.5">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-gray-600 dark:text-gray-400">
+                  Notes on this bandish
+                </p>
+                <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-line text-pretty">
+                  {bandish.notes.trim()}
+                </p>
               </div>
             )}
 

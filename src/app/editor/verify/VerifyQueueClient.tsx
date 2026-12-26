@@ -310,6 +310,16 @@ function BandishReviewPane({
   const [sameRaagOnly, setSameRaagOnly] = useState(true);
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [activeAction, setActiveAction] = useState<ActiveAction>("idle");
+  const [isDesktopSplit, setIsDesktopSplit] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktopSplit(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
@@ -890,6 +900,7 @@ function BandishReviewPane({
         onLoadPass={handleLoadPass}
         onApplyDiffChunk={handleApplyDiffChunk}
         compactSplitHeight={mobilePane === "split"}
+        isDesktopSplit={isDesktopSplit}
         className={`lg:col-span-6 ${hideScanOnMobile ? "hidden lg:flex" : "flex"}`}
       />
 
@@ -925,14 +936,14 @@ function BandishReviewPane({
       {/* RIGHT PANE: Scan-Ordered Bandish Proofreading Editor + Sticky Thumb-Zone Footer */}
       <section
         aria-label="Bandish editor"
-        className={`lg:col-span-6 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] overflow-x-clip lg:overflow-hidden flex-col lg:min-h-0 ${
+        className={`lg:col-span-6 bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-x-clip lg:overflow-hidden flex-col lg:min-h-0 ${
           hideEditOnMobile ? "hidden lg:flex" : "flex"
         }`}
       >
-        {/* Editor Scrollable Body */}
+        {/* Editor Scrollable Body (independent inner scroll on lg+ split pane; native page scroll below lg) */}
         <div
-          data-lenis-prevent="true"
-          className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 m3-scrollbar overscroll-contain"
+          data-lenis-prevent={isDesktopSplit ? "true" : undefined}
+          className="flex-1 lg:overflow-y-auto lg:overscroll-contain p-4 sm:p-5 pb-6 space-y-5 m3-scrollbar"
         >
           <h2 className="sr-only">Bandish Details and Lyrics</h2>
 
@@ -1197,10 +1208,10 @@ function BandishReviewPane({
               </div>
 
               <fieldset className="md:col-span-5">
-                <legend className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1.5">
+                <legend className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-2">
                   Lay
                 </legend>
-                <div className="inline-flex flex-wrap items-center gap-0.5 p-0.5 rounded-full bg-m3-surface-container/70 dark:bg-m3-surface-dark border border-m3-surface-high/80 dark:border-m3-surface-high-dark/80">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {LAY_OPTIONS.map((opt) => {
                     const active = lay.includes(opt);
                     return (
@@ -1209,10 +1220,10 @@ function BandishReviewPane({
                         type="button"
                         aria-pressed={active}
                         onClick={() => toggleLay(opt)}
-                        className={`min-h-8 verify-touch-row px-3 py-1 text-xs font-bold cursor-pointer ${VERIFY_SPRING_PILL} ${
+                        className={`touch-hit-expand min-h-[34px] px-3.5 py-1.5 text-xs font-bold border cursor-pointer ${VERIFY_SPRING_PILL} ${
                           active
-                            ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
-                            : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+                            ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950 border-transparent"
+                            : "bg-m3-surface-container/75 dark:bg-m3-surface-dark border-m3-surface-high/80 dark:border-m3-surface-high-dark/80 text-gray-700 dark:text-gray-200 hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50"
                         }`}
                       >
                         {opt}
@@ -1235,15 +1246,15 @@ function BandishReviewPane({
                 >
                   Devanagari Lyrics
                 </label>
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleSyncEnglish}
                     title="Regenerate English transliteration from Devanagari (Ctrl+Shift+E)"
-                    className={`inline-flex items-center gap-1 min-h-8 verify-touch-row px-2.5 py-1 text-xs font-semibold cursor-pointer ${VERIFY_SPRING_PILL} ${
+                    className={`touch-hit-expand inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-xs font-semibold cursor-pointer ${VERIFY_SPRING_PILL} ${
                       isEnglishOutOfSync
                         ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
-                        : "text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15"
+                        : "bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/18 dark:hover:bg-m3-primary-dark/25"
                     }`}
                   >
                     <span aria-hidden="true" className="material-symbols-rounded text-sm">
@@ -1254,7 +1265,7 @@ function BandishReviewPane({
                   <button
                     type="button"
                     onClick={handleSyncTitle}
-                    className={`inline-flex items-center gap-1 min-h-8 verify-touch-row px-2.5 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+                    className={`touch-hit-expand inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-xs font-semibold bg-m3-surface-container/75 dark:bg-m3-surface-dark text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark cursor-pointer ${VERIFY_SPRING_PILL}`}
                   >
                     <span aria-hidden="true" className="material-symbols-rounded text-sm">
                       title
@@ -1265,7 +1276,7 @@ function BandishReviewPane({
                     type="button"
                     onClick={handleFormatDandas}
                     title="Clean stanza spacing and add । / ॥ verse bars"
-                    className={`inline-flex items-center gap-1 min-h-8 verify-touch-row px-2.5 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+                    className={`touch-hit-expand inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-xs font-semibold bg-m3-surface-container/75 dark:bg-m3-surface-dark text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark cursor-pointer ${VERIFY_SPRING_PILL}`}
                   >
                     <span>। / ॥</span>
                   </button>
@@ -1722,7 +1733,7 @@ function BandishReviewPane({
         {/* COMPACT PINNED STICKY FOOTER: Strictly 1 Primary + 1 Secondary (Save Draft) + More (thumb-reachable sticky dock on < lg) */}
         <div
           style={{ bottom: "var(--global-player-height, 0px)" }}
-          className="sticky z-20 lg:static px-3 sm:px-5 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:pb-3 rounded-b-[1.5rem] sm:rounded-b-[2rem] border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white/95 dark:bg-m3-surface-container-dark/95 lg:bg-white lg:dark:bg-m3-surface-container-dark backdrop-blur-md lg:backdrop-blur-none flex flex-wrap items-center justify-between gap-2 shrink-0"
+          className="sticky z-20 lg:static px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:pb-3 rounded-b-[2rem] border-t border-m3-surface-high dark:border-m3-surface-high-dark bg-white/95 dark:bg-m3-surface-container-dark/95 lg:bg-white lg:dark:bg-m3-surface-container-dark backdrop-blur-md lg:backdrop-blur-none flex flex-wrap items-center justify-between gap-2 shrink-0"
         >
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 flex-1 sm:flex-initial min-w-0">
             {matchedExisting ? (
@@ -2913,16 +2924,16 @@ export default function VerifyQueueClient({
           : "No bandish selected in current queue view"}
       </div>
 
-      {/* SINGLE-ROW STUDIO COCKPIT BAR + ANCHORED FLOATING OVERLAYS (Calm borderless controls; mobile 2-row scroll-safe layout) */}
+      {/* SINGLE-ROW STUDIO COCKPIT BAR + ANCHORED FLOATING OVERLAYS (Clean 2-zone mobile stacking without truncation or clipping) */}
       <div ref={cockpitWrapperRef} className="relative shrink-0 z-20">
-        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[1.5rem] sm:rounded-[2rem] px-3 sm:px-4 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] px-3.5 sm:px-4 py-2.5 sm:py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2 gap-y-2.5">
           {/* Left: Borderless Ghost Back + Title + Progress */}
-          <div className="flex items-center gap-2 min-w-0 shrink-0 order-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0 order-1">
             <button
               type="button"
               onClick={() => runWithDirtyGuard(() => router.push("/editor"))}
               aria-label="Back to Editor Dashboard"
-              className={`inline-flex items-center justify-center gap-1 min-h-8 min-w-8 verify-touch-target px-2 py-1 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white shrink-0 cursor-pointer ${VERIFY_SPRING_PILL}`}
+              className={`touch-hit-expand inline-flex items-center justify-center gap-1 w-9 h-9 xl:w-auto xl:px-2.5 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white shrink-0 cursor-pointer ${VERIFY_SPRING_PILL}`}
             >
               <span aria-hidden="true" className="material-symbols-rounded text-base">
                 arrow_back
@@ -2944,8 +2955,8 @@ export default function VerifyQueueClient({
             </div>
           </div>
 
-          {/* Center: Book Filter + Unified 4-Bucket SegmentedControl */}
-          <div className="w-full lg:w-auto order-3 lg:order-2 flex items-center gap-2 min-w-0 overflow-x-auto no-scrollbar py-0.5">
+          {/* Center: Book Filter (full-width on < sm so count never truncates) + Scrollable 4-Bucket SegmentedControl */}
+          <div className="w-full lg:w-auto order-3 lg:order-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
             {distinctBooks.length > 1 && (
               <select
                 aria-label="Filter queue by book"
@@ -2958,7 +2969,7 @@ export default function VerifyQueueClient({
                     setSelectedId(null);
                   });
                 }}
-                className="min-h-8 verify-touch-row px-3 py-1 rounded-full text-base sm:text-xs font-semibold bg-m3-surface-container/80 dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 max-w-[145px] xl:max-w-[175px] shrink-0 truncate cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                className="w-full sm:w-auto sm:max-w-[175px] min-h-[38px] sm:min-h-8 px-3.5 sm:px-3 py-1.5 sm:py-1 rounded-full text-sm sm:text-xs font-semibold bg-m3-surface-container/80 dark:bg-m3-surface-dark border border-m3-surface-high/60 dark:border-m3-surface-high-dark/60 text-gray-800 dark:text-gray-200 shrink-0 truncate cursor-pointer focus-visible:outline-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
               >
                 <option value="all">All Books ({items.length})</option>
                 {distinctBooks.map((b) => (
@@ -2969,45 +2980,56 @@ export default function VerifyQueueClient({
               </select>
             )}
 
-            <SegmentedControl<PrimaryBucket>
-              ariaLabel="Queue status bucket"
-              size="xs"
-              surface="container"
-              className="shrink-0"
-              buttonClassName="px-2.5 xl:px-3 py-1 text-xs min-h-8 verify-touch-row"
-              value={primaryBucket}
-              onChange={(bucket) =>
-                runWithDirtyGuard(() => {
-                  setPrimaryBucket(bucket);
-                  setSelectedId(null);
-                })
-              }
-              options={[
-                {
-                  value: "needs_review",
-                  label: (
-                    <>
-                      <span className="hidden sm:inline lg:hidden xl:inline">Needs </span>Review ({stats.needsReview})
-                    </>
-                  ),
-                },
-                { value: "pending", label: `Unreviewed (${stats.pending})` },
-                {
-                  value: "duplicates",
-                  label: (
-                    <>
-                      <span className="sm:hidden lg:inline xl:hidden">Dups</span>
-                      <span className="hidden sm:inline lg:hidden xl:inline">Duplicates</span> ({stats.actionableDuplicates})
-                    </>
-                  ),
-                },
-                { value: "archive", label: `Archive (${stats.archiveTotal})` },
-              ]}
-            />
+            <div className="min-w-0 max-w-full">
+              <SegmentedControl<PrimaryBucket>
+                ariaLabel="Queue status bucket"
+                size="xs"
+                surface="container"
+                scrollable
+                className="shrink-0"
+                buttonClassName="px-2.5 xl:px-3 py-1.5 sm:py-1 text-xs min-h-[34px] sm:min-h-8"
+                value={primaryBucket}
+                onChange={(bucket) =>
+                  runWithDirtyGuard(() => {
+                    setPrimaryBucket(bucket);
+                    setSelectedId(null);
+                  })
+                }
+                options={[
+                  {
+                    value: "needs_review",
+                    label: (
+                      <>
+                        <span className="hidden sm:inline lg:hidden xl:inline">Needs </span>Review ({stats.needsReview})
+                      </>
+                    ),
+                  },
+                  {
+                    value: "pending",
+                    label: (
+                      <>
+                        <span className="sm:hidden">Pending</span>
+                        <span className="hidden sm:inline">Unreviewed</span> ({stats.pending})
+                      </>
+                    ),
+                  },
+                  {
+                    value: "duplicates",
+                    label: (
+                      <>
+                        <span className="sm:hidden lg:inline xl:hidden">Dups</span>
+                        <span className="hidden sm:inline lg:hidden xl:inline">Duplicates</span> ({stats.actionableDuplicates})
+                      </>
+                    ),
+                  },
+                  { value: "archive", label: `Archive (${stats.archiveTotal})` },
+                ]}
+              />
+            </div>
           </div>
 
-          {/* Right: Cohesive Borderless Stepper + Bulk + Ghost Help */}
-          <div className="flex items-center gap-1 shrink-0 order-2 lg:order-3">
+          {/* Right: Cohesive Borderless Stepper + Bulk + Ghost Help (fits on Row 1 next to Verify on mobile) */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 order-2 lg:order-3">
             <div className="flex items-center gap-0.5">
               <button
                 type="button"
@@ -3015,7 +3037,7 @@ export default function VerifyQueueClient({
                 disabled={activeIndex <= 0}
                 onClick={() => goToRelative(-1)}
                 title="Previous (Ctrl+Shift+Left or [)"
-                className={`min-h-8 min-w-8 verify-touch-target inline-flex items-center justify-center text-gray-600 dark:text-gray-300 disabled:opacity-35 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+                className={`touch-hit-expand w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center text-gray-600 dark:text-gray-300 disabled:opacity-35 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
               >
                 <span aria-hidden="true" className="material-symbols-rounded text-lg block">
                   chevron_left
@@ -3029,7 +3051,7 @@ export default function VerifyQueueClient({
                   setActiveOverlay((cur) => (cur === "queue" ? "none" : "queue"))
                 }
                 title="Open queue list & search (/)"
-                className={`inline-flex items-center justify-center gap-1 min-h-8 verify-touch-target px-2.5 py-1 text-xs font-semibold tabular-nums cursor-pointer ${VERIFY_SPRING_PILL} ${
+                className={`touch-hit-expand inline-flex items-center justify-center gap-1 min-h-8 sm:min-h-9 px-2 sm:px-2.5 py-1 text-xs font-semibold tabular-nums cursor-pointer ${VERIFY_SPRING_PILL} ${
                   activeOverlay === "queue"
                     ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark"
                     : "text-gray-800 dark:text-gray-200 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark"
@@ -3051,7 +3073,7 @@ export default function VerifyQueueClient({
                 disabled={activeIndex < 0 || activeIndex >= bucketItems.length - 1}
                 onClick={() => goToRelative(1)}
                 title="Next (Ctrl+Shift+Right or ])"
-                className={`min-h-8 min-w-8 verify-touch-target inline-flex items-center justify-center text-gray-600 dark:text-gray-300 disabled:opacity-35 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
+                className={`touch-hit-expand w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center text-gray-600 dark:text-gray-300 disabled:opacity-35 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white cursor-pointer ${VERIFY_SPRING_PILL}`}
               >
                 <span aria-hidden="true" className="material-symbols-rounded text-lg block">
                   chevron_right
@@ -3075,7 +3097,7 @@ export default function VerifyQueueClient({
                     setActiveOverlay("bulk");
                   });
                 }}
-                className={`inline-flex items-center justify-center gap-1 min-h-8 min-w-8 verify-touch-target px-2.5 sm:px-3 py-1 text-xs font-semibold cursor-pointer ${VERIFY_SPRING_PILL} ${
+                className={`touch-hit-expand inline-flex items-center justify-center gap-1 w-9 h-9 md:w-auto md:px-3 py-1 text-xs font-semibold cursor-pointer ${VERIFY_SPRING_PILL} ${
                   activeOverlay === "bulk"
                     ? "bg-m3-primary text-white dark:bg-m3-primary-dark dark:text-gray-950"
                     : "bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/20 dark:hover:bg-m3-primary-dark/25"
@@ -3096,7 +3118,7 @@ export default function VerifyQueueClient({
                 setActiveOverlay((cur) => (cur === "help" ? "none" : "help"))
               }
               title="Verification Guide & Shortcuts (?)"
-              className={`min-h-8 min-w-8 verify-touch-target inline-flex items-center justify-center cursor-pointer ${VERIFY_SPRING_PILL} ${
+              className={`touch-hit-expand w-9 h-9 inline-flex items-center justify-center cursor-pointer ${VERIFY_SPRING_PILL} ${
                 activeOverlay === "help"
                   ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark"
                   : "text-gray-600 dark:text-gray-300 hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white"
@@ -3600,13 +3622,13 @@ export default function VerifyQueueClient({
 
       {/* STICKY TABLET & MOBILE PANE SWITCHER (< lg only; zero transform on backdrop-filter container) */}
       {activeItem && (
-        <div className="lg:hidden sticky top-1 z-10 px-2 py-1.5 rounded-full bg-m3-surface/95 dark:bg-m3-surface-dark/95 backdrop-blur-md border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-2 shrink-0">
+        <div className="lg:hidden sticky top-1 z-10 px-2.5 py-1.5 rounded-full bg-m3-surface/95 dark:bg-m3-surface-dark/95 backdrop-blur-md border border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-3 shrink-0">
           <SegmentedControl<MobilePaneMode>
             ariaLabel="Switch scan and editor view"
             size="xs"
             surface="white"
             className="shrink-0"
-            buttonClassName="px-3 py-1.5 text-xs min-h-9 verify-touch-row"
+            buttonClassName="px-3 py-1.5 text-xs min-h-[34px]"
             value={mobilePane}
             onChange={setMobilePaneOverride}
             options={[
@@ -3615,7 +3637,7 @@ export default function VerifyQueueClient({
               { value: "split", label: "Split" },
             ]}
           />
-          <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate pr-1.5">
+          <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate pr-2.5 min-w-0">
             {activeItem.title}
           </span>
         </div>

@@ -77,12 +77,12 @@ export default async function EditorPage() {
   const pendingRoleApplications = pendingRoleAppsRes.data || [];
 
   return (
-    <main className="min-h-screen bg-transparent relative transition-colors duration-500">
+    <main className="min-h-screen bg-transparent relative overflow-x-clip transition-colors duration-500">
       
       {/* Ambient Background Glow */}
-      <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-m3-primary/20 dark:bg-m3-primary-dark/10 blur-[100px] rounded-full pointer-events-none opacity-50" />
+      <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[min(600px,100vw)] h-[400px] bg-m3-primary/20 dark:bg-m3-primary-dark/10 blur-[100px] rounded-full pointer-events-none opacity-50" />
 
-      <div className="max-w-5xl mx-auto mt-3 sm:mt-4 md:mt-8 p-4 sm:p-6 md:p-12 relative z-10">
+      <div className="max-w-6xl mx-auto page-safe-x pt-4 sm:pt-6 pb-12 sm:pb-16 relative z-10">
         
         {/* Editor Header */}
         <div className="mb-8 sm:mb-12">

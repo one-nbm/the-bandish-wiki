@@ -219,9 +219,9 @@ function ToastCard({ toast, onDismiss, reducedMotion }: ToastCardProps) {
       onMouseLeave={() => setIsPaused(false)}
       onFocus={() => setIsPaused(true)}
       onBlur={() => setIsPaused(false)}
-      className={`pointer-events-auto relative w-full sm:w-auto sm:min-w-[300px] sm:max-w-[420px] overflow-hidden rounded-2xl border ${styles.container} select-none`}
+      className={`pointer-events-auto relative w-full sm:w-auto sm:min-w-[300px] sm:max-w-[420px] overflow-hidden rounded-[1.75rem] border ${styles.container} select-none`}
     >
-      <div className="flex items-start gap-3 px-3.5 py-3">
+      <div className="flex items-start gap-3 px-4 py-3.5">
         {/* Tonal Icon Badge */}
         <span
           aria-hidden="true"
@@ -280,11 +280,11 @@ function ToastCard({ toast, onDismiss, reducedMotion }: ToastCardProps) {
         </button>
       </div>
 
-      {/* Subtle Auto-Dismiss Hairline Progress Bar */}
+      {/* Subtle Auto-Dismiss Hairline Progress Bar (inset inside rounded-[1.75rem] curve) */}
       {toast.duration > 0 && (
-        <div className="h-[2.5px] w-full bg-black/5 dark:bg-white/5 overflow-hidden">
+        <div className="mx-5 mb-2 h-[2.5px] rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
           <div
-            className={`h-full origin-left ${styles.progress}`}
+            className={`h-full origin-left rounded-full ${styles.progress}`}
             style={{
               transform: `scaleX(${Math.max(0, Math.min(1, progress))})`,
             }}
@@ -375,7 +375,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         createPortal(
           <div
             aria-label="Notifications"
-            className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:bottom-6 sm:right-6 z-[80] pointer-events-none flex flex-col items-stretch sm:items-end gap-2.5"
+            className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-5 sm:inset-x-auto sm:bottom-6 sm:right-6 z-[80] pointer-events-none flex flex-col items-stretch sm:items-end gap-2.5"
           >
             <AnimatePresence initial={false} mode="popLayout">
               {toasts.map((toast) => (

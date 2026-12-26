@@ -70,7 +70,7 @@ export default function RoleApplicationsList({
   };
 
   return (
-    <section className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] p-6 sm:p-8 space-y-5">
+    <section className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2.5rem] p-6 sm:p-8 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span
@@ -118,7 +118,7 @@ export default function RoleApplicationsList({
                       Requested: {app.requested_role === "admin" ? "Admin" : "Contributor"}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+                  <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5 break-all">
                     {app.applicant_email} · Applied {new Date(app.created_at).toLocaleDateString()}
                   </p>
                 </div>
@@ -169,7 +169,7 @@ export default function RoleApplicationsList({
               </div>
 
               {app.reference_links && (
-                <p className="text-xs text-gray-600 dark:text-gray-400">
+                <p className="text-xs text-gray-600 dark:text-gray-400 break-words">
                   <strong className="text-gray-800 dark:text-gray-200">References:</strong>{" "}
                   {app.reference_links}
                 </p>

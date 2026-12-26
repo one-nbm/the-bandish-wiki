@@ -202,10 +202,10 @@ export default function AddRaagModal({ contributorName, userRole = "admin" }: { 
       {/* Trigger Button */}
       <button 
         onClick={() => setIsOpen(true)} 
-        className="w-full px-5 py-3 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs sm:text-sm transition-all duration-300 active:scale-95 flex items-center justify-center gap-2 border border-m3-primary/20 dark:border-m3-primary-dark/20 cursor-pointer"
+        className="w-full min-h-[44px] px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs sm:text-sm transition-all duration-300 active:scale-95 flex items-center justify-center gap-2 border border-m3-primary/20 dark:border-m3-primary-dark/20 cursor-pointer whitespace-nowrap"
       >
-        <span className="material-symbols-rounded text-2xl">add_circle</span>
-        Add New Raag
+        <span className="material-symbols-rounded text-lg shrink-0">add_circle</span>
+        <span>Add New Raag</span>
       </button>
 
       {/* Modal Overlay */}

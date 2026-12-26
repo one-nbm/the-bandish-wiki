@@ -89,14 +89,14 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <div className="flex items-center gap-3">
-            <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark shrink-0">
               verified_user
             </span>
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
               Pending Community Contributions
             </h2>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/20">
+            <span className="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/20">
               {pendingList.length} Pending
             </span>
           </div>
@@ -134,28 +134,28 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                   </h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                  <span className="flex items-center gap-1">
-                    <span className="material-symbols-rounded text-sm">person</span>
+                  <span className="flex items-center gap-1 break-all">
+                    <span className="material-symbols-rounded text-sm shrink-0">person</span>
                     {item.contributor_name} ({item.contributor_email})
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="material-symbols-rounded text-sm">calendar_today</span>
+                    <span className="material-symbols-rounded text-sm shrink-0">calendar_today</span>
                     {new Date(item.created_at).toLocaleDateString()} at {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
                 {item.contributor_notes && (
-                  <p className="text-xs text-gray-600 dark:text-gray-300 italic bg-white dark:bg-m3-surface-high-dark/60 p-2 rounded-xl border border-gray-100 dark:border-m3-surface-high-dark max-w-xl">
+                  <p className="text-xs text-gray-600 dark:text-gray-300 italic bg-white dark:bg-m3-surface-high-dark/60 p-2 rounded-xl border border-gray-100 dark:border-m3-surface-high-dark max-w-xl break-words">
                     &ldquo;{item.contributor_notes}&rdquo;
                   </p>
                 )}
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => { setSelectedItem(item); setShowRejectInput(false); }}
-                  className="px-4 py-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-xl text-xs font-bold transition-transform active:scale-95 flex items-center gap-1.5 border border-m3-surface-high dark:border-m3-surface-high-dark"
+                  className="px-4 py-2 bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full text-xs font-bold transition-transform active:scale-95 flex items-center gap-1.5 border border-m3-surface-high dark:border-m3-surface-high-dark cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-sm">visibility</span>
                   <span>Inspect Details</span>
@@ -164,7 +164,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                   type="button"
                   disabled={isProcessing}
                   onClick={() => handleApprove(item.id)}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-transform active:scale-95 flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-bold transition-transform active:scale-95 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-sm">check</span>
                   <span>Approve</span>
@@ -293,7 +293,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                     <button
                       type="button"
                       onClick={() => setShowRejectInput(false)}
-                      className="px-3 py-1.5 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-gray-900"
+                      className="px-3.5 py-2 rounded-full text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -301,7 +301,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                       type="button"
                       disabled={isProcessing}
                       onClick={() => handleDeny(selectedItem.id)}
-                      className="px-4 py-1.5 bg-m3-error text-white rounded-xl text-xs font-bold hover:bg-m3-error/90 active:scale-95 disabled:opacity-50"
+                      className="px-4 py-2 bg-m3-error text-white rounded-full text-xs font-bold hover:bg-m3-error/90 active:scale-95 disabled:opacity-50 cursor-pointer"
                     >
                       Confirm Rejection
                     </button>
@@ -317,18 +317,18 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                   <button
                     type="button"
                     onClick={() => setShowRejectInput(true)}
-                    className="px-4 py-2.5 rounded-xl border border-m3-error/30 text-m3-error dark:text-m3-error-dark hover:bg-m3-error/10 text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5"
+                    className="px-4 py-2.5 rounded-full border border-m3-error/30 text-m3-error dark:text-m3-error-dark hover:bg-m3-error/10 text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
                   >
                     <span className="material-symbols-rounded text-sm">block</span>
                     <span>Deny / Reject</span>
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setSelectedItem(null)}
-                  className="px-5 py-2.5 rounded-xl text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-xs font-bold transition-colors"
+                  className="px-5 py-2.5 rounded-full text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   Close
                 </button>
@@ -336,7 +336,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
                   type="button"
                   disabled={isProcessing}
                   onClick={() => handleApprove(selectedItem.id)}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-transform active:scale-95 flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-transform active:scale-95 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-base">check_circle</span>
                   <span>{isProcessing ? "Publishing..." : "Approve & Publish Live"}</span>

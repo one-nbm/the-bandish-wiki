@@ -494,13 +494,13 @@ export default function EditorDashboard({
   return (
     <div className="relative z-10 flex flex-col gap-8">
       {/* Profile Settings Card */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-6 sm:p-8 rounded-[2.5rem] animate-page-enter">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
-            <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-2xl">person</span>
-            <span>Editor Profile Settings</span>
+      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 sm:p-8 rounded-[2.5rem] animate-page-enter">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5 min-w-0">
+            <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-2xl shrink-0">person</span>
+            <span className="truncate">Editor Profile Settings</span>
           </h2>
-          <span className="text-xs font-bold px-3 py-1 rounded-full bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/10 dark:text-m3-primary-dark">
+          <span className="text-xs font-bold px-3 py-1 rounded-full bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/15 dark:text-m3-primary-dark whitespace-nowrap shrink-0">
             Verified Editor
           </span>
         </div>
@@ -565,49 +565,49 @@ export default function EditorDashboard({
       </div>
 
       {/* Interactive Stats & Fast Action Triggers */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-page-enter animate-page-delay-1">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-page-enter animate-page-delay-1">
         {/* Stat: Bandishes */}
         <button
           type="button"
           onClick={() => setActiveTab("bandishes")}
-          className={`group p-3.5 sm:p-5 rounded-2xl sm:rounded-[2rem] border text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
+          className={`group p-5 rounded-[2rem] border text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
             activeTab === "bandishes"
               ? "bg-m3-primary/10 dark:bg-m3-primary-dark/15 border-2 border-m3-primary dark:border-m3-primary-dark"
               : "bg-white dark:bg-m3-surface-container-dark border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 hover:-translate-y-0.5"
           }`}
         >
-          <div className="flex items-center justify-between w-full mb-2 sm:mb-3">
+          <div className="flex items-center justify-between w-full mb-3">
             <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark">
               library_music
             </span>
             <span
-              className={`inline-flex items-center gap-1 text-xs sm:text-xs font-bold px-2 py-0.5 rounded-full transition-colors ${
+              className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-colors ${
                 activeTab === "bandishes"
                   ? "bg-m3-primary/20 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 dark:border-m3-primary-dark/30"
                   : "bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-400 group-hover:bg-m3-primary/10 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark"
               }`}
             >
               <span>{activeTab === "bandishes" ? "Active" : "Filter"}</span>
-              <span className="material-symbols-rounded text-[11px] sm:text-[13px]">
+              <span className="material-symbols-rounded text-[13px]">
                 {activeTab === "bandishes" ? "check" : "arrow_forward"}
               </span>
             </span>
           </div>
           <div>
-            <p className="text-2xl sm:text-4xl font-bold text-gray-900 dark:text-white leading-tight">
+            <p className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white leading-tight tabular-nums">
               {bandishCount}
             </p>
-            <p className="text-xs sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-0.5 sm:mt-1">
+            <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-1">
               Bandishes Authored
             </p>
             {userRole === "admin" && (
-              <div className="flex items-center gap-1.5 mt-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{bandishMetrics.userPublished} published</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums">
+                <span className="text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">{bandishMetrics.userPublished} published</span>
                 {bandishMetrics.userDrafts > 0 && (
                   <>
                     <span className="opacity-40">·</span>
-                    <span className="text-gray-600 dark:text-gray-400 flex items-center gap-0.5 font-semibold">
-                      <span className="material-symbols-rounded text-[12px]">lock</span>
+                    <span className="text-gray-600 dark:text-gray-400 inline-flex items-center gap-1 font-semibold whitespace-nowrap">
+                      <span className="material-symbols-rounded text-[13px]">lock</span>
                       {bandishMetrics.userDrafts} draft{bandishMetrics.userDrafts !== 1 ? "s" : ""}
                     </span>
                   </>
@@ -615,9 +615,9 @@ export default function EditorDashboard({
               </div>
             )}
           </div>
-          <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-white/5 flex items-center justify-between text-xs sm:text-xs font-medium text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
+          <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-white/5 flex items-center justify-between text-xs font-medium text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
             <span>{activeTab === "bandishes" ? "Showing in table" : "Tap to view list"}</span>
-            <span className="material-symbols-rounded text-xs sm:text-sm">
+            <span className="material-symbols-rounded text-sm">
               {activeTab === "bandishes" ? "expand_more" : "chevron_right"}
             </span>
           </div>
@@ -627,101 +627,101 @@ export default function EditorDashboard({
         <button
           type="button"
           onClick={() => setActiveTab("raags")}
-          className={`group p-3.5 sm:p-5 rounded-2xl sm:rounded-[2rem] border text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
+          className={`group p-5 rounded-[2rem] border text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
             activeTab === "raags"
               ? "bg-m3-primary/10 dark:bg-m3-primary-dark/15 border-2 border-m3-primary dark:border-m3-primary-dark"
               : "bg-white dark:bg-m3-surface-container-dark border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 hover:-translate-y-0.5"
           }`}
         >
-          <div className="flex items-center justify-between w-full mb-2 sm:mb-3">
+          <div className="flex items-center justify-between w-full mb-3">
             <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark">
               queue_music
             </span>
             <span
-              className={`inline-flex items-center gap-1 text-xs sm:text-xs font-bold px-2 py-0.5 rounded-full transition-colors ${
+              className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-colors ${
                 activeTab === "raags"
                   ? "bg-m3-primary/20 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 dark:border-m3-primary-dark/30"
                   : "bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-400 group-hover:bg-m3-primary/10 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark"
               }`}
             >
               <span>{activeTab === "raags" ? "Active" : "Filter"}</span>
-              <span className="material-symbols-rounded text-[11px] sm:text-[13px]">
+              <span className="material-symbols-rounded text-[13px]">
                 {activeTab === "raags" ? "check" : "arrow_forward"}
               </span>
             </span>
           </div>
           <div>
-            <p className="text-2xl sm:text-4xl font-bold text-gray-900 dark:text-white leading-tight">
+            <p className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white leading-tight tabular-nums">
               {raagCount}
             </p>
-            <p className="text-xs sm:text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-0.5 sm:mt-1">
+            <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-1">
               Raags Authored
             </p>
           </div>
-          <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-white/5 flex items-center justify-between text-xs sm:text-xs font-medium text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
+          <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-white/5 flex items-center justify-between text-xs font-medium text-gray-500 dark:text-gray-400 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
             <span>{activeTab === "raags" ? "Showing in table" : "Tap to view list"}</span>
-            <span className="material-symbols-rounded text-xs sm:text-sm">
+            <span className="material-symbols-rounded text-sm">
               {activeTab === "raags" ? "expand_more" : "chevron_right"}
             </span>
           </div>
         </button>
 
         {/* Action: Add Raag Modal */}
-        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-3.5 sm:p-5 rounded-2xl sm:rounded-[2rem] flex flex-col justify-between">
+        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 rounded-[2rem] flex flex-col justify-between">
           <div>
-            <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark mb-1.5 block">
+            <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark mb-2 block">
               add_circle
             </span>
-            <h3 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base">New Raag</h3>
-            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+            <h3 className="font-bold text-gray-900 dark:text-white text-base">New Raag</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
               {userRole === "contributor" ? "Suggest a new canonical raag entry for review." : "Create a new canonical raag entry with scales & mood."}
             </p>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <AddRaagModal contributorName={initialName} userRole={userRole} />
           </div>
         </div>
 
         {/* Action: Bulk Add Bandishes */}
-        <div className={`bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-3.5 sm:p-5 rounded-2xl sm:rounded-[2rem] flex flex-col justify-between ${
+        <div className={`bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 rounded-[2rem] flex flex-col justify-between ${
           userRole !== "admin" ? "opacity-45" : ""
         }`}>
           <div>
-            <div className="flex items-center justify-between gap-1 mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-2">
               <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark block">
                 upload_file
               </span>
               {userRole !== "admin" && (
-                <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700 uppercase tracking-wider whitespace-nowrap">
                   Admin Only
                 </span>
               )}
             </div>
-            <h3 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base">Bulk Ingestion</h3>
-            <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+            <h3 className="font-bold text-gray-900 dark:text-white text-base">Bulk Ingestion</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
               {userRole === "admin" ? "Validate and batch upload multiple compositions." : "Batch upload tool is reserved for Level 3 Administrators."}
             </p>
           </div>
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 space-y-2">
             {userRole === "admin" ? (
               <>
                 <Link
                   href="/editor/verify"
-                  className="w-full py-2.5 sm:py-3 px-4 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 rounded-full font-bold text-xs sm:text-sm transition-transform duration-200 active:scale-95 flex items-center justify-center gap-2"
+                  className="w-full min-h-[44px] py-2.5 px-4 bg-m3-primary hover:opacity-95 dark:bg-m3-primary-dark text-white dark:text-gray-950 rounded-full font-bold text-xs sm:text-sm transition-transform duration-200 active:scale-95 flex items-center justify-center gap-2 whitespace-nowrap"
                 >
-                  <span className="material-symbols-rounded text-base sm:text-lg">fact_check</span>
+                  <span className="material-symbols-rounded text-lg shrink-0">fact_check</span>
                   <span>Verify OCR Queue</span>
                   {stagingPendingCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 dark:bg-black/20">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-white/20 dark:bg-black/20 tabular-nums shrink-0">
                       {stagingPendingCount}
                     </span>
                   )}
                 </Link>
                 <Link
                   href="/bulk"
-                  className="w-full py-2 px-4 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-[11px] sm:text-xs transition-transform duration-200 active:scale-95 flex items-center justify-center gap-1.5 border border-m3-primary/20 dark:border-m3-primary-dark/20"
+                  className="w-full min-h-[40px] py-2 px-4 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs transition-transform duration-200 active:scale-95 flex items-center justify-center gap-1.5 border border-m3-primary/20 dark:border-m3-primary-dark/20 whitespace-nowrap"
                 >
-                  <span className="material-symbols-rounded text-sm">cloud_upload</span>
+                  <span className="material-symbols-rounded text-base shrink-0">cloud_upload</span>
                   <span>Bulk JSON Tool</span>
                   {stagingNeedsReviewCount > 0 && (
                     <span className="sr-only">({stagingNeedsReviewCount} flagged)</span>
@@ -732,10 +732,10 @@ export default function EditorDashboard({
               <button
                 type="button"
                 disabled
-                className="w-full py-2.5 sm:py-3 px-4 bg-gray-100 dark:bg-gray-800/80 text-gray-600 dark:text-gray-400 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 border border-gray-200 dark:border-gray-700 cursor-not-allowed"
+                className="w-full min-h-[44px] py-2.5 px-4 bg-gray-100 dark:bg-gray-800/80 text-gray-600 dark:text-gray-400 rounded-full font-bold text-xs sm:text-sm flex items-center justify-center gap-2 border border-gray-200 dark:border-gray-700 cursor-not-allowed whitespace-nowrap"
                 title="Bulk Ingestion requires Level 3 Administrator privileges"
               >
-                <span className="material-symbols-rounded text-base sm:text-lg">lock</span>
+                <span className="material-symbols-rounded text-lg shrink-0">lock</span>
                 <span>Admin Only</span>
               </button>
             )}
@@ -744,7 +744,7 @@ export default function EditorDashboard({
       </div>
 
       {/* Google Health Inspired Expressive Contributions Graph */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-8 rounded-[2rem] sm:rounded-[2.5rem] animate-page-enter animate-page-delay-2">
+      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 sm:p-8 rounded-[2.5rem] animate-page-enter animate-page-delay-2">
         {/* Header with Google Health Top Metric Hierarchy & Scope Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5 mb-6">
           <div className="min-w-0">
@@ -753,38 +753,39 @@ export default function EditorDashboard({
             </span>
 
             {/* Title & Admin Metrics/Switch Row */}
-            <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white tracking-tight whitespace-nowrap tabular-nums">
                 {activeTab === "bandishes"
                   ? `${activeBandishes.length} ${activeBandishes.length === 1 ? "Bandish" : "Bandishes"}`
                   : `${activeRaags.length} ${activeRaags.length === 1 ? "Raag" : "Raags"}`}
               </h2>
 
-              {/* Admin Metrics Pill with Interactive Sliding Switch */}
+              {/* Admin Metrics & Drafts Visibility Pills (Clean separate pills — zero orphaned dots) */}
               {activeTab === "bandishes" && userRole === "admin" && (
-                <div className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 max-w-full px-3 py-1.5 rounded-2xl sm:rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
-                    {bandishMetrics.currentPublished} Published
-                  </span>
-                  <span className="text-gray-300 dark:text-gray-700">·</span>
-                  <span className="text-gray-600 dark:text-gray-400 font-bold whitespace-nowrap flex items-center gap-1">
-                    <span className="material-symbols-rounded text-[13px]">lock</span>
-                    {bandishMetrics.currentDrafts} Drafts
-                  </span>
-                  <span className="text-gray-300 dark:text-gray-700">·</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs tabular-nums">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
+                      {bandishMetrics.currentPublished} Published
+                    </span>
+                    <span aria-hidden="true" className="text-gray-300 dark:text-gray-700">·</span>
+                    <span className="text-gray-600 dark:text-gray-400 font-bold whitespace-nowrap inline-flex items-center gap-1">
+                      <span className="material-symbols-rounded text-[13px]">lock</span>
+                      {bandishMetrics.currentDrafts} Drafts
+                    </span>
+                  </div>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={showUnpublished}
                     onClick={() => setShowUnpublished(!showUnpublished)}
-                    className="dir-touch-pill flex items-center gap-1.5 font-bold cursor-pointer transition-colors text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark rounded-full"
+                    className="touch-hit-expand inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark font-bold text-xs cursor-pointer transition-colors text-gray-700 dark:text-gray-300 hover:border-m3-primary dark:hover:border-m3-primary-dark hover:text-m3-primary dark:hover:text-m3-primary-dark"
                     title={showUnpublished ? "Click to hide unpublished bandishes from stats and table" : "Click to include unpublished bandishes in stats and table"}
                   >
                     <span className="text-xs uppercase tracking-wider text-gray-600 dark:text-gray-400 font-semibold whitespace-nowrap">
-                      {showUnpublished ? "Shown" : "Hidden"}
+                      Drafts: {showUnpublished ? "Shown" : "Hidden"}
                     </span>
                     <div
-                      className={`w-7 h-4 rounded-full transition-colors relative flex items-center p-0.5 ${
+                      className={`w-7 h-4 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
                         showUnpublished
                           ? "bg-m3-primary dark:bg-m3-primary-dark"
                           : "bg-gray-300 dark:bg-gray-700"
@@ -1133,7 +1134,7 @@ export default function EditorDashboard({
                     </span>
                   </div>
                 )}
-                <span className="text-xs text-gray-600 dark:text-gray-400 font-medium">
+                <span className="dir-kbd-hint text-xs text-gray-600 dark:text-gray-400 font-medium">
                   Use ← → or 1–{currentChartStats.length} to scrub
                 </span>
               </div>
@@ -1231,7 +1232,7 @@ export default function EditorDashboard({
       {/* Interactive "My Contributions" Management Workspace */}
       <div
         ref={tableContainerRef}
-        className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-4 sm:p-8 rounded-[2rem] sm:rounded-[2.5rem] animate-page-enter animate-page-delay-3"
+        className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 sm:p-8 rounded-[2.5rem] animate-page-enter animate-page-delay-3"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>

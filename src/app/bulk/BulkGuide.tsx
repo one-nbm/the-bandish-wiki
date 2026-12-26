@@ -32,7 +32,7 @@ function CopyCodeButton({ code }: { code: string }) {
     <button
       onClick={handleCopy}
       type="button"
-      className="dir-touch-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-lg border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:border-m3-primary/30 transition-colors cursor-pointer"
+      className="dir-touch-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:border-m3-primary/30 transition-colors cursor-pointer"
       title="Copy to clipboard"
     >
       <span className="material-symbols-rounded text-sm">
@@ -104,7 +104,7 @@ const FULL_EXAMPLE_SNIPPET = `[
 
 export default function BulkGuide() {
   return (
-    <div className="w-full bg-white dark:bg-m3-surface-container-dark p-4 sm:p-8 md:p-10 rounded-[2rem] sm:rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter" style={{ animationDelay: '0.1s' }}>
+    <div className="w-full bg-white dark:bg-m3-surface-container-dark p-5 sm:p-8 md:p-10 rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter" style={{ animationDelay: '0.1s' }}>
       <div className="flex items-center gap-3 mb-8">
         <span className="material-symbols-rounded text-4xl text-m3-primary dark:text-m3-primary-dark shrink-0">menu_book</span>
         <div>

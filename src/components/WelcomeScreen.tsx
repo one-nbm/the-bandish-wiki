@@ -32,6 +32,7 @@ export interface SampleBandishExcerpt {
   taal?: string | null;
   composer?: string | null;
   book?: string | null;
+  notes?: string | null;
   hasAudio: boolean;
   renditionCount?: number;
   renditionArtists?: string[];
@@ -98,7 +99,6 @@ type WelcomeScreenProps = {
   setQuery: (q: string) => void;
   onStartBrowsing: () => void;
   onOpenSubmit?: () => void;
-  onOpenInfo?: () => void;
   onOpenFavorites?: () => void;
   onFilterByTaal?: (taal: string) => void;
   onQuickSearch?: (term: string) => void;
@@ -134,7 +134,6 @@ export default function WelcomeScreen({
   setQuery,
   onStartBrowsing,
   onOpenSubmit,
-  onOpenInfo,
   onOpenFavorites,
   onFilterByTaal,
   onQuickSearch,
@@ -325,13 +324,17 @@ export default function WelcomeScreen({
     };
   }, [isSamayReady, clientNow, timeState, allRaags, raagCounts]);
 
-  // Gate featured sample behind full readiness and restrict to well-documented (>=3 renditions) entries when available
-  const { featuredSample, isSamayPaired } = useMemo(() => {
-    if (!clientNow || !timeState || isArchiveLoading || (raagsLoading && !raagsError)) {
-      return { featuredSample: null as SampleBandishExcerpt | null, isSamayPaired: false };
+  const dayKey = clientNow
+    ? `${clientNow.getFullYear()}-${clientNow.getMonth()}-${clientNow.getDate()}`
+    : null;
+
+  // Pick today's featured bandish deterministically once per calendar day (never rotates mid-day by Samay)
+  const featuredSample = useMemo(() => {
+    if (!dayKey || isArchiveLoading) {
+      return null as SampleBandishExcerpt | null;
     }
     if (!sampleBandishes || sampleBandishes.length === 0) {
-      return { featuredSample: null as SampleBandishExcerpt | null, isSamayPaired: false };
+      return null as SampleBandishExcerpt | null;
     }
     const multiRenditionPool = sampleBandishes.filter(
       (b) => (b.renditionCount ?? 0) >= 3
@@ -339,18 +342,14 @@ export default function WelcomeScreen({
     const eligiblePool =
       multiRenditionPool.length > 0 ? multiRenditionPool : sampleBandishes;
 
-    const raagTarget = featuredRaag?.name?.trim().toLowerCase();
-    const samayMatches = raagTarget
-      ? eligiblePool.filter((b) => b.raag.trim().toLowerCase() === raagTarget)
-      : [];
-    const paired = samayMatches.length > 0;
-    const pool = paired ? samayMatches : eligiblePool;
-    const sorted = [...pool].sort((a, b) => a.id.localeCompare(b.id));
-    return {
-      featuredSample: pickDeterministicItem(sorted, `${timeState.samay}-sample`, clientNow),
-      isSamayPaired: paired,
-    };
-  }, [clientNow, timeState, isArchiveLoading, raagsLoading, raagsError, sampleBandishes, featuredRaag]);
+    const sorted = [...eligiblePool].sort((a, b) => a.id.localeCompare(b.id));
+    const [year, month, day] = dayKey.split("-").map(Number);
+    return pickDeterministicItem(
+      sorted,
+      "daily-featured-bandish",
+      new Date(year, month, day)
+    );
+  }, [dayKey, isArchiveLoading, sampleBandishes]);
 
   const featuredRenditionCount = featuredSample?.renditionCount ?? (featuredSample?.hasAudio ? 1 : 0);
   const featuredArtists = useMemo(
@@ -386,6 +385,11 @@ export default function WelcomeScreen({
   const featuredSampleBook =
     featuredSample?.book && featuredSample.book.toLowerCase() !== "n/a"
       ? featuredSample.book.trim()
+      : null;
+
+  const featuredSampleNotes =
+    featuredSample?.notes && featuredSample.notes.trim().length > 0
+      ? featuredSample.notes.trim()
       : null;
 
   const featuredSampleBookSlug = featuredSampleBook
@@ -490,18 +494,18 @@ export default function WelcomeScreen({
         <HeroSamayBackdrop samay={timeState?.samay} />
         <section
           aria-label="Search the archive"
-          className="relative z-10 w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 pt-5 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 lg:pb-10 min-h-0 sm:min-h-[calc(100svh-4.5rem)] flex flex-col sm:justify-between"
+          className="relative z-10 w-full max-w-6xl mx-auto page-safe-x pt-6 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 lg:pb-10 min-h-[calc(100svh-4.5rem)] flex flex-col justify-between"
         >
-        <div className="w-full max-w-3xl mx-auto sm:my-auto flex flex-col items-center text-center py-3 sm:py-6">
+        <div className="w-full max-w-3xl mx-auto my-auto flex flex-col items-center text-center py-2 sm:py-6">
           <motion.h1
             layoutId="app-title"
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className="display-hero-title text-[2.15rem] sm:text-5xl md:text-6xl lg:text-[4rem] leading-[1.06] font-black text-gray-900 dark:text-white mb-3.5 sm:mb-5 tracking-tight text-balance"
+            className="display-hero-title text-[clamp(1.42rem,6.3vw,2.05rem)] sm:text-5xl md:text-6xl lg:text-[4rem] leading-[1.08] font-black text-gray-900 dark:text-white mb-4 sm:mb-5 tracking-tight text-balance"
           >
             The Bandish Wiki
           </motion.h1>
 
-          <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-6 sm:mb-10 max-w-xl mx-auto font-normal leading-relaxed text-pretty">
+          <p className="text-sm sm:text-base md:text-lg text-gray-700 dark:text-gray-300 mb-7 sm:mb-10 max-w-xl mx-auto font-normal leading-relaxed text-pretty">
             An open archive of Hindustani classical{" "}
             <span className="font-semibold text-gray-900 dark:text-white">bandishes</span>{" "}
             — traditional compositions with Devanagari lyrics, notation, phonetic transliteration,
@@ -525,8 +529,8 @@ export default function WelcomeScreen({
               aria-label="Search bandishes, raags, taals, or composers"
               className="w-full relative group"
             >
-              <div className="relative flex items-center rounded-full bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark focus-within:border-m3-primary dark:focus-within:border-m3-primary-dark focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-m3-primary dark:focus-within:outline-m3-primary-dark transition-colors duration-200">
-                <div className="pl-4 sm:pl-6 flex items-center pointer-events-none shrink-0">
+              <div className="relative flex items-center p-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark focus-within:border-m3-primary dark:focus-within:border-m3-primary-dark focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-m3-primary dark:focus-within:outline-m3-primary-dark transition-colors duration-200">
+                <div className="pl-2.5 sm:pl-4 flex items-center pointer-events-none shrink-0">
                   <span
                     className="material-symbols-rounded text-2xl text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark transition-colors duration-200"
                     aria-hidden="true"
@@ -545,7 +549,7 @@ export default function WelcomeScreen({
                   aria-autocomplete="list"
                   aria-activedescendant={activeOptionId}
                   aria-label="Search by bandish, raag, taal, or composer"
-                  className="w-full bg-transparent text-gray-900 dark:text-white text-base sm:text-lg pl-3 pr-2 py-3.5 sm:py-4 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
+                  className="w-full min-h-[44px] sm:min-h-[48px] bg-transparent text-gray-900 dark:text-white text-base sm:text-lg pl-3 pr-2 py-2 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
                   placeholder="Search bandish, raag..."
                   value={query}
                   onFocus={() => setIsSearchFocused(true)}
@@ -556,7 +560,7 @@ export default function WelcomeScreen({
                   }}
                   onKeyDown={handleInputKeyDown}
                 />
-                <div className="pr-2 sm:pr-2.5 flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   {trimmedQuery.length > 0 ? (
                     <button
                       type="button"
@@ -566,23 +570,23 @@ export default function WelcomeScreen({
                         searchInputRef.current?.focus();
                       }}
                       aria-label="Clear search query"
-                      className={`w-11 h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark active:scale-95 transition-all cursor-pointer ${FOCUS_RING}`}
+                      className={`w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-full text-gray-600 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark active:scale-95 transition-all cursor-pointer ${FOCUS_RING}`}
                     >
                       <span className="material-symbols-rounded text-xl" aria-hidden="true">
                         close
                       </span>
                     </button>
                   ) : (
-                    <kbd className="hidden [@media(hover:hover)_and_(pointer:fine)]:sm:flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-high/60 dark:bg-m3-surface-high-dark rounded-full pointer-events-none select-none mr-0.5">
+                    <kbd className="hidden [@media(hover:hover)_and_(pointer:fine)]:sm:flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-high/60 dark:bg-m3-surface-high-dark rounded-full pointer-events-none select-none mr-1">
                       {isMac ? <span className="font-sans">⌘</span> : <span>Ctrl</span>}K
                     </kbd>
                   )}
                   <button
                     type="submit"
                     aria-label="Search archive"
-                    className={`bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center rounded-full ${SPRING_TRANSITION} hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
+                    className={`bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center rounded-full shrink-0 ${SPRING_TRANSITION} hover:scale-105 active:scale-95 cursor-pointer ${FOCUS_RING}`}
                   >
-                    <span className="material-symbols-rounded" aria-hidden="true">
+                    <span className="material-symbols-rounded leading-none" aria-hidden="true">
                       arrow_forward
                     </span>
                   </button>
@@ -739,14 +743,14 @@ export default function WelcomeScreen({
 
           {/* Unboxed Inline Starter Suggestions */}
           {trimmedQuery.length === 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 sm:gap-x-1 sm:gap-y-0 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-6 sm:mb-9 px-1">
-              <span className="sm:mr-1.5 font-medium">Try:</span>
+            <div className="flex flex-wrap items-center justify-center gap-x-2.5 sm:gap-x-1 gap-y-0.5 text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-7 sm:mb-9 px-1">
+              <span className="sm:mr-1 font-medium">Try:</span>
               {STARTER_QUERIES.map((starter, idx) => (
                 <span key={starter.term} className="inline-flex items-center">
                   <button
                     type="button"
                     onClick={() => handleStarterChipClick(starter.term)}
-                    className={`touch-hit-expand inline-flex items-center py-1 px-2.5 sm:px-2 sm:py-2 rounded-full bg-m3-surface-container/80 sm:bg-transparent dark:bg-m3-surface-container-dark sm:dark:bg-transparent border border-m3-surface-high sm:border-transparent dark:border-m3-surface-high-dark sm:dark:border-transparent font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark sm:underline sm:decoration-m3-primary/40 sm:dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
+                    className={`touch-hit-expand inline-flex items-center px-1 sm:px-2 py-1.5 sm:py-2 rounded-full font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
                   >
                     {starter.label}
                   </button>
@@ -813,21 +817,18 @@ export default function WelcomeScreen({
               </button>
             )}
 
-            {onOpenInfo && (
-              <button
-                type="button"
-                onClick={onOpenInfo}
-                className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-full text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
+            <Link
+              href="/guide"
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-full text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
+            >
+              <span
+                className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark"
+                aria-hidden="true"
               >
-                <span
-                  className="material-symbols-rounded text-base text-m3-primary dark:text-m3-primary-dark"
-                  aria-hidden="true"
-                >
-                  help
-                </span>
-                <span>How it works</span>
-              </button>
-            )}
+                help
+              </span>
+              <span>How it works</span>
+            </Link>
           </div>
         </div>
 
@@ -929,7 +930,7 @@ export default function WelcomeScreen({
           }}
         />
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 py-9 sm:py-20 lg:py-24 text-left">
+        <div className="relative z-10 w-full max-w-6xl mx-auto page-safe-x py-12 sm:py-16 lg:py-24 text-left">
           {archiveError ? (
             <div role="alert" className="max-w-xl space-y-4">
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
@@ -958,28 +959,23 @@ export default function WelcomeScreen({
               </div>
             </div>
           ) : featuredSample ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
               {/* Primary Editorial Typography & Open Dual-Script Verse */}
               <div className="lg:col-span-7 min-w-0">
-                <div className="mb-4">
-                  <h2
-                    className="text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.12] text-balance"
-                    style={{ fontVariationSettings: '"wght" 850, "wdth" 115, "ROND" 50' }}
-                  >
+                <div className="mb-3.5 sm:mb-4">
+                  <h2 className="display-page-title text-[1.75rem] sm:text-4xl lg:text-[2.65rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.12] text-balance">
                     {featuredSample.title || `Bandish in Raag ${featuredSample.raag}`}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium mt-2">
-                    {isSamayPaired && timeState
-                      ? `${timeState.label} spotlight · matched to current time of day`
-                      : "Featured multi-rendition composition from the archive"}
+                    Today&apos;s featured bandish · updated daily
                   </p>
                 </div>
 
-                {/* Unboxed Editorial Metadata & Inline Controls */}
-                <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-2 gap-y-1.5 text-xs sm:text-sm mb-6 sm:mb-10">
+                {/* Unboxed Editorial Metadata Strip */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm mb-7 sm:mb-9">
                   <Link
                     href={featuredSampleRaagSlug ? `/raag/${featuredSampleRaagSlug}` : "/raags"}
-                    className={`touch-hit-expand inline-flex items-center gap-1 py-1 pr-1 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                    className={`touch-hit-expand inline-flex items-center gap-1 py-1 pr-0.5 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
                   >
                     <span>Raag {featuredSample.raag}</span>
                     <span aria-hidden="true">→</span>
@@ -994,7 +990,7 @@ export default function WelcomeScreen({
                           type="button"
                           onClick={() => onFilterByTaal(featuredSample.taal!)}
                           title={`Filter archive by ${featuredSample.taal}`}
-                          className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1 sm:px-2 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
+                          className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1 font-semibold text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
                         >
                           <span className="material-symbols-rounded text-base" aria-hidden="true">
                             filter_list
@@ -1002,35 +998,34 @@ export default function WelcomeScreen({
                           <span>{featuredSample.taal}</span>
                         </button>
                       ) : (
-                        <span className="font-semibold text-gray-700 dark:text-gray-300 px-1 sm:px-2">
+                        <span className="font-semibold text-gray-700 dark:text-gray-300 px-1">
                           {featuredSample.taal}
                         </span>
                       )}
                     </>
                   )}
-                  <span aria-hidden="true" className="text-gray-400 dark:text-gray-600 select-none">
-                    ·
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setLanguage(isEnglishPrimary ? "devanagari" : "english")}
-                    aria-label={`Switch featured script to ${isEnglishPrimary ? "Devanagari first" : "Phonetic first"}`}
-                    className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1 sm:px-2 font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer rounded-full ${FOCUS_RING}`}
-                  >
-                    <span className="material-symbols-rounded text-base" aria-hidden="true">
-                      translate
-                    </span>
-                    <span>{isEnglishPrimary ? "Phonetic first" : "देवनागरी first"}</span>
-                  </button>
                 </div>
 
                 {/* Open Unboxed Dual-Script Opening Lines with FLIP Swap */}
-                <div className="space-y-4">
-                  <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 tracking-wide">
-                    Opening lines (Sthayi)
-                  </p>
+                <div className="space-y-4 max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-xs font-bold uppercase tracking-[0.1em] text-gray-600 dark:text-gray-400">
+                      Opening lines (Sthayi)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setLanguage(isEnglishPrimary ? "devanagari" : "english")}
+                      aria-label={`Switch featured script to ${isEnglishPrimary ? "Devanagari first" : "Phonetic first"}`}
+                      className={`touch-hit-expand inline-flex items-center gap-1.5 min-h-[32px] px-3 py-1 rounded-full bg-m3-surface/85 dark:bg-m3-surface-dark/80 border border-m3-primary/20 dark:border-m3-surface-high-dark text-xs font-semibold text-gray-800 dark:text-gray-200 hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
+                    >
+                      <span className="material-symbols-rounded text-sm" aria-hidden="true">
+                        translate
+                      </span>
+                      <span>{isEnglishPrimary ? "Phonetic first" : "देवनागरी first"}</span>
+                    </button>
+                  </div>
                   <LayoutGroup id="featured-script-morph">
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-3.5 sm:gap-4">
                       {(isEnglishPrimary
                         ? (["eng", "dev"] as const)
                         : (["dev", "eng"] as const)
@@ -1042,7 +1037,7 @@ export default function WelcomeScreen({
                             transition={{ type: "spring", stiffness: 360, damping: 32 }}
                             className={
                               isEnglishPrimary
-                                ? "text-lg sm:text-2xl font-bold text-gray-900 dark:text-white leading-relaxed space-y-1.5 break-words [overflow-wrap:anywhere]"
+                                ? "text-[1.0625rem] sm:text-2xl font-bold text-gray-900 dark:text-white leading-relaxed space-y-1.5 break-words [overflow-wrap:anywhere]"
                                 : "text-base sm:text-lg text-gray-700 dark:text-gray-300 leading-relaxed italic space-y-1 break-words [overflow-wrap:anywhere]"
                             }
                           >
@@ -1058,7 +1053,7 @@ export default function WelcomeScreen({
                             transition={{ type: "spring", stiffness: 360, damping: 32 }}
                             className={
                               isEnglishPrimary
-                                ? "text-base sm:text-xl text-gray-700 dark:text-gray-300 leading-loose space-y-1 break-words [overflow-wrap:anywhere]"
+                                ? "text-[0.95rem] sm:text-xl text-gray-700 dark:text-gray-300 leading-loose space-y-1 break-words [overflow-wrap:anywhere]"
                                 : "text-xl sm:text-[1.75rem] font-bold text-gray-900 dark:text-white leading-loose space-y-1.5 break-words [overflow-wrap:anywhere]"
                             }
                           >
@@ -1074,27 +1069,27 @@ export default function WelcomeScreen({
               </div>
 
               {/* Open Companion Column (Hairline Rule Only, One Highlighted Listen CTA) */}
-              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-6 lg:gap-9 pt-6 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark self-stretch">
+              <div className="lg:col-span-5 flex flex-col justify-start lg:justify-center gap-6 lg:gap-8 pt-6 border-t lg:pt-2 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark self-stretch">
                 <div className="space-y-2">
-                  <p className="text-xs font-bold text-gray-600 dark:text-gray-400">
+                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-gray-600 dark:text-gray-400">
                     Attribution
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-gray-900 dark:text-gray-100 font-medium leading-snug">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-x-2 gap-y-1.5 text-[0.95rem] sm:text-base leading-snug">
                     {featuredSampleComposer && (
                       onQuickSearch ? (
                         <button
                           type="button"
                           onClick={() => onQuickSearch(featuredSampleComposer)}
-                          className={`text-left hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 cursor-pointer rounded ${FOCUS_RING}`}
+                          className={`text-left font-semibold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 cursor-pointer rounded ${FOCUS_RING}`}
                         >
                           {featuredSampleComposer}
                         </button>
                       ) : (
-                        <span>{featuredSampleComposer}</span>
+                        <span className="font-semibold text-gray-900 dark:text-gray-100">{featuredSampleComposer}</span>
                       )
                     )}
                     {featuredSampleComposer && featuredSampleBook && (
-                      <span aria-hidden="true" className="text-gray-500 dark:text-gray-400">
+                      <span aria-hidden="true" className="hidden sm:inline text-gray-500 dark:text-gray-400">
                         ·
                       </span>
                     )}
@@ -1102,21 +1097,35 @@ export default function WelcomeScreen({
                       featuredSampleBookSlug ? (
                         <Link
                           href={`/book/${featuredSampleBookSlug}`}
-                          className={`hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/40 dark:decoration-m3-primary-dark/40 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 rounded ${FOCUS_RING}`}
+                          className={`inline-flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/30 dark:decoration-m3-primary-dark/30 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 rounded ${FOCUS_RING}`}
                         >
-                          {featuredSampleBook}
+                          <span className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0" aria-hidden="true">
+                            menu_book
+                          </span>
+                          <span>{featuredSampleBook}</span>
                         </Link>
                       ) : (
-                        <span>{featuredSampleBook}</span>
+                        <span className="text-gray-700 dark:text-gray-300 font-medium">{featuredSampleBook}</span>
                       )
                     )}
                     {!featuredSampleComposer && !featuredSampleBook && (
-                      <span>Traditional composition</span>
+                      <span className="text-gray-700 dark:text-gray-300 font-medium">Traditional composition</span>
                     )}
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-start gap-4">
+                {featuredSampleNotes && (
+                  <div className="space-y-1.5 pt-5 border-t border-m3-primary/15 dark:border-m3-surface-high-dark">
+                    <p className="text-xs font-bold uppercase tracking-[0.1em] text-gray-600 dark:text-gray-400">
+                      Notes on this bandish
+                    </p>
+                    <p className="text-sm sm:text-[0.95rem] text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line text-pretty">
+                      {featuredSampleNotes}
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-start gap-3">
                   {featuredRenditionCount > 0 ? (
                     <Link
                       href={`/bandish/${featuredSample.id}#renditions`}
@@ -1163,7 +1172,7 @@ export default function WelcomeScreen({
 
                   <Link
                     href={`/bandish/${featuredSample.id}`}
-                    className={`group/sample inline-flex items-center gap-2 min-h-[44px] px-1 text-sm sm:text-base font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                    className={`group/sample inline-flex items-center gap-2 min-h-[44px] text-sm sm:text-base font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
                   >
                     <span>Open full bandish</span>
                     <span
@@ -1235,11 +1244,11 @@ export default function WelcomeScreen({
           SECTION 3 — OPEN EDITORIAL DIRECTORY & POPULAR RAAGS CLOSE
           Hairline-divided architectural columns (zero card containers)
          ===================================================================== */}
-      <div className="w-full max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6 md:px-8 pt-12 sm:pt-20 pb-8 sm:pb-12 text-left">
+      <div className="w-full max-w-6xl mx-auto page-safe-x pt-10 sm:pt-16 lg:pt-20 pb-10 sm:pb-16 text-left">
         {/* Three Open Hairline-Divided Pillars */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           {/* Pillar 1: Samay-Matched Time-of-Day Raag */}
-          <div className="sm:col-span-2 lg:col-span-1 pb-7 sm:pb-10 lg:pb-0 lg:pr-10">
+          <div className="sm:col-span-2 lg:col-span-1 pb-5 sm:pb-10 lg:pb-0 lg:pr-10">
             {!isMounted || !timeState || raagsLoading || isArchiveLoading ? (
               <div aria-busy="true" aria-live="polite" className="animate-pulse space-y-2.5 py-1">
                 <span className="sr-only">Loading time-of-day raag...</span>
@@ -1324,7 +1333,7 @@ export default function WelcomeScreen({
           </div>
 
           {/* Pillar 2: Canonical Source Books */}
-          <div className="pt-7 pb-7 border-t sm:pt-10 sm:pb-0 sm:pr-8 lg:pt-0 lg:border-t-0 lg:border-l lg:px-10 border-m3-surface-high dark:border-m3-surface-high-dark">
+          <div className="py-5 border-t sm:pt-10 sm:pb-0 sm:pr-8 lg:pt-0 lg:border-t-0 lg:border-l lg:px-10 border-m3-surface-high dark:border-m3-surface-high-dark">
             <Link
               href="/books"
               className={`group block min-h-[44px] py-1 rounded-xl ${FOCUS_RING}`}
@@ -1357,7 +1366,7 @@ export default function WelcomeScreen({
           </div>
 
           {/* Pillar 3: Open Wiki Contribution */}
-          <div className="pt-7 border-t sm:pt-10 sm:pl-8 sm:border-l lg:pt-0 lg:border-t-0 lg:pl-10 border-m3-surface-high dark:border-m3-surface-high-dark">
+          <div className="pt-5 pb-2 border-t sm:pt-10 sm:pb-0 sm:pl-8 sm:border-l lg:pt-0 lg:border-t-0 lg:pl-10 border-m3-surface-high dark:border-m3-surface-high-dark">
             {onOpenSubmit ? (
               <button
                 type="button"
@@ -1418,18 +1427,18 @@ export default function WelcomeScreen({
         {/* Distilled Popular Raags Index (Unboxed Editorial Close) */}
         <section
           aria-labelledby="popular-raags-heading"
-          className="w-full mt-12 sm:mt-16 pt-10 border-t border-m3-surface-high dark:border-m3-surface-high-dark text-left"
+          className="w-full mt-8 sm:mt-16 pt-8 sm:pt-12 border-t border-m3-surface-high dark:border-m3-surface-high-dark text-left"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-4 mb-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-5">
             <h2
               id="popular-raags-heading"
-              className="text-base sm:text-lg font-bold text-gray-900 dark:text-white tracking-tight"
+              className="text-xs sm:text-sm font-bold uppercase tracking-[0.1em] text-gray-600 dark:text-gray-400 whitespace-nowrap"
             >
               Explore Popular Raags
             </h2>
             <Link
               href="/raags"
-              className={`group/raags inline-flex items-center gap-1.5 min-h-[44px] text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+              className={`touch-hit-expand group/raags inline-flex items-center gap-1 py-1 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors whitespace-nowrap rounded-full ${FOCUS_RING}`}
             >
               <span>
                 {totalRaags > 0
@@ -1449,18 +1458,16 @@ export default function WelcomeScreen({
               Popular raags will appear once the archive loads.
             </p>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-6 sm:gap-x-8 gap-y-1">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               {popularRaags.map((raag) => (
                 <Link
                   key={raag.slug}
                   href={`/raag/${raag.slug}`}
-                  className={`group/raag inline-flex items-baseline gap-2 min-h-[44px] py-2 text-base sm:text-lg font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-lg ${FOCUS_RING}`}
+                  className={`touch-hit-expand group/raag inline-flex items-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[42px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-m3-surface-container/80 dark:bg-m3-surface-container-dark border border-m3-surface-high/90 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 text-[13px] sm:text-base font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark ${SPRING_TRANSITION} [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                 >
-                  <span className="group-hover/raag:underline underline-offset-4 decoration-m3-primary/50 dark:decoration-m3-primary-dark/50">
-                    Raag {raag.name}
-                  </span>
+                  <span>Raag {raag.name}</span>
                   {typeof raag.count === "number" && (
-                    <span className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 tabular-nums">
+                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 group-hover/raag:text-m3-primary dark:group-hover/raag:text-m3-primary-dark tabular-nums">
                       {raag.count}
                     </span>
                   )}

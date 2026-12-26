@@ -33,6 +33,7 @@ interface BandishRecord {
   source_type?: BandishSourceType;
   scan_image_url?: string | null;
   source_page?: string | null;
+  notes?: string | null;
   lyrics?: {
     devanagari?: string | null;
     english?: string | null;
@@ -374,7 +375,7 @@ export default async function BandishPage({
       <HeroSamayBackdrop samay={backdropSamay} />
 
       {/* ================= SECTION 1 — OPEN EDITORIAL COMPOSITION CANVAS ================= */}
-      <div className="max-w-5xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-12 sm:pb-20 relative z-10">
+      <div className="max-w-6xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-12 sm:pb-20 relative z-10">
         {/* Visible Breadcrumb Trail matching JSON-LD */}
         <PageBreadcrumbs
           items={[
@@ -457,9 +458,12 @@ export default async function BandishPage({
                 </>
               )}
 
+              {traditionList.length > 0 && (
+                <span aria-hidden="true" className="basis-full h-0 sm:hidden" />
+              )}
               {traditionList.map((g, i) => (
                 <span key={`tradition-${i}`} className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="hidden sm:inline opacity-35 select-none">·</span>
+                  <span aria-hidden="true" className={`${i === 0 ? "hidden sm:inline" : "inline"} opacity-35 select-none`}>·</span>
                   <Link
                     href={filterHref("tradition", g.replace(/\s+gharana$/i, "").trim())}
                     className={`touch-hit-expand py-1 sm:py-0.5 hover:text-m3-primary dark:hover:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
@@ -549,16 +553,16 @@ export default async function BandishPage({
         ariaLabel="Further compositions in the archive"
         glowColor={glowColor}
       >
-        <div className="max-w-5xl mx-auto editorial-safe-x editorial-safe-bottom pt-12 sm:pt-20 space-y-12">
+        <div className="max-w-6xl mx-auto editorial-safe-x editorial-safe-bottom pt-12 sm:pt-20 space-y-12">
           {recommendations.length > 0 && (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                 <h2 className="text-xs font-bold uppercase tracking-widest text-m3-primary dark:text-m3-primary-dark">
                   Further in the Archive
                 </h2>
                 <Link
                   href={filterHref("raag", raagName)}
-                  className={`dir-touch-pill group inline-flex items-center gap-1 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-full ${FOCUS_RING}`}
+                  className={`touch-hit-expand group inline-flex items-center gap-1 py-1 text-xs font-bold text-gray-600 dark:text-gray-400 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-full ${FOCUS_RING}`}
                 >
                   <span>All Raag {raagName} bandishes</span>
                   <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
@@ -628,13 +632,15 @@ export default async function BandishPage({
                       </div>
 
                       {(recComposer || renditionCount > 0) && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-gray-600 dark:text-gray-400">
-                          {recComposer ? (
-                            <span className="font-semibold text-m3-tertiary dark:text-m3-tertiary-dark truncate max-w-[200px]">
+                        <div
+                          className={`flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-gray-600 dark:text-gray-400 ${
+                            recComposer ? "justify-between" : "justify-start"
+                          }`}
+                        >
+                          {recComposer && (
+                            <span className="font-semibold text-m3-tertiary dark:text-m3-tertiary-dark truncate max-w-[220px]">
                               {recComposer}
                             </span>
-                          ) : (
-                            <span />
                           )}
                           {renditionCount > 0 && (
                             <span className="inline-flex items-center gap-1 font-semibold tabular-nums shrink-0">
@@ -645,7 +651,10 @@ export default async function BandishPage({
                               >
                                 play_circle
                               </span>
-                              <span>{renditionCount}</span>
+                              <span>
+                                {renditionCount}
+                                {!recComposer ? ` rendition${renditionCount === 1 ? "" : "s"}` : ""}
+                              </span>
                             </span>
                           )}
                         </div>
@@ -663,28 +672,30 @@ export default async function BandishPage({
               recommendations.length > 0
                 ? "pt-8 border-t border-m3-primary/15 dark:border-m3-surface-high-dark"
                 : ""
-            } flex flex-wrap items-center justify-between gap-4`}
+            } flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4`}
           >
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <Link
                 href={`/raag/${raagSlug}`}
-                className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+                className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
               >
-                <span>Raag {raagName} guide</span>
+                <span>Raag {raagName}</span>
                 <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
               </Link>
               <Link
                 href="/?view=browse"
-                className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
+                className={`touch-hit-expand inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
               >
                 <span>Browse archive</span>
                 <span aria-hidden="true">→</span>
               </Link>
-              <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+              <span className="w-full sm:w-auto text-xs font-medium text-gray-600 dark:text-gray-400">
                 Contributed by {bandish.contributor || "Anonymous"}
               </span>
             </div>
-            <BookBackToTopButton />
+            <div className="self-start sm:self-auto">
+              <BookBackToTopButton />
+            </div>
           </div>
         </div>
       </BookEditorialBand>

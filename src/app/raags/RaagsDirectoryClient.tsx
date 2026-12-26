@@ -971,7 +971,7 @@ export default function RaagsDirectoryClient({ raags }: RaagsDirectoryClientProp
 
       {/* --- RAAG DIRECTORY GRID (dedicated right gutter when A–Z scrubber is active on mobile/tablet) --- */}
       <div
-        className={`max-w-7xl mx-auto dir-safe-x dir-safe-bottom ${
+        className={`max-w-6xl mx-auto dir-safe-x dir-safe-bottom ${
           showScrubber ? "dir-scrubber-clearance" : ""
         }`}
       >

@@ -128,7 +128,7 @@ function renderSamayFormatted(samay?: string | null) {
   return (
     <>
       {before.trim() && <span>{before.trim()} </span>}
-      <span className="sm:whitespace-nowrap">{range}</span>
+      <span className="inline-block whitespace-nowrap">{range}</span>
       {after.trim() && <span> {after.trim()}</span>}
     </>
   );
@@ -262,7 +262,9 @@ export default async function RaagPage({
   const hasDescription = Boolean(raag.description && String(raag.description).trim());
   const hasAngs = angVariants.length > 0;
   const hasReading = furtherReading.length > 0;
-  const hasComposersOrTaals = topComposers.length > 0 || topTaals.length > 0;
+  const hasTaals = topTaals.length > 0;
+  const hasComposers = topComposers.length > 0;
+  const hasRepertoireStrip = hasTaals || hasComposers;
 
   const scrollCueParts: string[] = [];
   if (hasDescription) scrollCueParts.push("About");
@@ -319,7 +321,7 @@ export default async function RaagPage({
       <HeroSamayBackdrop samay={backdropSamay} />
 
       {/* ================= SECTION 1 — FULL-VIEWPORT OPEN HERO (MIRRORS WELCOME SCREEN & BOOK PAGE) ================= */}
-      <div className="max-w-6xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-6 sm:pb-8 min-h-0 sm:min-h-[calc(100svh-4.5rem)] flex flex-col justify-between relative z-10">
+      <div className="max-w-6xl mx-auto editorial-safe-x pt-3 sm:pt-6 pb-6 sm:pb-8 min-h-[calc(100svh-4.5rem)] flex flex-col justify-between relative z-10">
         {/* Top Breadcrumb + Edit Action */}
         <div className="flex flex-wrap items-center justify-between gap-3 animate-page-enter">
           <PageBreadcrumbs
@@ -341,7 +343,7 @@ export default async function RaagPage({
         </div>
 
         {/* Centered Open Raag Showcase (Zero Enclosing Boxes) */}
-        <section className="sm:my-auto py-4 sm:py-10 space-y-5 sm:space-y-8 animate-page-enter animate-page-delay-1">
+        <section className="my-auto py-5 sm:py-10 space-y-6 sm:space-y-8 animate-page-enter animate-page-delay-1">
           {/* Title + Primary Archive CTA */}
           <div className="space-y-3.5 sm:space-y-5">
             <h1 className="display-page-title text-[1.85rem] sm:text-5xl lg:text-[3.5rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.08] text-balance break-words [overflow-wrap:anywhere]">
@@ -503,6 +505,7 @@ export default async function RaagPage({
               </h2>
               <SurNotationGuideButton
                 raagName={raag.name}
+                raagSlug={lowerSlug}
                 sampleAaroh={raag.aaroh}
                 sampleAvaroh={raag.avaroh}
               />
@@ -562,8 +565,8 @@ export default async function RaagPage({
         ariaLabel="About this raag, melodic variants, and related links"
         glowColor={glowColor}
       >
-        <div className="max-w-6xl mx-auto editorial-safe-x editorial-safe-bottom pt-9 sm:pt-20 lg:pt-24 space-y-10 sm:space-y-12">
-          {/* Primary Split: About Prose + Unboxed Related / Taals / Composers Column */}
+        <div className="max-w-6xl mx-auto editorial-safe-x editorial-safe-bottom pt-10 sm:pt-16 lg:pt-20 space-y-9 sm:space-y-11">
+          {/* Row 1: About Prose + Compact Explore Related Sidebar (naturally height-matched, zero left void) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
             {hasDescription && (
               <div className="lg:col-span-7 space-y-3 sm:space-y-4">
@@ -581,14 +584,20 @@ export default async function RaagPage({
                 hasDescription
                   ? "lg:col-span-5 pt-7 border-t lg:pt-0 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark"
                   : "lg:col-span-12"
-              } flex flex-col justify-center gap-7 sm:gap-8 self-stretch`}
+              } flex flex-col justify-start self-stretch`}
             >
-              {/* Unboxed Explore Related Links */}
+              {/* Unboxed Explore Related Links — crisp stacked list beside About, horizontal row when no About */}
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2.5 sm:mb-3">
                   Explore Related
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div
+                  className={
+                    hasDescription
+                      ? "flex flex-col items-start gap-1"
+                      : "flex flex-wrap items-center gap-x-6 gap-y-1"
+                  }
+                >
                   {raag.thaat && (
                     <Link
                       href={`/raags?thaat=${encodeURIComponent(raag.thaat)}`}
@@ -616,79 +625,85 @@ export default async function RaagPage({
                   </Link>
                 </div>
               </div>
+            </div>
+          </div>
 
-              {/* Direct Filtered Taals & Composers Pills (rounded-full, borderless tonal) */}
-              {hasComposersOrTaals && (
-                <div className="pt-6 sm:pt-7 border-t border-m3-primary/15 dark:border-m3-surface-high-dark space-y-5">
-                  {topTaals.length > 0 && (
-                    <div>
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2.5 tabular-nums">
-                        Taals in this Raag ({topTaals.length})
-                      </h2>
-                      <div className="flex flex-wrap gap-2">
-                        {topTaals.map(([taal, count]) => {
-                          const p = new URLSearchParams();
-                          p.set("view", "browse");
-                          p.append("filter", `raag:${raag.name}`);
-                          p.append("filter", `taal:${taal}`);
-                          return (
-                            <Link
-                              key={taal}
-                              href={`/?${p.toString()}`}
-                              className={`touch-hit-expand group inline-flex items-center gap-1.5 min-h-[32px] sm:min-h-[36px] px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-xs font-bold bg-m3-secondary/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/15 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
-                            >
-                              <span>{taal}</span>
-                              <span aria-hidden="true" className="opacity-45">·</span>
-                              <span className="tabular-nums opacity-85">{count}</span>
-                              <span
-                                aria-hidden="true"
-                                className="dir-cta-reveal transition-all duration-200"
-                              >
-                                →
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+          {/* Row 2: Dedicated Repertoire Breakdown (Composers 7-col | Taals 5-col, aligned on the same 12-col rail) */}
+          {hasRepertoireStrip && (
+            <div className="pt-8 border-t border-m3-primary/15 dark:border-m3-surface-high-dark grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
+              {hasComposers && (
+                <div className={hasTaals ? "lg:col-span-7" : "lg:col-span-12"}>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-3 tabular-nums">
+                    Composers in this Raag ({topComposers.length})
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    {topComposers.map(([composer, count]) => {
+                      const p = new URLSearchParams();
+                      p.set("view", "browse");
+                      p.append("filter", `raag:${raag.name}`);
+                      p.append("filter", `composer:${composer}`);
+                      return (
+                        <Link
+                          key={composer}
+                          href={`/?${p.toString()}`}
+                          className={`touch-hit-expand group inline-flex items-center gap-1.5 max-w-full min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold bg-m3-tertiary/10 [@media(hover:hover)]:hover:bg-m3-tertiary/18 dark:bg-m3-tertiary-dark/12 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/22 border border-m3-tertiary/20 dark:border-m3-tertiary-dark/25 text-m3-tertiary dark:text-m3-tertiary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
+                        >
+                          <span className="truncate">{composer}</span>
+                          <span aria-hidden="true" className="opacity-45 shrink-0">·</span>
+                          <span className="tabular-nums opacity-85 shrink-0">{count}</span>
+                          <span
+                            aria-hidden="true"
+                            className="dir-cta-reveal shrink-0 transition-all duration-200"
+                          >
+                            →
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
-                  {topComposers.length > 0 && (
-                    <div>
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2.5 tabular-nums">
-                        Composers in this Raag ({topComposers.length})
-                      </h2>
-                      <div className="flex flex-wrap gap-2">
-                        {topComposers.map(([composer, count]) => {
-                          const p = new URLSearchParams();
-                          p.set("view", "browse");
-                          p.append("filter", `raag:${raag.name}`);
-                          p.append("filter", `composer:${composer}`);
-                          return (
-                            <Link
-                              key={composer}
-                              href={`/?${p.toString()}`}
-                              className={`touch-hit-expand group inline-flex items-center gap-1.5 max-w-full min-h-[32px] sm:min-h-[36px] px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-xs font-bold bg-m3-tertiary/10 [@media(hover:hover)]:hover:bg-m3-tertiary/18 dark:bg-m3-tertiary-dark/12 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
-                            >
-                              <span className="truncate">{composer}</span>
-                              <span aria-hidden="true" className="opacity-45 shrink-0">·</span>
-                              <span className="tabular-nums opacity-85 shrink-0">{count}</span>
-                              <span
-                                aria-hidden="true"
-                                className="dir-cta-reveal shrink-0 transition-all duration-200"
-                              >
-                                →
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+              {hasTaals && (
+                <div
+                  className={
+                    hasComposers
+                      ? "lg:col-span-5 pt-7 border-t lg:pt-0 lg:border-t-0 lg:border-l lg:pl-12 border-m3-primary/15 dark:border-m3-surface-high-dark self-stretch"
+                      : "lg:col-span-12"
+                  }
+                >
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-3 tabular-nums">
+                    Taals in this Raag ({topTaals.length})
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    {topTaals.map(([taal, count]) => {
+                      const p = new URLSearchParams();
+                      p.set("view", "browse");
+                      p.append("filter", `raag:${raag.name}`);
+                      p.append("filter", `taal:${taal}`);
+                      return (
+                        <Link
+                          key={taal}
+                          href={`/?${p.toString()}`}
+                          className={`touch-hit-expand group inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold bg-m3-secondary/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/15 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/25 border border-m3-secondary/20 dark:border-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
+                        >
+                          <span>{taal}</span>
+                          <span aria-hidden="true" className="opacity-45">·</span>
+                          <span className="tabular-nums opacity-85">{count}</span>
+                          <span
+                            aria-hidden="true"
+                            className="dir-cta-reveal transition-all duration-200"
+                          >
+                            →
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
-          </div>
+          )}
 
           {/* Open Unboxed Angs & Melodic Variants (e.g. Yaman & Yaman Kalyan) */}
           {hasAngs && (
@@ -779,7 +794,7 @@ export default async function RaagPage({
                       {matchingCount > 0 && (
                         <Link
                           href={`/?${variantParams.toString()}`}
-                          className={`dir-touch-pill group inline-flex items-center gap-1.5 py-1 text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 rounded-full ${FOCUS_RING}`}
+                          className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
                         >
                           <span className="tabular-nums">
                             Browse {matchingCount} {variant.name} bandish{matchingCount !== 1 ? "es" : ""}
@@ -834,12 +849,12 @@ export default async function RaagPage({
           )}
 
           {/* Editorial Footer Row (mirrors Book page) */}
-          <div className="pt-8 border-t border-m3-primary/15 dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-4">
+          <div className="pt-8 border-t border-m3-primary/15 dark:border-m3-surface-high-dark flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               {bandishCount > 0 && (
                 <Link
                   href={browseRaagHref}
-                  className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+                  className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
                 >
                   <span className="tabular-nums">
                     Search {bandishCount.toLocaleString()} bandish{bandishCount !== 1 ? "es" : ""} in archive
@@ -854,16 +869,18 @@ export default async function RaagPage({
               )}
               <Link
                 href="/raags"
-                className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
+                className={`touch-hit-expand inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
               >
                 <span>Browse all raags</span>
                 <span aria-hidden="true">→</span>
               </Link>
-              <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+              <span className="w-full sm:w-auto text-xs font-medium text-gray-600 dark:text-gray-400">
                 Documented by {raag.contributor || "Bandish Wiki Editorial"}
               </span>
             </div>
-            <BookBackToTopButton />
+            <div className="self-start sm:self-auto">
+              <BookBackToTopButton />
+            </div>
           </div>
         </div>
       </BookEditorialBand>

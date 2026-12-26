@@ -33,6 +33,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 2. Do not use placeholders, code omissions, or TODO comments. Write out the complete, functional implementation from start to finish.
 3. After you write code that optimizes performance, rate it on 1-10 on how well it will help the performance of the site, and keep editing until you reach at least an 8/10
 4. Whenever you complete a task or milestone tracked in `ROADMAP.md`, check off its `[x]` box (for manual items) and run `npm run roadmap:sync` so `ROADMAP.md` stays live and up to date across sessions.
+5. **LAYOUT CONTRACT & 4-BREAKPOINT VERIFICATION (STRICT):**
+   - All standard pages (`Navbar`, Home, Browse, Raags, Books, Raag/Book/Bandish detail, Guide, Editor) MUST share the unified `max-w-6xl mx-auto` rail and unified horizontal gutter (`.page-safe-x` / `.editorial-safe-x` / `.dir-safe-x`: `24px` phone, `36px` sm, `64px` md tablet, `48px` lg laptop, `32px` xl desktop, safe-area aware). Never invent one-off `px-*` or `max-w-5xl`/`max-w-7xl` margins on standard pages.
+   - Never wrap a page section, toolbar, hairline divider, or right-aligned action bar inside a narrower left-aligned `max-w-3xl`/`max-w-4xl` container inside the `max-w-6xl` rail — section rails, toolbars, dividers, and right-aligned buttons MUST span the full `max-w-6xl` rail so left and right edges align symmetrically with the Navbar. Constrain reading line-length on prose `<p>` elements (`max-w-[65ch]`) only.
+   - Never use `justify-between` to push a small inline toggle/action pill across an unconstrained wide single-column container on tablet (`640px–1023px`); keep paired controls grouped with `gap-*` or constrained to the reading measure.
+   - Always verify visual renders and overflow across all 4 breakpoints — **phone (`390px`), tablet (`768px`), laptop (`1024px`), and desktop (`1440px`)** — before considering any UI change complete.
 
 <!-- END:agent-behavior-rules -->
 

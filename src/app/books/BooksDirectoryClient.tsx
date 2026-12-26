@@ -756,7 +756,7 @@ export default function BooksDirectoryClient({
       </StickySearchToolbar>
 
       {/* --- BOOK DIRECTORY GRID (aligned width & spacing with Raag Directory) --- */}
-      <div className="max-w-7xl mx-auto dir-safe-x dir-safe-bottom">
+      <div className="max-w-6xl mx-auto dir-safe-x dir-safe-bottom">
         {filteredBooks.length === 0 ? (
           <div className="p-10 sm:p-12 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
             <span
