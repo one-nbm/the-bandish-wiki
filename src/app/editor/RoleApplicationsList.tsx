@@ -70,7 +70,7 @@ export default function RoleApplicationsList({
   };
 
   return (
-    <section className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2.5rem] p-6 sm:p-8 space-y-5">
+    <section className="bg-white dark:bg-m3-surface-container-dark rounded-[2.25rem] p-6 sm:p-8 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span
@@ -100,7 +100,7 @@ export default function RoleApplicationsList({
           return (
             <article
               key={app.id}
-              className="p-5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark space-y-3"
+              className="p-5 rounded-[1.75rem] bg-m3-surface-container/60 dark:bg-m3-surface-dark space-y-3"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -150,7 +150,7 @@ export default function RoleApplicationsList({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                <div className="p-3 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                <div className="p-3.5 rounded-[1.25rem] bg-white dark:bg-m3-surface-container-dark">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                     Musical Background
                   </p>
@@ -158,7 +158,7 @@ export default function RoleApplicationsList({
                     {app.musical_background}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+                <div className="p-3.5 rounded-[1.25rem] bg-white dark:bg-m3-surface-container-dark">
                   <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">
                     Contribution Goals
                   </p>

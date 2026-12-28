@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect, useDeferredValue, use
 import Link from "next/link";
 import { BandishCard } from "@/components/BandishCard";
 import { parseTaalList, taalMatchesFilter } from "@/utils/traditionFormatters";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { getUserRole, UserRole } from "@/app/actions";
@@ -214,8 +215,9 @@ export function BookCatalogueView({
     const set = new Set<string>();
     bandishes.forEach((b) => {
       if (!isAdmin && b.is_published === false) return;
-      if (b.composer && b.composer.toLowerCase() !== "unknown") {
-        set.add(b.composer);
+      const visibleComposer = getSummaryComposer(b.composer);
+      if (visibleComposer) {
+        set.add(visibleComposer);
       }
     });
     return Array.from(set).sort();
@@ -548,9 +550,10 @@ export function BookCatalogueView({
               Exploring the archive?{" "}
               <Link
                 href="/books"
-                className="font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                className="group inline-flex items-center gap-1 font-bold text-m3-primary dark:text-m3-primary-dark rounded-full px-1 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
-                Browse all books&nbsp;→
+                <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">Browse all books</span>
+                <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
               </Link>
             </p>
             <button

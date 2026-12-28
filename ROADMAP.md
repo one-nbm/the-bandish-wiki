@@ -3,20 +3,20 @@
 > Run `npm run roadmap:sync` anytime to refresh live database counts, countdowns, and auto-verified checkboxes. Manual tasks (`[ ]` without an `<!-- auto:... -->` tag) are preserved across syncs.
 
 <!-- BEGIN:LIVE_STATUS -->
-## Live Status _(auto-synced 2026-12-15 06:41 UTC)_
+## Live Status _(auto-synced 2026-12-27 22:03 UTC)_
 
-- **Overall Progress:** `██░░░░░░░░░░░░░░░░░░ 11% (6/54)`
-- **Latest Git Tag:** `beta-5.3.17` · **Hardcoded `vercel.app` refs left:** `47`
-- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **48 days remaining**
+- **Overall Progress:** `███░░░░░░░░░░░░░░░░░ 13% (7/54)`
+- **Latest Git Tag:** `beta-5.4.3` · **Hardcoded `vercel.app` refs left:** `55`
+- **$300 GCP Free Credit Cutoff (Jan 31, 2027):** **36 days remaining**
 - **Live Domain:** `bandish.wiki` ⏳ Not live yet · `vercel.app → bandish.wiki` 301 ⏳ Pending
 
 | Archive Metric | Live Count |
 |---|---:|
-| Public Bandishes | **217** (148 with recordings · **68%**) |
-| Total Bandishes in DB | **3,460** (3,243 private archival) |
-| Raag Pages | **146** (58 with public bandishes · 88 empty) |
+| Public Bandishes | **237** (173 with recordings · **73%**) |
+| Total Bandishes in DB | **3,465** (3,228 private archival) |
+| Raag Pages | **147** (59 with public bandishes · 88 empty) |
 | Open OCR Staging Queue | **2,446** |
-| Books Indexed (Total DB Rows) | Kalpadruma: **1,891** · Kramik: **1,168** · Raag Sarita: **159** · Bhatkhande Shastra: **0** · Sangeetanjali: **75** |
+| Books Indexed (Total DB Rows) | Kalpadruma: **1,891** · Kramik: **1,167** · Raag Sarita: **159** · Bhatkhande Shastra: **0** · Sangeetanjali: **75** |
 <!-- END:LIVE_STATUS -->
 
 ---
@@ -41,7 +41,7 @@
 - [ ] Declare feature freeze on new UI gadgets (`beta-5.3` is feature-complete for RC)
 - [ ] Buy `bandish.wiki` (check standard vs. premium renewal pricing, enable auto-renew + WHOIS privacy + registrar lock)
 - [ ] Configure `contact@bandish.wiki` email forwarding
-- [ ] Create `/about` page (`src/app/about/page.tsx`) <!-- auto:page_about -->
+- [x] Create `/about` page (`src/app/about/page.tsx`) <!-- auto:page_about -->
 - [ ] Create `/privacy` page (`src/app/privacy/page.tsx`) disclosing Supabase Auth, GA4, Speed Insights, & deletion requests <!-- auto:page_privacy -->
 - [ ] Create `/terms` page (`src/app/terms/page.tsx`) with CC BY-SA 4.0 contributor license & copyright/takedown contact <!-- auto:page_terms -->
 - [ ] Add scoped `"Beta"` badges on public submission & role application modals only (`PublicBandishSubmitModal.tsx`, `RoleApplicationModal.tsx`) <!-- auto:scoped_beta_badges -->

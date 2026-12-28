@@ -4,7 +4,7 @@ import { getUserRole, type AdminNotificationSnapshot } from "@/app/actions";
 import UserAccountMenu, { ContributionNotification } from "./UserAccountMenu";
 import AdminNotificationWatcher from "./AdminNotificationWatcher";
 import SignInModal from "./SignInModal";
-import { PreferencesRoleSync } from "./PreferencesProvider";
+import { PreferencesRoleSync, GlobalSettingsButton } from "./PreferencesProvider";
 
 export default async function AuthButton() {
   const supabase = await createClient();
@@ -14,6 +14,7 @@ export default async function AuthButton() {
     return (
       <>
         <PreferencesRoleSync isAdmin={false} />
+        <GlobalSettingsButton />
         <SignInModal />
       </>
     );

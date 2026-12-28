@@ -1,4 +1,5 @@
 import { normalizeLayArray, parseTaalList } from "@/utils/traditionFormatters";
+import { isFullViewOnlyComposer } from "@/utils/composerVisibility";
 
 export interface RecommendationCandidate {
   id: string;
@@ -66,8 +67,13 @@ export function getRecommendedBandishes(
       score += 15;
     }
 
-    // 1. Same Composer (high affinity)
-    if (!isGeneric(current.composer) && !isGeneric(b.composer)) {
+    // 1. Same Composer (high affinity — Tier 1A only so full-view-only composers don't leak onto summary badges)
+    if (
+      !isGeneric(current.composer) &&
+      !isGeneric(b.composer) &&
+      !isFullViewOnlyComposer(current.composer) &&
+      !isFullViewOnlyComposer(b.composer)
+    ) {
       if (normalizeStr(current.composer) === normalizeStr(b.composer)) {
         score += 60;
         reasons.push({

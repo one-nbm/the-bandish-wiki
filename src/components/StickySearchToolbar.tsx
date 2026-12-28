@@ -209,8 +209,8 @@ export function StickySearchToolbar({
                 onChange={(e) => onQueryChange(e.target.value)}
                 onKeyDown={onSearchKeyDown}
                 className={`w-full bg-white dark:bg-m3-surface-container-dark text-gray-900 dark:text-white text-base md:text-lg pl-11 sm:pl-[3rem] md:pl-[3.75rem] ${
-                  hasQuery ? "pr-12" : showShortcutHint ? "pr-4 md:pr-24" : "pr-4"
-                } py-2.5 sm:py-3 md:py-3.5 min-h-[44px] rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark focus:border-m3-primary dark:focus:border-m3-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark transition-all duration-300 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden`}
+                  hasQuery ? "pr-12" : showShortcutHint ? "pr-4 lg:pr-24" : "pr-4"
+                } py-2.5 sm:py-3 md:py-3.5 min-h-[44px] rounded-full border-2 border-m3-surface-high/70 dark:border-m3-surface-high-dark focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark transition-colors duration-200 placeholder-gray-500 dark:placeholder-gray-400 [&::-webkit-search-cancel-button]:hidden`}
               />
 
               {hasQuery ? (
@@ -231,7 +231,7 @@ export function StickySearchToolbar({
                 showShortcutHint && (
                   <kbd
                     aria-hidden="true"
-                    className="dir-kbd-hint hidden md:inline-flex items-center gap-0.5 pointer-events-none absolute inset-y-0 right-4 my-auto h-6 px-2 rounded-full text-[11px] font-bold text-gray-500 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark/70 border border-m3-surface-high dark:border-m3-surface-high-dark"
+                    className="dir-kbd-hint hidden lg:inline-flex items-center gap-0.5 pointer-events-none absolute inset-y-0 right-4 my-auto h-6 px-2.5 rounded-full text-[11px] font-bold text-gray-600 dark:text-gray-400 bg-m3-surface-container dark:bg-m3-surface-high-dark/80"
                   >
                     Ctrl K
                   </kbd>

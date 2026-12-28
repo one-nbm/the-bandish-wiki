@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Google_Sans_Flex, Noto_Sans_Devanagari } from "next/font/google";
+import { Noto_Sans_Devanagari } from "next/font/google";
 import { ThemeProvider } from "./ThemeProvider";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from '@next/third-parties/google';
@@ -12,13 +12,6 @@ import { PreferencesProvider } from "@/components/PreferencesProvider";
 import { GlobalPlayerProvider } from "@/components/GlobalPlayerProvider";
 import ModalBackdropStage from "@/components/ModalBackdropStage";
 import "./globals.css";
-
-const googleSans = Google_Sans_Flex({
-  variable: "--font-google-sans",
-  subsets: ["latin"],
-  axes: ["ROND", "wdth"],
-  adjustFontFallback: false,
-});
 
 const notoDevanagari = Noto_Sans_Devanagari({
   variable: "--font-noto-devanagari",
@@ -86,7 +79,7 @@ export default function RootLayout({
 
       <body
         suppressHydrationWarning
-        className={`${googleSans.variable} ${notoDevanagari.variable} font-sans min-h-screen flex flex-col antialiased relative overflow-x-clip bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white transition-colors duration-300`}
+        className={`${notoDevanagari.variable} font-sans min-h-screen flex flex-col antialiased relative overflow-x-clip bg-m3-surface dark:bg-m3-surface-dark text-gray-900 dark:text-white transition-colors duration-300`}
         style={{ fontVariationSettings: '"ROND" 50' }}
       >
         {/* ADDED: The ThemeProvider to fix the Dark Mode state across pages! */}

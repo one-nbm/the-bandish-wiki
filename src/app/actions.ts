@@ -448,7 +448,7 @@ export async function submitBandishContribution(bandishData: any, notes?: string
   const { authorized, error, supabaseAdmin, user } = await authorizeContributorOrAdmin();
   if (!authorized || !supabaseAdmin || !user) return { success: false, error: error ?? "Unauthorized" };
 
-  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "Anonymous";
+  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "The Bandish Wiki";
 
   const { data, error: dbError } = await supabaseAdmin
     .from('contributions')
@@ -476,7 +476,7 @@ export async function submitBandishEdit(targetId: string, updatedData: any, orig
   const { authorized, error, supabaseAdmin, user } = await authorizeContributorOrAdmin();
   if (!authorized || !supabaseAdmin || !user) return { success: false, error: error ?? "Unauthorized" };
 
-  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "Anonymous";
+  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "The Bandish Wiki";
 
   const { data, error: dbError } = await supabaseAdmin
     .from('contributions')
@@ -506,7 +506,7 @@ export async function submitRaagContribution(raagData: any, notes?: string) {
   const { authorized, error, supabaseAdmin, user } = await authorizeContributorOrAdmin();
   if (!authorized || !supabaseAdmin || !user) return { success: false, error: error ?? "Unauthorized" };
 
-  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "Anonymous";
+  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "The Bandish Wiki";
 
   const { data, error: dbError } = await supabaseAdmin
     .from('contributions')
@@ -534,7 +534,7 @@ export async function submitRaagEdit(targetSlug: string, updatedData: any, origi
   const { authorized, error, supabaseAdmin, user } = await authorizeContributorOrAdmin();
   if (!authorized || !supabaseAdmin || !user) return { success: false, error: error ?? "Unauthorized" };
 
-  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "Anonymous";
+  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "The Bandish Wiki";
 
   const { data, error: dbError } = await supabaseAdmin
     .from('contributions')
@@ -564,7 +564,7 @@ export async function submitRenditionContribution(bandishId: string, renditionDa
   const { authorized, error, supabaseAdmin, user } = await authorizeContributorOrAdmin();
   if (!authorized || !supabaseAdmin || !user) return { success: false, error: error ?? "Unauthorized" };
 
-  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "Anonymous";
+  const contributorName = user.user_metadata?.contributor_name || user.email?.split('@')[0] || "The Bandish Wiki";
 
   const { data, error: dbError } = await supabaseAdmin
     .from('contributions')

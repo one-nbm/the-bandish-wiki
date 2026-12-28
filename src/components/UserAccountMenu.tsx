@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo, useSyncExternalStore, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { useState, useEffect, useId, useMemo, useSyncExternalStore } from "react";
 import SignOutButton from "./SignOutButton";
 import RoleApplicationModal from "./RoleApplicationModal";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { UserRole } from "@/app/actions";
+import {
+  usePreferences,
+  PreferencesModalShell,
+  PreferencesControls,
+  PREFERENCES_KBD_CLASS,
+} from "./PreferencesProvider";
 
 export interface ContributionNotification {
   id: string;
@@ -58,32 +63,30 @@ export default function UserAccountMenu({
     () => false
   );
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const headingId = useId();
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    isSettingsOpen,
+    toggleSettings,
+    closeSettings,
+    setHasAccountMenu,
+    triggerRef,
+  } = usePreferences();
+
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [applyOriginRect, setApplyOriginRect] = useState<DOMRect | null>(null);
   const [seenNotificationKeys, setSeenNotificationKeys] = useState<string[]>(() =>
     loadSeenKeysFromStorage()
   );
 
-  const menuRef = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
-
-  const updateMenuPosition = useCallback(() => {
-    const triggerEl = menuRef.current;
-    if (!triggerEl) return;
-    const rect = triggerEl.getBoundingClientRect();
-    // Auto-close if the non-sticky navbar button has scrolled out of view
-    if (rect.bottom < 0) {
-      setIsOpen(false);
-      return;
-    }
-    setMenuPos({
-      top: rect.bottom + 8,
-      right: Math.max(16, window.innerWidth - rect.right),
-    });
-  }, []);
+  // Register this unified Account & Preferences dialog with PreferencesProvider while mounted
+  useEffect(() => {
+    setHasAccountMenu(true);
+    return () => {
+      setHasAccountMenu(false);
+    };
+  }, [setHasAccountMenu]);
 
   const effectiveRole: UserRole = role || (isAdmin ? "admin" : "viewer");
   const canAccessDashboard = effectiveRole === "admin" || effectiveRole === "contributor";
@@ -106,39 +109,6 @@ export default function UserAccountMenu({
     };
   }, [router]);
 
-  // Click outside, Escape, and dynamic viewport anchoring for portaled dropdown
-  useEffect(() => {
-    if (!isOpen) return;
-
-    updateMenuPosition();
-
-    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node;
-      const inTrigger = menuRef.current?.contains(target) ?? false;
-      const inDropdown = dropdownRef.current?.contains(target) ?? false;
-      if (!inTrigger && !inDropdown) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsOpen(false);
-    };
-
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("touchstart", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("resize", updateMenuPosition, { passive: true });
-    window.addEventListener("scroll", updateMenuPosition, { passive: true });
-
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("touchstart", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("resize", updateMenuPosition);
-      window.removeEventListener("scroll", updateMenuPosition);
-    };
-  }, [isOpen, updateMenuPosition]);
-
   const unseenNotifications = useMemo(() => {
     if (!isMounted) return [];
     return allNotifications.filter((item) => {
@@ -159,6 +129,8 @@ export default function UserAccountMenu({
 
   const adminPendingCount = effectiveRole === "admin" ? pendingRequestsCount : 0;
   const totalNotificationCount = adminPendingCount + unseenApproved.length + unseenDeleted.length;
+  const hasNotifications =
+    adminPendingCount > 0 || unseenApproved.length > 0 || unseenDeleted.length > 0;
 
   const handleDismiss = (itemsToDismiss: ContributionNotification[]) => {
     const keysToAdd = itemsToDismiss.map((a) => `${a.id}_${a.status}`);
@@ -176,67 +148,82 @@ export default function UserAccountMenu({
 
   const openRoleApplication = (e: React.MouseEvent<HTMLButtonElement>) => {
     setApplyOriginRect(e.currentTarget.getBoundingClientRect());
-    setIsOpen(false);
+    closeSettings({ restoreFocus: false });
     setIsApplyModalOpen(true);
   };
 
   return (
     <>
-      <div className="relative inline-flex items-center" ref={menuRef}>
-        <button
-          type="button"
-          onClick={() => {
-            if (!isOpen) {
-              updateMenuPosition();
-            }
-            setIsOpen((prev) => !prev);
-          }}
-          aria-expanded={isOpen}
-          aria-haspopup="menu"
-          aria-label={`Account menu (${email})${totalNotificationCount > 0 ? `, ${totalNotificationCount} notifications` : ""}`}
-          title={email}
-          className={`relative w-11 h-11 inline-flex items-center justify-center border rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-95 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
-            isOpen
-              ? "bg-m3-primary/15 dark:bg-m3-primary-dark/20 border-m3-primary/45 dark:border-m3-primary-dark/45 text-m3-primary dark:text-m3-primary-dark"
-              : "bg-m3-primary/5 dark:bg-m3-primary-dark/10 border-m3-primary/20 dark:border-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/20"
-          }`}
+      {/* Combined M3E Account + Preferences Pill Trigger (signals both Preferences & Account) */}
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={toggleSettings}
+        aria-expanded={isSettingsOpen}
+        aria-haspopup="dialog"
+        aria-label={`Account & Preferences (${email})${
+          totalNotificationCount > 0 ? `, ${totalNotificationCount} notifications` : ""
+        }`}
+        title={`Account & Preferences (${email}) · Ctrl+,`}
+        className={`group relative h-11 pl-3 pr-1.5 inline-flex items-center gap-2 rounded-full cursor-pointer transition-all duration-200 hover:scale-[1.03] active:scale-95 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark ${
+          isSettingsOpen
+            ? "opacity-0 scale-90 pointer-events-none bg-m3-surface-container dark:bg-m3-surface-high-dark/80"
+            : "opacity-100 scale-100 bg-m3-surface-container hover:bg-m3-surface-high/75 dark:bg-m3-surface-high-dark/75 dark:hover:bg-m3-surface-high-dark"
+        }`}
+      >
+        <span
+          className="material-symbols-rounded text-[1.15rem] text-gray-700 dark:text-gray-200 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors duration-200"
+          aria-hidden="true"
         >
-          <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">
+          tune
+        </span>
+
+        <span
+          aria-hidden="true"
+          className="w-8 h-8 rounded-full bg-m3-primary/14 group-hover:bg-m3-primary/20 dark:bg-m3-primary-dark/20 dark:group-hover:bg-m3-primary-dark/28 text-m3-primary dark:text-m3-primary-dark inline-flex items-center justify-center transition-colors duration-200 select-none"
+        >
+          <span className="material-symbols-rounded text-[1.25rem] leading-none">
             account_circle
           </span>
+        </span>
 
-          {totalNotificationCount > 0 && (
-            <span
-              aria-label={`${totalNotificationCount} notifications`}
-              className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-m3-error text-white text-[11px] font-black leading-none flex items-center justify-center border-2 border-m3-surface dark:border-m3-surface-dark select-none tracking-tight"
-              style={{ fontVariationSettings: '"wght" 900' }}
-            >
-              {totalNotificationCount > 99 ? "99+" : totalNotificationCount}
-            </span>
-          )}
-        </button>
-
-        {isOpen && isMounted && menuPos && createPortal(
-          <div
-            ref={dropdownRef}
-            role="menu"
-            data-lenis-prevent="true"
-            style={{ top: menuPos.top, right: menuPos.right }}
-            className="fixed z-50 w-72 max-w-[calc(100vw-2.5rem)] max-h-[min(75dvh,32rem)] overflow-y-auto overscroll-contain m3-scrollbar bg-white dark:bg-m3-surface-container-dark p-4 rounded-[1.75rem] border border-m3-surface-high dark:border-m3-surface-high-dark animate-modal-enter space-y-2.5"
+        {totalNotificationCount > 0 && (
+          <span
+            aria-label={`${totalNotificationCount} notifications`}
+            className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-m3-error text-white text-[11px] font-black leading-none flex items-center justify-center border-2 border-m3-surface dark:border-m3-surface-dark select-none tracking-tight"
+            style={{ fontVariationSettings: '"wght" 900' }}
           >
-            {/* User Header */}
-            <div className="px-2 py-1.5 border-b border-m3-surface-high/60 dark:border-m3-surface-high-dark">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
-                  Signed in as
+            {totalNotificationCount > 99 ? "99+" : totalNotificationCount}
+          </span>
+        )}
+      </button>
+
+      {/* Unified Account & Preferences Morphing Dialog */}
+      <PreferencesModalShell headingId={headingId} maxWidthClassName="max-w-[24.5rem]">
+        {/* Account Header */}
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-m3-surface-high dark:border-m3-surface-high-dark">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              aria-hidden="true"
+              className="w-10 h-10 rounded-full bg-m3-primary/12 dark:bg-m3-primary-dark/16 text-m3-primary dark:text-m3-primary-dark flex items-center justify-center shrink-0 select-none"
+            >
+              <span className="material-symbols-rounded text-[1.35rem] leading-none">
+                account_circle
+              </span>
+            </span>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-0.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Signed in
                 </span>
                 <span
-                  className={`px-2 py-0.5 text-xs font-bold rounded-full uppercase tracking-wider ${
+                  className={`px-2 py-0.5 text-[10px] font-extrabold rounded-full uppercase tracking-wider leading-none ${
                     effectiveRole === "admin"
-                      ? "bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark"
+                      ? "bg-m3-primary/12 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark"
                       : effectiveRole === "contributor"
-                      ? "bg-m3-tertiary/10 text-m3-tertiary dark:bg-m3-tertiary-dark/20 dark:text-m3-tertiary-dark"
-                      : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                      ? "bg-m3-tertiary/12 text-m3-tertiary dark:bg-m3-tertiary-dark/20 dark:text-m3-tertiary-dark"
+                      : "bg-m3-surface-container text-gray-700 dark:bg-m3-surface-high-dark dark:text-gray-300"
                   }`}
                 >
                   {effectiveRole === "admin"
@@ -246,125 +233,180 @@ export default function UserAccountMenu({
                     : "Viewer"}
                 </span>
               </div>
-              <p className="text-sm font-bold text-gray-900 dark:text-white truncate" title={email}>
-                {email}
-              </p>
-            </div>
-
-            {/* Admin Pending Requests Notification Card */}
-            {adminPendingCount > 0 && (
-              <Link
-                href="/editor"
-                onClick={() => setIsOpen(false)}
-                className="flex items-center justify-between p-3 rounded-2xl bg-m3-error/10 dark:bg-m3-error-dark/15 border border-m3-error/25 dark:border-m3-error-dark/30 text-m3-error dark:text-m3-error-dark hover:bg-m3-error/15 transition-colors"
+              <h2
+                id={headingId}
+                className="text-sm font-bold text-gray-900 dark:text-white truncate"
+                title={email}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="material-symbols-rounded text-lg shrink-0" aria-hidden="true">
-                    notifications_active
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold leading-tight">
-                      {adminPendingCount} Pending Request{adminPendingCount === 1 ? "" : "s"}
-                    </p>
-                    <p className="text-xs text-m3-error/85 dark:text-m3-error-dark/85 mt-0.5">
-                      Submissions &amp; applications awaiting review
-                    </p>
-                  </div>
-                </div>
-                <span className="material-symbols-rounded text-sm shrink-0" aria-hidden="true">
-                  chevron_right
-                </span>
-              </Link>
-            )}
+                {email}
+              </h2>
+            </div>
+          </div>
 
-            {/* User Approved Contributions Notification Card */}
-            {unseenApproved.length > 0 && (
-              <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold flex items-center gap-1.5">
-                    <span className="material-symbols-rounded text-base text-emerald-600 dark:text-emerald-400" aria-hidden="true">
-                      task_alt
-                    </span>
-                    {unseenApproved.length} {unseenApproved.length === 1 ? "Bandish" : "Contributions"} Approved!
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDismiss(unseenApproved);
-                    }}
-                    className="dir-touch-pill inline-flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline px-2 py-0.5 rounded-full cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 truncate">
-                  {unseenApproved.map((i) => i.title).join(", ")}
-                </p>
-              </div>
-            )}
+          <button
+            type="button"
+            onClick={() => closeSettings()}
+            className="w-11 h-11 rounded-full flex items-center justify-center bg-m3-surface-container hover:bg-m3-surface-high/70 dark:bg-m3-surface-high-dark dark:hover:bg-m3-surface-dark text-gray-900 dark:text-white active:scale-95 transition-colors duration-150 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+            title="Close account and preferences"
+            aria-label="Close account and preferences"
+          >
+            <span className="material-symbols-rounded text-lg" aria-hidden="true">
+              close
+            </span>
+          </button>
+        </div>
 
-            {/* User Deleted Contributions Notification Card */}
-            {unseenDeleted.length > 0 && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
-                    <span className="material-symbols-rounded text-base text-rose-600 dark:text-rose-400" aria-hidden="true">
-                      delete_forever
-                    </span>
-                    {unseenDeleted.length} {unseenDeleted.length === 1 ? "Bandish" : "Bandishes"} Deleted
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDismiss(unseenDeleted);
-                    }}
-                    className="dir-touch-pill inline-flex items-center text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline px-2 py-0.5 rounded-full cursor-pointer"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-                <p className="text-xs font-medium text-rose-700 dark:text-rose-300/90 truncate">
-                  {unseenDeleted.map((i) => `"${i.title}"`).join(", ")} removed from wiki
-                </p>
-              </div>
-            )}
-
-            {/* Action Links */}
-            <div className="flex flex-col gap-2 pt-1">
-              {canAccessDashboard && (
+        {/* Account Notifications & Primary Action */}
+        <div className="py-4 space-y-2.5">
+          {hasNotifications && (
+            <div className="space-y-2">
+              {adminPendingCount > 0 && (
                 <Link
                   href="/editor"
-                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/12 dark:hover:bg-m3-primary-dark/22 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-sm transition-colors active:scale-95 whitespace-nowrap"
-                  onClick={() => setIsOpen(false)}
+                  onClick={() => closeSettings({ restoreFocus: pathname === "/editor" })}
+                  className="flex items-center justify-between gap-2 p-3.5 rounded-[1.5rem] bg-m3-error/10 dark:bg-m3-error-dark/15 text-m3-error dark:text-m3-error-dark hover:bg-m3-error/15 dark:hover:bg-m3-error-dark/22 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
                 >
-                  <span className="material-symbols-rounded text-[1.25rem]" aria-hidden="true">
-                    dashboard
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="material-symbols-rounded text-lg shrink-0" aria-hidden="true">
+                      notifications_active
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold leading-tight">
+                        {adminPendingCount} Pending Request{adminPendingCount === 1 ? "" : "s"}
+                      </p>
+                      <p className="text-xs text-m3-error/85 dark:text-m3-error-dark/85 mt-0.5">
+                        Submissions &amp; applications awaiting review
+                      </p>
+                    </div>
+                  </div>
+                  <span className="material-symbols-rounded text-base shrink-0" aria-hidden="true">
+                    chevron_right
                   </span>
-                  <span>Editor Dashboard</span>
                 </Link>
               )}
 
-              {effectiveRole === "viewer" && (
-                <button
-                  type="button"
-                  onClick={openRoleApplication}
-                  className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-dark dark:hover:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white rounded-full font-bold text-sm transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
-                >
-                  <span className="material-symbols-rounded text-[1.2rem] text-m3-primary dark:text-m3-primary-dark" aria-hidden="true">
-                    edit_document
-                  </span>
-                  <span>Apply to Become an Editor</span>
-                </button>
+              {unseenApproved.length > 0 && (
+                <div className="p-3.5 rounded-[1.5rem] bg-emerald-500/10 dark:bg-emerald-400/12 text-emerald-800 dark:text-emerald-200 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold flex items-center gap-1.5">
+                      <span
+                        className="material-symbols-rounded text-base text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      >
+                        task_alt
+                      </span>
+                      {unseenApproved.length}{" "}
+                      {unseenApproved.length === 1 ? "Bandish" : "Contributions"} Approved!
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDismiss(unseenApproved);
+                      }}
+                      className="dir-touch-pill inline-flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline px-2 py-0.5 rounded-full cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 truncate">
+                    {unseenApproved.map((i) => i.title).join(", ")}
+                  </p>
+                </div>
               )}
 
-              <SignOutButton />
+              {unseenDeleted.length > 0 && (
+                <div className="p-3.5 rounded-[1.5rem] bg-rose-500/10 dark:bg-rose-400/12 text-rose-800 dark:text-rose-200 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold flex items-center gap-1.5 text-rose-700 dark:text-rose-300">
+                      <span
+                        className="material-symbols-rounded text-base text-rose-600 dark:text-rose-400"
+                        aria-hidden="true"
+                      >
+                        delete_forever
+                      </span>
+                      {unseenDeleted.length}{" "}
+                      {unseenDeleted.length === 1 ? "Bandish" : "Bandishes"} Deleted
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDismiss(unseenDeleted);
+                      }}
+                      className="dir-touch-pill inline-flex items-center text-xs font-bold text-rose-700 dark:text-rose-400 hover:underline px-2 py-0.5 rounded-full cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <p className="text-xs font-medium text-rose-700 dark:text-rose-300/90 truncate">
+                    {unseenDeleted.map((i) => `"${i.title}"`).join(", ")} removed from wiki
+                  </p>
+                </div>
+              )}
             </div>
-          </div>,
-          document.body
-        )}
-      </div>
+          )}
+
+          {canAccessDashboard && (
+            <Link
+              href="/editor"
+              onClick={() => closeSettings({ restoreFocus: pathname === "/editor" })}
+              className="min-h-[44px] flex items-center justify-between gap-2 w-full px-4 py-2.5 bg-m3-primary/12 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/14 dark:hover:bg-m3-primary-dark/24 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-sm transition-colors active:scale-[0.98] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">
+                  dashboard
+                </span>
+                <span>Editor Dashboard</span>
+              </span>
+              <span className="material-symbols-rounded text-lg opacity-80" aria-hidden="true">
+                chevron_right
+              </span>
+            </Link>
+          )}
+
+          {effectiveRole === "viewer" && (
+            <button
+              type="button"
+              onClick={openRoleApplication}
+              className="min-h-[44px] flex items-center justify-between gap-2 w-full px-4 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high/70 dark:bg-m3-surface-dark dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-white rounded-full font-bold text-sm transition-colors active:scale-[0.98] whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span
+                  className="material-symbols-rounded text-[1.2rem] text-m3-primary dark:text-m3-primary-dark"
+                  aria-hidden="true"
+                >
+                  edit_document
+                </span>
+                <span>Apply to Become an Editor</span>
+              </span>
+              <span className="material-symbols-rounded text-lg opacity-70" aria-hidden="true">
+                chevron_right
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Integrated Preferences Controls */}
+        <div className="py-4 border-t border-m3-surface-high dark:border-m3-surface-high-dark space-y-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">
+            Preferences
+          </p>
+          <PreferencesControls showAdminDrafts={effectiveRole === "admin"} />
+        </div>
+
+        {/* Footer: Sign Out + Keyboard Shortcut */}
+        <div className="pt-3.5 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex items-center justify-between gap-3">
+          <SignOutButton compact />
+          <span
+            className="hidden sm:inline-flex items-center gap-1 shrink-0 text-xs text-gray-600 dark:text-gray-400"
+            aria-hidden="true"
+          >
+            <kbd className={PREFERENCES_KBD_CLASS}>Ctrl</kbd>
+            <kbd className={PREFERENCES_KBD_CLASS}>,</kbd>
+          </span>
+        </div>
+      </PreferencesModalShell>
 
       {/* Integrated Editor Application Modal (Admin is invite-only) */}
       {effectiveRole === "viewer" && (

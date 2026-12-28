@@ -92,8 +92,7 @@ export default function Navbar({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="justify-self-end flex items-center gap-2 shrink-0 relative z-10">
-          <GlobalSettingsButton />
-          {!isLoginPage && children}
+          {isLoginPage ? <GlobalSettingsButton /> : children}
         </div>
       </div>
     </header>

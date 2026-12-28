@@ -270,7 +270,7 @@ export default function BandishLyricsViewer({
                 <button
                   type="button"
                   onClick={() => setEditModalVersionId(activeVersionId)}
-                  className="touch-hit-expand inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[42px] px-3 sm:px-4 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark hover:text-m3-primary dark:hover:text-m3-primary-dark text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                  className="touch-hit-expand inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[42px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                 >
                   <span className="material-symbols-rounded text-base" aria-hidden="true">
                     edit
@@ -280,7 +280,7 @@ export default function BandishLyricsViewer({
                 <button
                   type="button"
                   onClick={() => setEditModalVersionId("__new__")}
-                  className="touch-hit-expand inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[42px] px-3 sm:px-4 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary dark:hover:border-m3-primary-dark hover:text-m3-primary dark:hover:text-m3-primary-dark text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                  className="touch-hit-expand inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[42px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                 >
                   <span className="material-symbols-rounded text-base" aria-hidden="true">
                     add
@@ -301,7 +301,7 @@ export default function BandishLyricsViewer({
                 disabled={fontStep === 0}
                 aria-label="Decrease lyrics font size"
                 title="Decrease font size"
-                className="touch-hit-expand inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 text-xs font-bold hover:border-m3-primary disabled:opacity-40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                className="touch-hit-expand inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 text-xs font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark disabled:opacity-40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
                 A−
               </button>
@@ -311,7 +311,7 @@ export default function BandishLyricsViewer({
                 disabled={fontStep === FONT_STEPS.length - 1}
                 aria-label="Increase lyrics font size"
                 title="Increase font size"
-                className="touch-hit-expand inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-container-dark text-gray-800 dark:text-gray-200 text-xs font-bold hover:border-m3-primary disabled:opacity-40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                className="touch-hit-expand inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 text-xs font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark disabled:opacity-40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
                 A+
               </button>
@@ -333,7 +333,7 @@ export default function BandishLyricsViewer({
 
         {/* Alternate Version Metadata Bar (only shown when viewing an alternate version) */}
         {activeAltVersion && (
-          <div className="mb-8 px-5 py-3.5 rounded-2xl bg-m3-surface-container/70 dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-8 px-5 py-3.5 rounded-[1.75rem] bg-white dark:bg-m3-surface-container-dark flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-gray-700 dark:text-gray-300">
               <span className="font-bold text-gray-900 dark:text-white">
                 {activeAltVersion.label}
@@ -370,7 +370,7 @@ export default function BandishLyricsViewer({
                 <button
                   type="button"
                   onClick={() => setEditModalVersionId(activeAltVersion.id)}
-                  className="dir-touch-pill inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark text-gray-800 dark:text-gray-200 hover:border-m3-primary transition-colors cursor-pointer"
+                  className="dir-touch-pill inline-flex items-center gap-1 min-h-[36px] px-3.5 rounded-full text-xs font-bold bg-m3-surface-container hover:bg-m3-surface-high/70 dark:bg-m3-surface-high-dark/75 dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-sm" aria-hidden="true">
                     edit
@@ -381,7 +381,7 @@ export default function BandishLyricsViewer({
                   type="button"
                   disabled={deletingId === activeAltVersion.id}
                   onClick={() => void handleDeleteVersion(activeAltVersion)}
-                  className="dir-touch-pill inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full text-xs font-bold border border-m3-error/30 dark:border-m3-error-dark/30 bg-m3-error/10 dark:bg-m3-error-dark/15 text-m3-error dark:text-m3-error-dark hover:opacity-85 disabled:opacity-50 transition-opacity cursor-pointer"
+                  className="dir-touch-pill inline-flex items-center gap-1 min-h-[36px] px-3.5 rounded-full text-xs font-bold bg-m3-error/12 hover:bg-m3-error/20 dark:bg-m3-error-dark/16 dark:hover:bg-m3-error-dark/25 text-m3-error dark:text-m3-error-dark disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-sm" aria-hidden="true">
                     delete
@@ -395,7 +395,7 @@ export default function BandishLyricsViewer({
 
         {/* Lyrics Blocks */}
         {!hasDevanagari && !hasEnglish ? (
-          <div className="p-6 rounded-[2rem] border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface-container/60 dark:bg-m3-surface-container-dark">
+          <div className="p-6 rounded-[1.75rem] bg-white dark:bg-m3-surface-container-dark">
             <p className="text-gray-600 dark:text-gray-400">
               Lyrics have not been added for this version yet.
             </p>

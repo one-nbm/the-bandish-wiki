@@ -69,13 +69,13 @@ export function BookLinkButton({ bookTitle, book, sourcePage }: BookLinkButtonPr
     <a
       href={bookUrl}
       onClick={handleClick}
-      className="group inline-flex items-center gap-3.5 w-full sm:w-auto max-w-full px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+      className="group inline-flex items-center gap-3.5 w-full sm:w-auto max-w-full px-4 py-3 sm:px-5 sm:py-3.5 rounded-[1.75rem] bg-white dark:bg-m3-surface-container-dark border border-transparent hover:border-m3-primary/35 dark:hover:border-m3-primary-dark/40 [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
       title={`Explore ${bookTitle}`}
     >
       {/* Miniature Real Book Cover Thumbnail (matched to 230:330 aspect ratio) */}
       <div
         ref={thumbnailRef}
-        className={`relative w-[36px] h-[52px] rounded-[3px] overflow-hidden border border-black/15 dark:border-white/10 shrink-0 bg-m3-surface-high dark:bg-m3-surface-high-dark transition-all duration-300 group-hover:scale-105 ${
+        className={`relative w-[36px] h-[52px] rounded-md overflow-hidden border border-black/10 dark:border-white/10 shrink-0 bg-m3-surface-high dark:bg-m3-surface-high-dark transition-all duration-300 group-hover:scale-105 ${
           thumbnailHidden ? "opacity-0" : "opacity-100"
         }`}
       >

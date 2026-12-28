@@ -85,7 +85,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
   };
 
   return (
-    <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2.5rem] p-6 sm:p-8">
+    <div className="bg-white dark:bg-m3-surface-container-dark rounded-[2.25rem] p-6 sm:p-8">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
@@ -96,7 +96,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
               Pending Community Contributions
             </h2>
-            <span className="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 bg-m3-primary/10 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/20">
+            <span className="px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 bg-m3-primary/12 text-m3-primary dark:bg-m3-primary-dark/20 dark:text-m3-primary-dark">
               {pendingList.length} Pending
             </span>
           </div>
@@ -108,7 +108,7 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
 
       {/* List or Empty State */}
       {pendingList.length === 0 ? (
-        <div className="text-center py-12 px-4 border border-dashed border-gray-200 dark:border-m3-surface-high-dark rounded-2xl">
+        <div className="text-center py-12 px-4 rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/65">
           <span className="material-symbols-rounded text-4xl text-gray-600 dark:text-gray-400 mb-2 block">
             task_alt
           </span>
@@ -120,11 +120,11 @@ export default function AdminApprovalList({ initialPending, onActionComplete }: 
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/75 divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60 overflow-hidden">
           {pendingList.map((item) => (
             <div
               key={item.id}
-              className="p-4 sm:p-5 rounded-2xl border border-gray-100 dark:border-m3-surface-high-dark bg-m3-surface-container/30 dark:bg-m3-surface-container-dark/50 hover:border-m3-primary/30 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+              className="p-4 sm:p-5 hover:bg-m3-surface-container/90 dark:hover:bg-m3-surface-high-dark/45 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4"
             >
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">

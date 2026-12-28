@@ -69,7 +69,7 @@ export const getCachedPublicBandishes = unstable_cache(
         .range(from, to)
     );
   },
-  ["public-bandishes-archive-v4"],
+  ["public-bandishes-archive-v5"],
   { tags: [CACHE_TAG_BANDISHES], revalidate: 3600 }
 );
 

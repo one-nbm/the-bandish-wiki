@@ -22,10 +22,12 @@ import {
 } from "@/components/ArchiveFilterPanel";
 import { StickySearchToolbar } from "@/components/StickySearchToolbar";
 import { AdaptiveFilterChip, RemovableFilterChip } from "@/components/AdaptiveChip";
+import { WikiPageHeader } from "@/components/WikiPageHeader";
 import { motion, AnimatePresence } from "framer-motion";
 import { ReactLenis, useLenis } from 'lenis/react';
 import { LENIS_OPTIONS } from '@/components/SmoothScrolling';
 import { stepCardIndex, pickFirstVisibleIndex, pickHorizontalNeighbor, computeScrollDelta } from "@/lib/cardNavigation";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import {
   CANONICAL_LAY_PRESETS,
   CANONICAL_TAALS,
@@ -46,8 +48,8 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 // Incremental grid rendering: only a window of cards is mounted so hover/style/paint cost stays flat as the library grows
 const RENDER_BATCH = 36;
 const RENDER_PREFETCH_MARGIN = 12;
-// Flat keycap used by the keyboard hints (borders only, no shadows)
-const KBD_CAP_CLASS = "inline-flex items-center justify-center min-w-[1.15rem] h-[1.15rem] px-1 rounded border border-m3-surface-high dark:border-m3-surface-high-dark bg-white dark:bg-m3-surface-dark font-sans text-[0.65rem] leading-none text-gray-700 dark:text-gray-300";
+// Flat M3E tonal keycap used by the keyboard hints (zero shadows)
+const KBD_CAP_CLASS = "inline-flex items-center justify-center min-w-[1.35rem] h-[1.35rem] px-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-high-dark font-sans text-[0.68rem] font-bold leading-none text-gray-700 dark:text-gray-300";
 
 // Session-scoped in-memory archive cache (prevents re-downloading the full archive on back-navigation)
 const ARCHIVE_CACHE_TTL_MS = 3 * 60 * 1000;
@@ -100,7 +102,7 @@ export default function Home() {
   const [userRole, setUserRole] = useState<UserRole>("viewer");
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [userEmail, setUserEmail] = useState("");
-  const [contributorName, setContributorName] = useState("Anonymous");
+  const [contributorName, setContributorName] = useState("The Bandish Wiki");
 
   // --- 3. MODAL VISIBILITY STATES ---
   const [selectedBandish, setSelectedBandish] = useState<any | null>(null);
@@ -889,6 +891,17 @@ export default function Home() {
   }, [baseData]);
 
   const allComposers = useMemo(() => Array.from(new Set(baseData.map(b => b.composer).filter(Boolean))).sort(), [baseData]);
+  const summaryComposers = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          baseData
+            .map((b) => getSummaryComposer(b.composer))
+            .filter((c): c is string => Boolean(c))
+        )
+      ).sort(),
+    [baseData]
+  );
   const allTraditions = useMemo(() => {
     const set = new Set<string>();
     baseData.forEach((b) => {
@@ -917,7 +930,7 @@ export default function Home() {
   }, [baseData]);
 
   const fuseRaags = useMemo(() => new Fuse(allRaags, { threshold: 0.4 }), [allRaags]);
-  const fuseComposers = useMemo(() => new Fuse(allComposers, { threshold: 0.4 }), [allComposers]);
+  const fuseComposers = useMemo(() => new Fuse(summaryComposers, { threshold: 0.4 }), [summaryComposers]);
 
   const suggestedRaag = useMemo(() => {
     const cleanQuery = deferredQuery.trim();
@@ -1071,6 +1084,34 @@ export default function Home() {
                 transition={isInitialUrlBrowse ? { duration: 0 } : { duration: 0.4, delay: 0.1 }}
                 className="w-full"
               >
+                {/* Standardized Wiki Directory Header (matches /raags and /books) */}
+                <div className="max-w-6xl mx-auto dir-safe-x">
+                  <WikiPageHeader
+                    compact
+                    breadcrumbs={[
+                      {
+                        label: "Wiki",
+                        href: "/",
+                        icon: "arrow_back",
+                        onClick: (e) => {
+                          e.preventDefault();
+                          setIsInitialUrlBrowse(false);
+                          setHasStartedBrowsing(false);
+                          setIsFilterOpen(false);
+                          setQuery("");
+                          setActiveFilters([]);
+                          setShowFavoritesOnly(false);
+                          window.dispatchEvent(new Event("reset-browsing"));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        },
+                      },
+                      { label: "Bandishes" },
+                    ]}
+                    title="Bandish Directory"
+                    subtitle="Browse Hindustani classical compositions by raag, taal, lay, composer, source book, or gharana."
+                  />
+                </div>
+
                 {/* --- HERO SEARCH SECTION (Standard Adaptive StickySearchToolbar) --- */}
                 <StickySearchToolbar
                   headerRef={headerRef}
@@ -1129,10 +1170,10 @@ export default function Home() {
 
                       {/* Info Link (Desktop Row 1; moved to Row 2 on < md to keep search spacious) */}
                       <Link
-                        href="/guide"
-                        aria-label="How to use the wiki"
-                        className="group hidden md:flex items-center justify-center w-[3.25rem] h-[3.25rem] p-0 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
-                        title="Wiki Guide"
+                        href="/about"
+                        aria-label="About This Wiki"
+                        className="group hidden md:flex items-center justify-center w-[3.25rem] h-[3.25rem] p-0 bg-m3-primary/10 hover:bg-m3-primary/18 dark:bg-m3-primary-dark/14 dark:hover:bg-m3-primary-dark/24 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                        title="About This Wiki"
                       >
                         <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">info</span>
                       </Link>
@@ -1152,7 +1193,7 @@ export default function Home() {
                         <button
                           type="button"
                           onClick={() => setIsPublicSubmitOpen(true)}
-                          className="group hidden md:flex items-center justify-center h-[3.25rem] px-5 bg-m3-primary/5 hover:bg-m3-primary/10 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 border border-m3-primary/20 dark:border-m3-primary-dark/20 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
+                          className="group hidden md:flex items-center justify-center h-[3.25rem] px-5 bg-m3-primary/10 hover:bg-m3-primary/18 dark:bg-m3-primary-dark/14 dark:hover:bg-m3-primary-dark/24 text-m3-primary dark:text-m3-primary-dark rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-[1.04] active:scale-95 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
                           title="Submit a Bandish"
                         >
                           <span className="material-symbols-rounded text-[1.35rem]" aria-hidden="true">add</span>
@@ -1262,9 +1303,9 @@ export default function Home() {
 
                       {/* Mobile/Tablet Secondary Actions (< md): sleek inline icons on the exact same row */}
                       <Link
-                        href="/guide"
-                        aria-label="How to use the wiki"
-                        title="Wiki Guide"
+                        href="/about"
+                        aria-label="About This Wiki"
+                        title="About This Wiki"
                         className="md:hidden touch-hit-expand inline-flex items-center justify-center w-9 h-9 rounded-full text-m3-primary dark:text-m3-primary-dark active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                       >
                         <span className="material-symbols-rounded text-[1.2rem]" aria-hidden="true">info</span>
@@ -1287,7 +1328,7 @@ export default function Home() {
                           onClick={() => setIsPublicSubmitOpen(true)}
                           aria-label="Submit a Bandish"
                           title="Submit a Bandish"
-                          className="md:hidden touch-hit-expand inline-flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-3.5 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/20 dark:border-m3-primary-dark/25 text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                          className="md:hidden touch-hit-expand inline-flex items-center justify-center gap-1 w-9 h-9 sm:w-auto sm:px-3.5 rounded-full bg-m3-primary/10 hover:bg-m3-primary/18 dark:bg-m3-primary-dark/14 dark:hover:bg-m3-primary-dark/22 text-m3-primary dark:text-m3-primary-dark text-xs font-bold active:scale-95 transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                         >
                           <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">add</span>
                           <span className="hidden sm:inline">Submit</span>
@@ -1337,7 +1378,7 @@ export default function Home() {
                     {[180, 220, 160, 240, 190, 210].map((h, i) => (
                       <div
                         key={i}
-                        className="bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.5rem] border border-gray-100 dark:border-m3-surface-high-dark break-inside-avoid mb-4 animate-pulse flex flex-col justify-between"
+                        className="bg-white dark:bg-m3-surface-container-dark p-6 rounded-[1.75rem] break-inside-avoid mb-4 animate-pulse flex flex-col justify-between"
                         style={{ minHeight: `${h}px` }}
                       >
                         <div>
@@ -1511,7 +1552,11 @@ export default function Home() {
         onClose={() => setIsPublicSubmitOpen(false)}
         isSignedIn={isSignedIn}
         defaultEmail={userEmail}
-        defaultName={contributorName !== "Anonymous" ? contributorName : ""}
+        defaultName={
+          contributorName !== "The Bandish Wiki" && contributorName !== "Anonymous"
+            ? contributorName
+            : ""
+        }
       />
     </main>
   );

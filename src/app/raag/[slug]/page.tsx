@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import { getUserRole } from "@/app/actions";
 import { classifySamayBucket, getPraharBackdrop, isSafeHttpUrl } from "@/utils/raagHelpers";
 import { parseTaalList } from "@/utils/traditionFormatters";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 
 interface FurtherReadingLink {
   title: string;
@@ -80,11 +81,7 @@ function normalizeText(val?: string | null): string {
 }
 
 function isValidComposer(value: string | null | undefined): string | null {
-  const trimmed = value?.trim();
-  if (!trimmed) return null;
-  const lower = trimmed.toLowerCase();
-  if (lower === "unknown" || lower === "n/a" || lower === "none") return null;
-  return trimmed;
+  return getSummaryComposer(value);
 }
 
 function hasValidRendition(raw: unknown): boolean {
@@ -346,7 +343,7 @@ export default async function RaagPage({
         <section className="my-auto py-5 sm:py-10 space-y-6 sm:space-y-8 animate-page-enter animate-page-delay-1">
           {/* Title + Primary Archive CTA */}
           <div className="space-y-3.5 sm:space-y-5">
-            <h1 className="display-page-title text-[1.85rem] sm:text-5xl lg:text-[3.5rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.08] text-balance break-words [overflow-wrap:anywhere]">
+            <h1 className="display-page-title text-[1.75rem] sm:text-4xl lg:text-[2.75rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
               Raag {raag.name}
             </h1>
 
@@ -428,9 +425,11 @@ export default async function RaagPage({
                 {raag.thaat ? (
                   <Link
                     href={`/raags?thaat=${encodeURIComponent(raag.thaat)}`}
-                    className={`group inline-flex items-center gap-1 py-1.5 sm:py-0.5 text-m3-secondary dark:text-m3-secondary-dark hover:underline underline-offset-4 rounded-full ${FOCUS_RING}`}
+                    className={`group inline-flex items-center gap-1 py-1.5 sm:py-0.5 text-m3-secondary dark:text-m3-secondary-dark rounded-full ${FOCUS_RING}`}
                   >
-                    <span>{raag.thaat}</span>
+                    <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">
+                      {raag.thaat}
+                    </span>
                     <span
                       className="material-symbols-rounded text-base transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none"
                       aria-hidden="true"
@@ -601,26 +600,32 @@ export default async function RaagPage({
                   {raag.thaat && (
                     <Link
                       href={`/raags?thaat=${encodeURIComponent(raag.thaat)}`}
-                      className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                      className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
                     >
-                      <span>More {raag.thaat} Thaat raags</span>
+                      <span className="underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4">
+                        More {raag.thaat} Thaat raags
+                      </span>
                       <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
                     </Link>
                   )}
                   {samayBucket !== "Seasonal" && (
                     <Link
                       href={`/raags?samay=${encodeURIComponent(samayBucket)}`}
-                      className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                      className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
                     >
-                      <span>Other {samayBucket} raags</span>
+                      <span className="underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4">
+                        Other {samayBucket} raags
+                      </span>
                       <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
                     </Link>
                   )}
                   <Link
                     href="/editor"
-                    className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 transition-colors rounded ${FOCUS_RING}`}
+                    className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded ${FOCUS_RING}`}
                   >
-                    <span>Contribute a bandish</span>
+                    <span className="underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4">
+                      Contribute a bandish
+                    </span>
                     <span aria-hidden="true">+</span>
                   </Link>
                 </div>
@@ -646,7 +651,7 @@ export default async function RaagPage({
                         <Link
                           key={composer}
                           href={`/?${p.toString()}`}
-                          className={`touch-hit-expand group inline-flex items-center gap-1.5 max-w-full min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold bg-m3-tertiary/10 [@media(hover:hover)]:hover:bg-m3-tertiary/18 dark:bg-m3-tertiary-dark/12 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/22 border border-m3-tertiary/20 dark:border-m3-tertiary-dark/25 text-m3-tertiary dark:text-m3-tertiary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
+                          className={`touch-hit-expand group inline-flex items-center gap-1.5 max-w-full min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold bg-m3-tertiary/12 [@media(hover:hover)]:hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/14 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/24 text-m3-tertiary dark:text-m3-tertiary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
                         >
                           <span className="truncate">{composer}</span>
                           <span aria-hidden="true" className="opacity-45 shrink-0">·</span>
@@ -685,7 +690,7 @@ export default async function RaagPage({
                         <Link
                           key={taal}
                           href={`/?${p.toString()}`}
-                          className={`touch-hit-expand group inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold bg-m3-secondary/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/15 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/25 border border-m3-secondary/20 dark:border-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
+                          className={`touch-hit-expand group inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold bg-m3-secondary/12 [@media(hover:hover)]:hover:bg-m3-secondary/20 dark:bg-m3-secondary-dark/15 dark:[@media(hover:hover)]:hover:bg-m3-secondary-dark/25 text-m3-secondary dark:text-m3-secondary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
                         >
                           <span>{taal}</span>
                           <span aria-hidden="true" className="opacity-45">·</span>
@@ -794,9 +799,9 @@ export default async function RaagPage({
                       {matchingCount > 0 && (
                         <Link
                           href={`/?${variantParams.toString()}`}
-                          className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 rounded ${FOCUS_RING}`}
+                          className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs font-bold text-m3-primary dark:text-m3-primary-dark rounded ${FOCUS_RING}`}
                         >
-                          <span className="tabular-nums">
+                          <span className="tabular-nums [@media(hover:hover)]:group-hover:underline underline-offset-4">
                             Browse {matchingCount} {variant.name} bandish{matchingCount !== 1 ? "es" : ""}
                           </span>
                           <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
@@ -828,8 +833,10 @@ export default async function RaagPage({
                     rel="noopener noreferrer"
                     className={`group flex flex-col gap-0.5 py-1.5 min-w-0 max-w-full rounded ${FOCUS_RING}`}
                   >
-                    <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4 transition-colors">
-                      <span>{link.title}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">
+                      <span className="underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4">
+                        {link.title}
+                      </span>
                       <span
                         className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0 transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5"
                         aria-hidden="true"
@@ -854,9 +861,9 @@ export default async function RaagPage({
               {bandishCount > 0 && (
                 <Link
                   href={browseRaagHref}
-                  className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+                  className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark transition-colors rounded-full ${FOCUS_RING}`}
                 >
-                  <span className="tabular-nums">
+                  <span className="tabular-nums [@media(hover:hover)]:group-hover:underline underline-offset-4">
                     Search {bandishCount.toLocaleString()} bandish{bandishCount !== 1 ? "es" : ""} in archive
                   </span>
                   <span
@@ -869,13 +876,15 @@ export default async function RaagPage({
               )}
               <Link
                 href="/raags"
-                className={`touch-hit-expand inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
+                className={`touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full ${FOCUS_RING}`}
               >
-                <span>Browse all raags</span>
-                <span aria-hidden="true">→</span>
+                <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">
+                  Browse all raags
+                </span>
+                <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
               </Link>
               <span className="w-full sm:w-auto text-xs font-medium text-gray-600 dark:text-gray-400">
-                Documented by {raag.contributor || "Bandish Wiki Editorial"}
+                Documented by {raag.contributor || "The Bandish Wiki"}
               </span>
             </div>
             <div className="self-start sm:self-auto">

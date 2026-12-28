@@ -2,6 +2,7 @@ import React, { memo, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { parseTaalList } from "@/utils/traditionFormatters";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import { useRouter } from "next/navigation";
 
 export const BandishCard = memo(({
@@ -54,7 +55,7 @@ export const BandishCard = memo(({
         onClick={handleClick}
         data-bandish-id={bandish.id}
         aria-hidden={isSelected || undefined}
-        className={`bandish-card group relative bg-white dark:bg-m3-surface-container-dark p-4 sm:p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-primary/50 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/50 flex flex-col cursor-pointer overflow-hidden min-w-0 transition-opacity duration-200 ${
+        className={`bandish-card group relative bg-white dark:bg-m3-surface-container-dark p-4 sm:p-6 rounded-[1.75rem] border border-transparent [@media(hover:hover)]:hover:border-m3-primary/35 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/40 flex flex-col cursor-pointer overflow-hidden min-w-0 transition-opacity duration-200 ${
           isSelected ? "opacity-0 pointer-events-none" : "opacity-100"
         }`}
       >
@@ -165,16 +166,19 @@ export const BandishCard = memo(({
               {l}
             </button>
           ))}
-          {bandish.composer &&
-            !["unknown", "n/a", "none"].includes(String(bandish.composer).trim().toLowerCase()) && (
+          {(() => {
+            const visibleComposer = getSummaryComposer(bandish.composer);
+            if (!visibleComposer) return null;
+            return (
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); onToggleFilter("composer", bandish.composer); }}
+                onClick={(e) => { e.stopPropagation(); onToggleFilter("composer", visibleComposer); }}
                 className="touch-hit-expand inline-flex items-center bg-m3-tertiary/10 dark:bg-m3-tertiary-dark/12 [@media(hover:hover)]:hover:bg-m3-tertiary/20 dark:[@media(hover:hover)]:hover:bg-m3-tertiary-dark/22 text-m3-tertiary dark:text-m3-tertiary-dark px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-[13px] font-bold tracking-wide transition duration-200 text-left [@media(hover:hover)]:hover:scale-105 active:scale-95 cursor-pointer max-w-full"
               >
-                <span className="truncate">{bandish.composer}</span>
+                <span className="truncate">{visibleComposer}</span>
               </button>
-            )}
+            );
+          })()}
         </div>
         <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-3 sm:mb-4 whitespace-pre-wrap text-[0.95rem] sm:text-[1.02rem] transition-colors duration-300 line-clamp-4 min-w-0 break-words [overflow-wrap:anywhere]">
           {language === "english" ? bandish.lyrics.english : (bandish.lyrics.devanagari || "Devanagari lyrics not available")}

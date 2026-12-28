@@ -26,7 +26,7 @@
 }
 
 @theme inline {
-  --font-sans: "Google Sans Flex", var(--font-google-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Google Sans Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-devanagari: var(--font-noto-devanagari), "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
 }
 
@@ -170,27 +170,32 @@ body.is-scrolling .bandish-card {
 /* --- KEYBOARD NAVIGATION HIGHLIGHT ---
    The active card is marked imperatively (data-kb-active) by the homepage key handler,
    so arrow-key navigation never triggers a React render of the memoized cards.
-   Flat design: outline (follows border-radius) + border colour, no box-shadow/ring.
-   Reuses the existing compositor-only translateY transition; nothing new animates.
-   z-index stays at 2 so the card (and its pill) never rise above the sticky header (z-40).
+   Flat design: single inset outline (zero double-ring, zero CSS multi-column edge clipping, no shadows).
+   The "Press Enter to open" pill sits cleanly inside the card's reserved bottom CTA row so it is never
+   clipped by overflow-hidden or CSS columns.
+   z-index stays at 2 so the card never rises above the sticky header (z-40).
 */
 .bandish-card[data-kb-active="true"] {
   transform: translateY(-4px);
-  border-color: var(--color-m3-primary, #6750A4);
+  border-color: transparent;
   outline: 2px solid var(--color-m3-primary, #6750A4);
-  outline-offset: 3px;
+  outline-offset: -2px;
   z-index: 2;
 }
 .dark .bandish-card[data-kb-active="true"] {
-  border-color: var(--color-m3-primary-dark, #D0BCFF);
+  border-color: transparent;
   outline-color: var(--color-m3-primary-dark, #D0BCFF);
+}
+.bandish-card[data-kb-active="true"] .dir-cta-reveal {
+  opacity: 0 !important;
+  pointer-events: none;
 }
 .bandish-card[data-kb-active="true"]::after {
   content: "\21B5\00a0 Press Enter to open";
   position: absolute;
-  top: -0.9rem;
-  left: 1.5rem;
-  padding: 0.2rem 0.75rem;
+  bottom: 0.95rem;
+  left: 1rem;
+  padding: 0.25rem 0.75rem;
   border-radius: 9999px;
   background: var(--color-m3-primary, #6750A4);
   color: #ffffff;
@@ -200,6 +205,12 @@ body.is-scrolling .bandish-card {
   letter-spacing: 0.01em;
   white-space: nowrap;
   pointer-events: none;
+}
+@media (min-width: 640px) {
+  .bandish-card[data-kb-active="true"]::after {
+    bottom: 1.2rem;
+    left: 1.5rem;
+  }
 }
 .dark .bandish-card[data-kb-active="true"]::after {
   background: var(--color-m3-primary-dark, #D0BCFF);

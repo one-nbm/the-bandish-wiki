@@ -9,6 +9,7 @@ import { getUserRole } from "@/app/actions";
 import Link from "next/link";
 import type { Metadata } from "next";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
+import { WikiPageHeader } from "@/components/WikiPageHeader";
 import RaagsDirectoryClient, { type DirectoryRaagItem } from "./RaagsDirectoryClient";
 
 export const dynamic = "force-dynamic";
@@ -146,15 +147,16 @@ export default async function RaagsDirectoryPage() {
       <HeroSamayBackdrop samay="Evening" />
 
       <div id="raags-directory-top" className="relative z-10 w-full">
-        <div className="max-w-6xl mx-auto dir-safe-x pt-2 sm:pt-3 pb-1 animate-page-enter">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h1 className="display-page-title text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance">
-              Raag Directory
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium text-pretty">
-              Explore by performance time (Samay), parent Thaat, melodic angs, and bandishes.
-            </p>
-          </div>
+        <div className="max-w-6xl mx-auto dir-safe-x">
+          <WikiPageHeader
+            compact
+            breadcrumbs={[
+              { label: "Wiki", href: "/", icon: "arrow_back" },
+              { label: "Raags" },
+            ]}
+            title="Raag Directory"
+            subtitle="Explore by performance time (Samay), parent Thaat, melodic angs, and bandishes."
+          />
         </div>
 
         {raagsError ? (

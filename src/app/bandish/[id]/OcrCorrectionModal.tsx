@@ -261,12 +261,12 @@ export default function OcrCorrectionModal({
         ref={triggerRef}
         type="button"
         onClick={openModal}
-        className={`inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full text-xs sm:text-sm font-bold border transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+        className={`inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-full text-xs sm:text-sm font-bold transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
           isOpen ? "opacity-0 pointer-events-none" : "opacity-100"
         } ${
           isAdmin
-            ? "bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/15 dark:hover:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark border-m3-primary/30 dark:border-m3-primary-dark/30"
-            : "bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 border-m3-surface-high dark:border-m3-surface-high-dark"
+            ? "bg-m3-primary/12 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/16 dark:hover:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark"
+            : "bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200"
         }`}
       >
         <span className="material-symbols-rounded text-base" aria-hidden="true">

@@ -6,6 +6,8 @@ import Link from "next/link";
 export interface BreadcrumbItem {
   label: string;
   href?: string;
+  /** Optional click callback (e.g., to smoothly reset SPA browse view on `/`) */
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => void;
   /** Optional leading Material Symbol icon (commonly `arrow_back` on the first item) */
   icon?: string;
 }
@@ -49,6 +51,7 @@ export function PageBreadcrumbs({ items, className = "mb-3.5 sm:mb-7 md:mb-9" }:
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
+                  onClick={item.onClick}
                   className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1.5 sm:px-2 ${
                     isFirst
                       ? "-ml-1.5 sm:-ml-2 text-m3-primary dark:text-m3-primary-dark"
@@ -62,6 +65,23 @@ export function PageBreadcrumbs({ items, className = "mb-3.5 sm:mb-7 md:mb-9" }:
                   )}
                   <span>{item.label}</span>
                 </Link>
+              ) : item.onClick && !isLast ? (
+                <button
+                  type="button"
+                  onClick={item.onClick}
+                  className={`touch-hit-expand inline-flex items-center gap-1 py-1 px-1.5 sm:px-2 cursor-pointer ${
+                    isFirst
+                      ? "-ml-1.5 sm:-ml-2 text-m3-primary dark:text-m3-primary-dark"
+                      : "text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark"
+                  } rounded-full [@media(hover:hover)]:hover:bg-m3-surface-container dark:[@media(hover:hover)]:hover:bg-m3-surface-container-dark active:scale-[0.98] transition-colors ${FOCUS_RING}`}
+                >
+                  {item.icon && (
+                    <span className="material-symbols-rounded text-[1.05rem] sm:text-[1.1rem] shrink-0" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                  )}
+                  <span>{item.label}</span>
+                </button>
               ) : (
                 <span
                   aria-current={isLast ? "page" : undefined}

@@ -20,6 +20,7 @@ import { useToast } from "@/components/ToastProvider";
 import { motion, useIsPresent, useReducedMotion } from "framer-motion";
 import { type BandishLyricVersion, type UserRole } from "@/app/actions";
 import { formatGharanaDisplay } from "@/utils/traditionFormatters";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import { slugifyBookTitle } from "@/data/books";
 import { acquireScrollLock } from "@/utils/scrollLock";
 
@@ -216,13 +217,7 @@ export function BandishModal({
     [activeTradition]
   );
 
-  const cleanComposer =
-    bandish.composer &&
-    bandish.composer.trim() &&
-    bandish.composer.trim().toLowerCase() !== "unknown" &&
-    bandish.composer.trim().toLowerCase() !== "n/a"
-      ? bandish.composer.trim()
-      : null;
+  const cleanComposer = getSummaryComposer(bandish.composer);
 
   const cleanBook =
     activeBook &&
@@ -985,7 +980,7 @@ export function BandishModal({
                 ? `Version contributed by ${activeAltVersion.contributor}`
                 : bandish.contributor
                   ? `Contributed by ${bandish.contributor}`
-                  : "Bandish Wiki Archive"}
+                  : "Contributed by The Bandish Wiki"}
             </span>
             <span className="hidden md:inline text-xs text-gray-600 dark:text-gray-400">
               <kbd className="font-mono font-bold">C</kbd> copy ·{" "}

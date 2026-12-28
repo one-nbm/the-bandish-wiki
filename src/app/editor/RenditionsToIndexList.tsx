@@ -84,13 +84,13 @@ function SwipeableQueueRow({
         damping: 34,
         layout: { type: "spring", stiffness: 500, damping: 36 },
       }}
-      className="relative rounded-2xl overflow-hidden"
+      className="relative rounded-[1.5rem] overflow-hidden"
     >
       {/* Mobile Dual-Sided Swipe-to-Delete Backdrop (Flat M3 Error Tint, Zero Shadows) */}
       {isSwipeEnabled && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 rounded-2xl bg-m3-error/15 dark:bg-m3-error-dark/20 border border-m3-error/35 dark:border-m3-error-dark/35 flex items-center justify-between px-5 pointer-events-none"
+          className="absolute inset-0 rounded-[1.5rem] bg-m3-error/15 dark:bg-m3-error-dark/20 flex items-center justify-between px-5 pointer-events-none"
         >
           <motion.div
             style={{ opacity: leftBackdropOpacity }}
@@ -119,7 +119,7 @@ function SwipeableQueueRow({
         dragSnapToOrigin
         onDragStart={() => setSwiping(true)}
         onDragEnd={handleDragEnd}
-        className={`relative flex items-center justify-between gap-3 p-3.5 bg-m3-surface dark:bg-m3-surface-dark rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 group transition-colors ${
+        className={`relative flex items-center justify-between gap-3 px-4 py-3.5 bg-m3-surface-container/65 dark:bg-m3-surface-dark rounded-[1.5rem] hover:bg-m3-surface-container dark:hover:bg-m3-surface-high-dark/60 group transition-colors ${
           isSwipeEnabled ? "touch-pan-y cursor-grab active:cursor-grabbing" : ""
         }`}
       >
@@ -307,7 +307,7 @@ export default function RenditionsToIndexList() {
   );
 
   return (
-    <div className="bg-white dark:bg-m3-surface-container-dark p-6 sm:p-8 rounded-[2.5rem] border border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col min-h-[460px]">
+    <div className="bg-white dark:bg-m3-surface-container-dark p-6 sm:p-8 rounded-[2.25rem] flex flex-col min-h-[460px]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
@@ -329,7 +329,7 @@ export default function RenditionsToIndexList() {
           )}
         </div>
 
-        <span className="text-xs font-bold px-3.5 py-1.5 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300 self-start sm:self-auto shrink-0">
+        <span className="text-xs font-bold px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 self-start sm:self-auto shrink-0">
           {renditions.length} Queued
         </span>
       </div>
@@ -348,7 +348,7 @@ export default function RenditionsToIndexList() {
             Loading queue...
           </div>
         ) : renditions.length === 0 ? (
-          <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface/50 dark:bg-m3-surface-dark/50">
+          <div className="text-center py-12 px-4 rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/65">
             <span className="material-symbols-rounded text-3xl text-gray-400 mb-2">
               music_note
             </span>

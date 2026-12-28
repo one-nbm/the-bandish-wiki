@@ -125,7 +125,7 @@ export default function RenditionsSectionClient({
         <Link
           key={key}
           href={`/bandish/${relatedId}`}
-          className="touch-hit-expand bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-secondary dark:hover:border-m3-secondary-dark text-m3-secondary dark:text-m3-secondary-dark px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 max-w-full min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
+          className="touch-hit-expand bg-m3-secondary/10 hover:bg-m3-secondary/18 dark:bg-m3-secondary-dark/14 dark:hover:bg-m3-secondary-dark/22 text-m3-secondary dark:text-m3-secondary-dark px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 max-w-full min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-secondary"
         >
           <span className="truncate">{title}</span>
           <span className="material-symbols-rounded text-[0.8rem] shrink-0" aria-hidden="true">
@@ -137,7 +137,7 @@ export default function RenditionsSectionClient({
     return (
       <span
         key={key}
-        className="bg-m3-surface-container dark:bg-m3-surface-high-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300 px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center max-w-full min-w-0"
+        className="bg-m3-surface-container dark:bg-m3-surface-high-dark text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-xs font-bold inline-flex items-center max-w-full min-w-0"
       >
         <span className="truncate">{title}</span>
       </span>
@@ -199,8 +199,8 @@ export default function RenditionsSectionClient({
                   key={cardKey}
                   className={`group relative rounded-[1.75rem] overflow-hidden border transition-all duration-300 ease-[cubic-bezier(0.2,0,0,1)] [@media(hover:hover)]:hover:-translate-y-0.5 flex flex-col ${
                     isPlaying
-                      ? "bg-m3-primary/[0.06] dark:bg-m3-primary-dark/[0.10] border-m3-primary dark:border-m3-primary-dark"
-                      : "bg-white dark:bg-m3-surface-container-dark border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50"
+                      ? "bg-m3-primary/[0.08] dark:bg-m3-primary-dark/[0.12] border-m3-primary/60 dark:border-m3-primary-dark/60"
+                      : "bg-white dark:bg-m3-surface-container-dark border-transparent [@media(hover:hover)]:hover:border-m3-primary/35 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/40"
                   }`}
                 >
                   {/* Main Bounded Media + Summary Row (Keeps 16:9 thumbnail cleanly framed even for large recitals) */}
@@ -385,7 +385,7 @@ export default function RenditionsSectionClient({
             })}
           </div>
         ) : (
-          <div className="p-6 rounded-[1.75rem] border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface-container/60 dark:bg-m3-surface-container-dark flex flex-wrap items-center justify-between gap-4">
+          <div className="p-6 rounded-[1.75rem] bg-white dark:bg-m3-surface-container-dark flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-gray-700 dark:text-gray-300">
               No notable renditions have been linked to this composition yet.
             </p>
@@ -398,7 +398,7 @@ export default function RenditionsSectionClient({
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full text-sm font-bold bg-white dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:border-m3-primary dark:hover:border-m3-primary-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full text-sm font-bold bg-m3-primary/10 hover:bg-m3-primary/18 dark:bg-m3-primary-dark/15 dark:hover:bg-m3-primary-dark/24 text-m3-primary dark:text-m3-primary-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
               >
                 <span className="material-symbols-rounded text-base" aria-hidden="true">
                   login

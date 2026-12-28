@@ -185,7 +185,7 @@ export function BandishScanViewer({
 
   if (compact) {
     return (
-      <div className="rounded-[1.75rem] border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface-container/50 dark:bg-m3-surface-dark/60 overflow-hidden">
+      <div className="rounded-[1.75rem] bg-m3-surface-container/70 dark:bg-m3-surface-dark/70 overflow-hidden">
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
@@ -227,10 +227,10 @@ export function BandishScanViewer({
                   type="button"
                   aria-pressed={invertScan}
                   onClick={() => setInvertScan((v) => !v)}
-                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold border transition-colors ${
+                  className={`px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-bold transition-colors cursor-pointer ${
                     invertScan
-                      ? "bg-m3-primary/15 border-m3-primary text-m3-primary dark:text-m3-primary-dark"
-                      : "border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-300"
+                      ? "bg-m3-primary/18 text-m3-primary dark:bg-m3-primary-dark/22 dark:text-m3-primary-dark"
+                      : "bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark"
                   }`}
                 >
                   Invert
@@ -239,7 +239,7 @@ export function BandishScanViewer({
                   href={scanImageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-bold border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-700 dark:text-gray-200 hover:border-m3-primary"
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 min-h-[36px] rounded-full text-xs font-bold bg-white dark:bg-m3-surface-container-dark text-gray-700 dark:text-gray-200 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark transition-colors"
                 >
                   <span>Full PNG</span>
                   <span className="material-symbols-rounded text-xs" aria-hidden="true">
@@ -255,7 +255,7 @@ export function BandishScanViewer({
               height={800}
               unoptimized
               style={{ filter: filterStyle }}
-              className={`w-full h-auto rounded-xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-white ${darkGlareClass}`}
+              className={`w-full h-auto rounded-3xl bg-white ${darkGlareClass}`}
             />
           </div>
         )}
@@ -281,10 +281,10 @@ export function BandishScanViewer({
           ref={previewRef}
           type="button"
           onClick={(e) => openLightbox(e.currentTarget)}
-          className="group inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-m3-surface-container hover:bg-m3-surface-high dark:bg-m3-surface-high-dark/70 dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-gray-100 text-sm font-bold transition-[transform,background-color,color] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+          className="group inline-flex items-center gap-2.5 min-h-[48px] px-5 py-3 rounded-full bg-m3-tertiary/12 hover:bg-m3-tertiary/20 dark:bg-m3-tertiary-dark/16 dark:hover:bg-m3-tertiary-dark/25 text-m3-tertiary dark:text-m3-tertiary-dark text-sm font-bold transition-[transform,background-color,color] duration-200 ease-out [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
         >
           <span
-            className="material-symbols-rounded text-[1.15rem] text-m3-tertiary dark:text-m3-tertiary-dark shrink-0"
+            className="material-symbols-rounded text-[1.2rem] shrink-0"
             aria-hidden="true"
           >
             document_scanner
@@ -292,7 +292,7 @@ export function BandishScanViewer({
           <span>Open Original Scan</span>
         </button>
       ) : (
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2rem] overflow-hidden">
+      <div className="bg-white dark:bg-m3-surface-container-dark rounded-[2rem] overflow-hidden">
         {/* Top Controls Bar */}
         <div className="px-5 py-4 border-b border-m3-surface-high dark:border-m3-surface-high-dark flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

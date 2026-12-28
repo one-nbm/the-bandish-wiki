@@ -985,9 +985,9 @@ function BandishReviewPane({
                     href={`/bandish/${item.approved_bandish_id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-bold text-m3-primary dark:text-m3-primary-dark hover:underline inline-flex items-center gap-1"
+                    className="group font-bold text-m3-primary dark:text-m3-primary-dark inline-flex items-center gap-1"
                   >
-                    <span>View Live Entry</span>
+                    <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">View Live Entry</span>
                     <span aria-hidden="true" className="material-symbols-rounded text-sm">
                       open_in_new
                     </span>
@@ -999,12 +999,12 @@ function BandishReviewPane({
                 <button
                   type="button"
                   onClick={handleSyncEnglish}
-                  className="inline-flex items-center gap-1 font-semibold text-m3-secondary dark:text-m3-secondary-dark hover:underline cursor-pointer"
+                  className="group inline-flex items-center gap-1 font-semibold text-m3-secondary dark:text-m3-secondary-dark cursor-pointer"
                 >
                   <span aria-hidden="true" className="material-symbols-rounded text-sm">
                     sync_problem
                   </span>
-                  <span>English out of sync · Sync</span>
+                  <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">English out of sync · Sync</span>
                 </button>
               )}
             </div>

@@ -3,6 +3,7 @@ import { getCachedBookDirectoryStats } from "@/utils/supabase/cachedQueries";
 import { getUserRole } from "@/app/actions";
 import type { Metadata } from "next";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
+import { WikiPageHeader } from "@/components/WikiPageHeader";
 import BooksDirectoryClient, { type DirectoryBookItem } from "./BooksDirectoryClient";
 import {
   CURATED_BOOKS,
@@ -111,15 +112,16 @@ export default async function BooksDirectoryPage() {
       <HeroSamayBackdrop samay="Evening" />
 
       <div id="books-directory-top" className="relative z-10 w-full">
-        <div className="max-w-6xl mx-auto dir-safe-x pt-2 sm:pt-3 pb-1 animate-page-enter">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h1 className="display-page-title text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 dark:text-white tracking-tight leading-tight text-balance">
-              Book Directory
-            </h1>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium text-pretty">
-              Explore classical treatises, notation anthologies, and archival songbooks.
-            </p>
-          </div>
+        <div className="max-w-6xl mx-auto dir-safe-x">
+          <WikiPageHeader
+            compact
+            breadcrumbs={[
+              { label: "Wiki", href: "/", icon: "arrow_back" },
+              { label: "Books" },
+            ]}
+            title="Book Directory"
+            subtitle="Explore classical treatises, notation anthologies, and archival songbooks."
+          />
         </div>
 
         <Suspense

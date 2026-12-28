@@ -278,8 +278,12 @@ async function main() {
   // Map of machine-verifiable checks -> boolean (null means offline/skipped, preserve existing state)
   const autoChecks = {
     page_about: fileExists("src/app/about/page.tsx"),
-    page_privacy: fileExists("src/app/privacy/page.tsx"),
-    page_terms: fileExists("src/app/terms/page.tsx"),
+    page_privacy:
+      fileExists("src/app/privacy/page.tsx") &&
+      !fileContains("src/app/privacy/page.tsx", /ComingSoonPage/),
+    page_terms:
+      fileExists("src/app/terms/page.tsx") &&
+      !fileContains("src/app/terms/page.tsx", /ComingSoonPage/),
     scoped_beta_badges:
       fileContains("src/components/PublicBandishSubmitModal.tsx", /\bBeta\b/) &&
       fileContains("src/components/RoleApplicationModal.tsx", /\bBeta\b/),

@@ -12,8 +12,8 @@ const INDEPENDENT_VOWELS: Record<string, string> = {
   "ई": "ee",
   "उ": "u",
   "ऊ": "oo",
-  "ऋ": "ri",
-  "ॠ": "ree",
+  "ऋ": "Ri",
+  "ॠ": "Ree",
   "ए": "e",
   "ऐ": "ai",
   "ओ": "o",
@@ -29,8 +29,8 @@ const MATRAS: Record<string, string> = {
   "\u0940": "ee", // ी
   "\u0941": "u",  // ु
   "\u0942": "oo", // ू
-  "\u0943": "ri", // ृ
-  "\u0944": "ree",// ॄ
+  "\u0943": "Ri", // ृ
+  "\u0944": "Ree",// ॄ
   "\u0947": "e",  // े
   "\u0948": "ai", // ै
   "\u094b": "o",  // ो
@@ -50,39 +50,44 @@ const CONSONANTS: Record<string, string> = {
   "ज": "j",
   "झ": "jh",
   "ञ": "ny",
-  "ट": "t",
-  "ठ": "th",
-  "ड": "d",
-  "ढ": "dh",
-  "ण": "n",
+  // Retroflex stops & nasal (CAPITAL = Retroflex)
+  "ट": "T",
+  "ठ": "Th",
+  "ड": "D",
+  "ढ": "Dh",
+  "ण": "N",
+  // Dental stops & nasal (lowercase)
   "त": "t",
   "थ": "th",
   "द": "d",
   "ध": "dh",
   "न": "n",
   "ऩ": "n",
+  // Labials
   "प": "p",
   "फ": "ph",
   "ब": "b",
   "भ": "bh",
   "म": "m",
+  // Semivowels, liquids & retroflex lateral
   "य": "y",
   "र": "r",
   "ऱ": "r",
   "ल": "l",
-  "ळ": "l",
+  "ळ": "L",
   "व": "v",
+  // Sibilants (palatal sh, retroflex Sh, dental s) & aspirate
   "श": "sh",
-  "ष": "sh",
+  "ष": "Sh",
   "स": "s",
   "ह": "h",
-  // Precomposed nukta consonants
+  // Precomposed nukta consonants (retroflex flaps ड़=R, ढ़=Rh)
   "क़": "q",
   "ख़": "kh",
   "ग़": "gh",
   "ज़": "z",
-  "ड़": "d",
-  "ढ़": "dh",
+  "ड़": "R",
+  "ढ़": "Rh",
   "फ़": "f",
   "य़": "y",
 };
@@ -92,8 +97,8 @@ const NUKTA_MAP: Record<string, string> = {
   "ख": "kh",
   "ग": "gh",
   "ज": "z",
-  "ड": "d",
-  "ढ": "dh",
+  "ड": "R",
+  "ढ": "Rh",
   "फ": "f",
   "य": "y",
 };
@@ -106,6 +111,9 @@ const VISARGA = "\u0903";
 const AVAGRAHA = "\u093d";
 
 const LABIAL_CONSONANTS = new Set(["प", "फ", "ब", "भ", "म"]);
+const RETROFLEX_CONSONANTS = new Set(["ट", "ठ", "ड", "ढ", "ण", "ड़", "ढ़"]);
+const VELAR_STOPS = new Set(["क", "ख", "ग", "घ"]);
+const PALATAL_STOPS = new Set(["च", "छ", "ज", "झ"]);
 const DEVANAGARI_DIGITS: Record<string, string> = {
   "०": "0",
   "१": "1",
@@ -198,7 +206,7 @@ function transliterateWord(word: string): string {
   const chars = Array.from(word);
   const n = chars.length;
 
-  // Build syllable/phoneme tokens to apply Hindi/Braj schwa deletion cleanly
+  // Build syllable/phoneme tokens for vocal-friendly full-syllable Hindustani transliteration
   interface Token {
     kind: "consonant" | "vowel" | "other";
     text: string;
@@ -206,6 +214,7 @@ function transliterateWord(word: string): string {
     isConjunctEnd: boolean;
     followedByHalant: boolean;
     rawConsonant?: string;
+    isCombiningMarker?: boolean;
   }
 
   const tokens: Token[] = [];
@@ -217,30 +226,29 @@ function transliterateWord(word: string): string {
     // Special conjuncts: क्ष, ज्ञ, श्र
     if (ch === "क" && i + 2 < n && chars[i + 1] === HALANT && chars[i + 2] === "ष") {
       i += 3;
-      const base = "ksh";
+      const base = "kSh";
       if (i < n && chars[i] === HALANT) {
-        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: true });
+        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: true, rawConsonant: "ष" });
         i += 1;
       } else if (i < n && isMatra(chars[i])) {
-        tokens.push({ kind: "consonant", text: base + MATRAS[chars[i]], hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false });
+        tokens.push({ kind: "consonant", text: base + MATRAS[chars[i]], hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false, rawConsonant: "ष" });
         i += 1;
       } else {
-        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: false, isConjunctEnd: true, followedByHalant: false });
+        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: false, isConjunctEnd: true, followedByHalant: false, rawConsonant: "ष" });
       }
       continue;
     }
 
     if (ch === "ज" && i + 2 < n && chars[i + 1] === HALANT && chars[i + 2] === "ञ") {
       i += 3;
-      const base = "gya";
       if (i < n && chars[i] === HALANT) {
-        tokens.push({ kind: "consonant", text: "gy", hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: true });
+        tokens.push({ kind: "consonant", text: "gy", hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: true, rawConsonant: "ञ" });
         i += 1;
       } else if (i < n && isMatra(chars[i])) {
-        tokens.push({ kind: "consonant", text: "gy" + MATRAS[chars[i]], hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false });
+        tokens.push({ kind: "consonant", text: "gy" + MATRAS[chars[i]], hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false, rawConsonant: "ञ" });
         i += 1;
       } else {
-        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false });
+        tokens.push({ kind: "consonant", text: "gy", hasExplicitVowel: false, isConjunctEnd: true, followedByHalant: false, rawConsonant: "ञ" });
       }
       continue;
     }
@@ -249,14 +257,51 @@ function transliterateWord(word: string): string {
       i += 3;
       const base = "shr";
       if (i < n && chars[i] === HALANT) {
-        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: true });
+        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: true, rawConsonant: "र" });
         i += 1;
       } else if (i < n && isMatra(chars[i])) {
-        tokens.push({ kind: "consonant", text: base + MATRAS[chars[i]], hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false });
+        tokens.push({ kind: "consonant", text: base + MATRAS[chars[i]], hasExplicitVowel: true, isConjunctEnd: true, followedByHalant: false, rawConsonant: "र" });
         i += 1;
       } else {
-        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: false, isConjunctEnd: true, followedByHalant: false });
+        tokens.push({ kind: "consonant", text: base, hasExplicitVowel: false, isConjunctEnd: true, followedByHalant: false, rawConsonant: "र" });
       }
+      continue;
+    }
+
+    // Homorganic nasal conjuncts: ङ् before velars -> n (अङ्ग -> ang), ञ् before palatals -> n (पञ्चम -> pancham)
+    if (
+      ch === "ङ" &&
+      i + 2 < n &&
+      chars[i + 1] === HALANT &&
+      VELAR_STOPS.has(chars[i + 2])
+    ) {
+      tokens.push({
+        kind: "consonant",
+        text: "n",
+        hasExplicitVowel: true,
+        isConjunctEnd: false,
+        followedByHalant: true,
+        rawConsonant: ch,
+      });
+      i += 2;
+      continue;
+    }
+
+    if (
+      ch === "ञ" &&
+      i + 2 < n &&
+      chars[i + 1] === HALANT &&
+      PALATAL_STOPS.has(chars[i + 2])
+    ) {
+      tokens.push({
+        kind: "consonant",
+        text: "n",
+        hasExplicitVowel: true,
+        isConjunctEnd: false,
+        followedByHalant: true,
+        rawConsonant: ch,
+      });
+      i += 2;
       continue;
     }
 
@@ -318,20 +363,47 @@ function transliterateWord(word: string): string {
 
     if (ch === ANUSVARA) {
       const nextCh = i + 1 < n ? chars[i + 1] : "";
-      const nasal = LABIAL_CONSONANTS.has(nextCh) ? "m" : "n";
-      tokens.push({ kind: "other", text: nasal, hasExplicitVowel: true, isConjunctEnd: false, followedByHalant: false });
+      const nasal = LABIAL_CONSONANTS.has(nextCh)
+        ? "m"
+        : RETROFLEX_CONSONANTS.has(nextCh)
+          ? "N"
+          : "n";
+      tokens.push({
+        kind: "other",
+        text: nasal,
+        hasExplicitVowel: true,
+        isConjunctEnd: false,
+        followedByHalant: false,
+        isCombiningMarker: true,
+      });
       i += 1;
       continue;
     }
 
     if (ch === CHANDRABINDU) {
-      tokens.push({ kind: "other", text: "n", hasExplicitVowel: true, isConjunctEnd: false, followedByHalant: false });
+      const nextCh = i + 1 < n ? chars[i + 1] : "";
+      const nasal = RETROFLEX_CONSONANTS.has(nextCh) ? "N" : "n";
+      tokens.push({
+        kind: "other",
+        text: nasal,
+        hasExplicitVowel: true,
+        isConjunctEnd: false,
+        followedByHalant: false,
+        isCombiningMarker: true,
+      });
       i += 1;
       continue;
     }
 
     if (ch === VISARGA) {
-      tokens.push({ kind: "other", text: "h", hasExplicitVowel: true, isConjunctEnd: false, followedByHalant: false });
+      tokens.push({
+        kind: "other",
+        text: "h",
+        hasExplicitVowel: true,
+        isConjunctEnd: false,
+        followedByHalant: false,
+        isCombiningMarker: true,
+      });
       i += 1;
       continue;
     }
@@ -363,11 +435,15 @@ function transliterateWord(word: string): string {
     i += 1;
   }
 
-  // Improved SwarGanga-style Hindustani / Braj schwa deletion:
-  // Uses unambiguous vowel quantities (aa/ee/oo vs a/i/u) with natural Hindi
-  // final & medial open-syllable schwa deletion, keeping final `a` on
-  // single-consonant particles and semivowel/nasal consonant clusters (satya, krishna).
-  const KEEP_FINAL_CLUSTER_CHARS = new Set(["य", "र", "ल", "व", "न", "ण"]);
+  // Bandish Wiki Vocal-Syllable Schwa Rule (Option B — Full Medial Syllable Preservation):
+  // - All medial bare consonants retain their inherent `a` so sung Braj/Hindi/Sanskrit
+  //   syllables align cleanly with taal matras (e.g. बदरिया -> badariyaa, सावनकी -> saavanakee,
+  //   उमगे -> umage, जियरा -> jiyaraa, जयती -> jayatee).
+  // - Only the word-final bare consonant drops its trailing `a`, except on single-consonant
+  //   words (न -> na), syllables followed by visarga/anusvara/chandrabindu (नमः -> namah),
+  //   and final semivowel/nasal/liquid consonant clusters (कृष्ण -> kRiShNa, सत्य -> satya,
+  //   चन्द्र -> chandra, भस्म -> bhasma, यज्ञ -> yagya, मिश्र -> mishra).
+  const KEEP_FINAL_CLUSTER_CHARS = new Set(["य", "र", "ल", "व", "न", "ण", "ञ", "म", "ह"]);
   const phonemeIndices: number[] = [];
   for (let idx = 0; idx < tokens.length; idx++) {
     if (tokens[idx].kind === "consonant" || tokens[idx].kind === "vowel") {
@@ -376,63 +452,27 @@ function transliterateWord(word: string): string {
   }
 
   const keepSchwa = new Array<boolean>(tokens.length).fill(true);
-  let nextHasSoundedVowel = false;
 
-  for (let p = phonemeIndices.length - 1; p >= 0; p--) {
-    const idx = phonemeIndices[p];
-    const tok = tokens[idx];
+  if (phonemeIndices.length > 0) {
+    const lastP = phonemeIndices.length - 1;
+    const lastIdx = phonemeIndices[lastP];
+    const lastTok = tokens[lastIdx];
 
-    if (tok.kind === "vowel") {
-      nextHasSoundedVowel = true;
-      continue;
-    }
-
-    if (tok.followedByHalant) {
-      // Halant-joined consonant contributes no vowel; nextHasSoundedVowel stays as-is
-      continue;
-    }
-
-    if (tok.hasExplicitVowel) {
-      nextHasSoundedVowel = true;
-      continue;
-    }
-
-    // Bare consonant without halant or matra
-    if (p === phonemeIndices.length - 1) {
-      // Word-final bare consonant: keep `a` only for 1-consonant words or
-      // semivowel/nasal clusters (e.g. सत्य -> satya, कृष्ण -> krishna, चन्द्र -> chandra)
+    if (lastTok.kind === "consonant" && !lastTok.hasExplicitVowel && !lastTok.followedByHalant) {
+      const nextTok = lastIdx + 1 < tokens.length ? tokens[lastIdx + 1] : null;
+      const followedByMarker = Boolean(nextTok?.isCombiningMarker);
       const isSingleSyllableWord = phonemeIndices.length === 1;
       const keepClusterFinalA =
-        tok.isConjunctEnd && tok.rawConsonant && KEEP_FINAL_CLUSTER_CHARS.has(tok.rawConsonant);
+        lastTok.isConjunctEnd &&
+        Boolean(lastTok.rawConsonant) &&
+        KEEP_FINAL_CLUSTER_CHARS.has(lastTok.rawConsonant!);
       const keepPriyaFinalA =
-        tok.rawConsonant === "य" && p >= 2 && Boolean(tokens[phonemeIndices[p - 1]]?.isConjunctEnd);
-      keepSchwa[idx] = isSingleSyllableWord || Boolean(keepClusterFinalA) || keepPriyaFinalA;
-      nextHasSoundedVowel = keepSchwa[idx];
-      continue;
-    }
+        lastTok.rawConsonant === "य" &&
+        lastP >= 2 &&
+        Boolean(tokens[phonemeIndices[lastP - 1]]?.isConjunctEnd);
 
-    if (p === 0) {
-      // Never delete initial consonant's inherent `a`
-      keepSchwa[idx] = true;
-      nextHasSoundedVowel = true;
-      continue;
-    }
-
-    const prevToken = tokens[idx - 1];
-    const prevWasNasalOrVisarga =
-      prevToken?.kind === "other" && (prevToken.text === "n" || prevToken.text === "m" || prevToken.text === "h");
-    const prevPhonemeTok = tokens[phonemeIndices[p - 1]];
-    const prevWasClusterOrHalant =
-      tok.isConjunctEnd || Boolean(prevPhonemeTok?.followedByHalant);
-
-    // Medial bare consonant drops `a` when followed by a sounded vowel and preceded
-    // by a sounded syllable (without forming 3-consonant clusters after halant/anusvara).
-    if (nextHasSoundedVowel && !prevWasNasalOrVisarga && !prevWasClusterOrHalant) {
-      keepSchwa[idx] = false;
-      nextHasSoundedVowel = false;
-    } else {
-      keepSchwa[idx] = true;
-      nextHasSoundedVowel = true;
+      keepSchwa[lastIdx] =
+        isSingleSyllableWord || followedByMarker || keepClusterFinalA || keepPriyaFinalA;
     }
   }
 
@@ -450,8 +490,9 @@ function transliterateWord(word: string): string {
 }
 
 /**
- * Deterministically transliterates Devanagari bandish lyrics into clean lowercase
- * Hindustani English phonetic text, preserving stanza and line breaks.
+ * Deterministically transliterates Devanagari bandish lyrics into Bandish Wiki
+ * phonetic English (Capital = Retroflex, full vocal syllables), preserving stanza
+ * and line breaks.
  */
 export function transliterateDevanagari(devanagariText: string): string {
   if (!devanagariText) return "";
@@ -476,16 +517,16 @@ export function transliterateDevanagari(devanagariText: string): string {
     return converted
       .replace(/[ \t]+/g, " ")
       .replace(/\s+,/g, ",")
-      .trim()
-      .toLowerCase();
+      .trim();
   });
 
   return outLines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /**
- * Derives a clean English Title Case bandish title from the first 4-5 words
- * of the transliterated Sthayi.
+ * Derives a clean standard Title Case bandish title from the first 4-5 words
+ * of the transliterated Sthayi (normalizing mid-word retroflex capitals so display
+ * titles stay clean while lyrics preserve exact retroflex notation).
  */
 export function deriveTitleFromDevanagari(devanagariLyrics: string, maxWords = 5): string {
   const eng = transliterateDevanagari(devanagariLyrics);
@@ -502,7 +543,7 @@ export function deriveTitleFromDevanagari(devanagariLyrics: string, maxWords = 5
     .slice(0, maxWords);
 
   return words
-    .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ""))
+    .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ""))
     .join(" ");
 }
 

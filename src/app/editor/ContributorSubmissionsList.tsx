@@ -62,7 +62,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
   };
 
   return (
-    <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark rounded-[2.5rem] p-6 sm:p-8">
+    <div className="bg-white dark:bg-m3-surface-container-dark rounded-[2.25rem] p-6 sm:p-8">
       <div className="flex items-center gap-3 mb-6">
         <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-tertiary dark:text-m3-tertiary-dark">
           history_edu
@@ -78,7 +78,7 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
       </div>
 
       {submissions.length === 0 ? (
-        <div className="text-center py-12 px-4 border border-dashed border-gray-200 dark:border-m3-surface-high-dark rounded-2xl">
+        <div className="text-center py-12 px-4 rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/65">
           <span className="material-symbols-rounded text-4xl text-gray-600 dark:text-gray-400 mb-2 block">
             post_add
           </span>
@@ -90,11 +90,11 @@ export default function ContributorSubmissionsList({ initialSubmissions }: Contr
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/75 divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60 overflow-hidden">
           {submissions.map((item) => (
             <div
               key={item.id}
-              className="p-3.5 sm:p-4 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40"
+              className="p-4 sm:p-5 hover:bg-m3-surface-container/90 dark:hover:bg-m3-surface-high-dark/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

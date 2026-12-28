@@ -54,11 +54,11 @@ export interface SegmentedControlProps<T extends string> {
 
 const TRACK_SURFACE_CLASSES: Record<NonNullable<SegmentedControlProps<string>["surface"]>, string> = {
   surface:
-    "bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark",
+    "bg-m3-surface-container/90 dark:bg-m3-surface-dark",
   container:
-    "bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark",
+    "bg-m3-surface-container dark:bg-m3-surface-high-dark/80",
   white:
-    "bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark",
+    "bg-white dark:bg-m3-surface-high-dark/70",
 };
 
 const SIZE_CLASSES: Record<NonNullable<SegmentedControlProps<string>["size"]>, { track: string; button: string }> = {
@@ -154,7 +154,7 @@ export function SegmentedControl<T extends string>({
               "text-white dark:text-gray-900";
             const inactiveTextCls =
               option.inactiveTextClassName ??
-              "text-gray-800 dark:text-gray-200 hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50";
+              "text-gray-800 dark:text-gray-200 hover:bg-m3-surface-high/65 dark:hover:bg-m3-surface-high-dark";
 
             const ariaProps =
               role === "tablist"
@@ -175,11 +175,11 @@ export function SegmentedControl<T extends string>({
                 title={option.title}
                 onClick={() => onChange(option.value)}
                 {...ariaProps}
-                className={`relative max-w-full rounded-full font-bold transition-[transform,background-color,border-color,color] duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark disabled:opacity-50 disabled:cursor-not-allowed border ${
+                className={`relative max-w-full rounded-full font-bold transition-[transform,background-color,color] duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark disabled:opacity-50 disabled:cursor-not-allowed ${
                   sizePreset.button
                 } ${
                   isActive
-                    ? `border-transparent ${activeTextCls}`
+                    ? activeTextCls
                     : `${TRACK_SURFACE_CLASSES[surface]} ${inactiveTextCls}`
                 } ${buttonClassName}`}
               >

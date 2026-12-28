@@ -55,7 +55,7 @@ const TOP_LEVEL_SNIPPET = `[
     "book": "Sangita Raga-Kalpadruma",
     "lyrics": { ... },
     "youtube_renditions": [ ... ],
-    "contributor": "Anonymous"
+    "contributor": "The Bandish Wiki"
   }
 ]`;
 
@@ -98,7 +98,7 @@ const FULL_EXAMPLE_SNIPPET = `[
         "bandishes": ["Jhananana Jhananana Jhana Jhana"]
       }
     ],
-    "contributor": "Google Gemini"
+    "contributor": "The Bandish Wiki"
   }
 ]`;
 
@@ -154,7 +154,7 @@ export default function BulkGuide() {
               { field: "tradition", type: "String (Optional)", desc: "Gharana musical lineage. Key traditions: \"Gwalior\", \"Agra\", \"Jaipur-Atrauli\", \"Kirana\", \"Indore\", \"Patiala\", \"Delhi\", \"Rampur-Sahaswan\", \"Mewati\", \"Bhendibazaar\", or \"N/A\" for non-khyal/dhrupad compositions. Enables gharana filtering in the catalog." },
               { field: "book", type: "String (Optional)", desc: "Source anthology or publication where the bandish is documented (e.g. \"Sangita Raga-Kalpadruma\", \"Raag Sarita\"). Defaults to null/omitted." },
               { field: "is_published", type: "Boolean (Optional)", desc: "Visibility status. Set to false to restrict visibility exclusively to administrators (Admin Only / Draft mode). Defaults to true." },
-              { field: "contributor", type: "String (Optional)", desc: "Contributor name or identifier. Defaults to \"Anonymous\"." }
+              { field: "contributor", type: "String (Optional)", desc: "Contributor name or identifier. Defaults to \"The Bandish Wiki\"." }
             ].map((item, idx) => (
               <div key={idx} className="bg-m3-surface dark:bg-m3-surface-dark p-4 rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
                 <div className="flex items-center gap-2 shrink-0 sm:w-36">

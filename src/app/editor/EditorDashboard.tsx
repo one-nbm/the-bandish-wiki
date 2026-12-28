@@ -494,7 +494,7 @@ export default function EditorDashboard({
   return (
     <div className="relative z-10 flex flex-col gap-8">
       {/* Profile Settings Card */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 sm:p-8 rounded-[2.5rem] animate-page-enter">
+      <div className="bg-white dark:bg-m3-surface-container-dark p-5 sm:p-8 rounded-[2.25rem] animate-page-enter">
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2.5 min-w-0">
             <span className="material-symbols-rounded text-m3-primary dark:text-m3-primary-dark text-2xl shrink-0">person</span>
@@ -550,7 +550,7 @@ export default function EditorDashboard({
               <button
                 type="button"
                 onClick={() => setIsEditingName(true)}
-                className="px-5 py-2.5 bg-m3-surface dark:bg-m3-surface-dark hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs sm:text-sm border border-m3-surface-high dark:border-m3-surface-high-dark transition-transform duration-200 active:scale-95 flex items-center gap-2"
+                className="px-5 py-2.5 bg-m3-surface-container hover:bg-m3-surface-high/70 dark:bg-m3-surface-dark dark:hover:bg-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs sm:text-sm transition-all duration-200 active:scale-95 flex items-center gap-2 cursor-pointer"
               >
                 <span className="material-symbols-rounded text-base">edit</span>
                 <span>Edit Name</span>
@@ -570,10 +570,10 @@ export default function EditorDashboard({
         <button
           type="button"
           onClick={() => setActiveTab("bandishes")}
-          className={`group p-5 rounded-[2rem] border text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
+          className={`group p-5 rounded-[2rem] text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
             activeTab === "bandishes"
-              ? "bg-m3-primary/10 dark:bg-m3-primary-dark/15 border-2 border-m3-primary dark:border-m3-primary-dark"
-              : "bg-white dark:bg-m3-surface-container-dark border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 hover:-translate-y-0.5"
+              ? "bg-m3-primary/12 dark:bg-m3-primary-dark/16 ring-2 ring-inset ring-m3-primary/45 dark:ring-m3-primary-dark/50"
+              : "bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/60 hover:-translate-y-0.5"
           }`}
         >
           <div className="flex items-center justify-between w-full mb-3">
@@ -583,8 +583,8 @@ export default function EditorDashboard({
             <span
               className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-colors ${
                 activeTab === "bandishes"
-                  ? "bg-m3-primary/20 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 dark:border-m3-primary-dark/30"
-                  : "bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-400 group-hover:bg-m3-primary/10 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark"
+                  ? "bg-m3-primary/20 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark"
+                  : "bg-m3-surface-container dark:bg-m3-surface-dark text-gray-600 dark:text-gray-400 group-hover:bg-m3-primary/12 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark"
               }`}
             >
               <span>{activeTab === "bandishes" ? "Active" : "Filter"}</span>
@@ -627,10 +627,10 @@ export default function EditorDashboard({
         <button
           type="button"
           onClick={() => setActiveTab("raags")}
-          className={`group p-5 rounded-[2rem] border text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
+          className={`group p-5 rounded-[2rem] text-left transition-all duration-200 flex flex-col justify-between cursor-pointer active:scale-[0.98] ${
             activeTab === "raags"
-              ? "bg-m3-primary/10 dark:bg-m3-primary-dark/15 border-2 border-m3-primary dark:border-m3-primary-dark"
-              : "bg-white dark:bg-m3-surface-container-dark border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 hover:-translate-y-0.5"
+              ? "bg-m3-primary/12 dark:bg-m3-primary-dark/16 ring-2 ring-inset ring-m3-primary/45 dark:ring-m3-primary-dark/50"
+              : "bg-white dark:bg-m3-surface-container-dark hover:bg-m3-surface-container/70 dark:hover:bg-m3-surface-high-dark/60 hover:-translate-y-0.5"
           }`}
         >
           <div className="flex items-center justify-between w-full mb-3">
@@ -640,8 +640,8 @@ export default function EditorDashboard({
             <span
               className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-colors ${
                 activeTab === "raags"
-                  ? "bg-m3-primary/20 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark border border-m3-primary/30 dark:border-m3-primary-dark/30"
-                  : "bg-black/5 dark:bg-white/10 text-gray-500 dark:text-gray-400 group-hover:bg-m3-primary/10 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark"
+                  ? "bg-m3-primary/20 dark:bg-m3-primary-dark/25 text-m3-primary dark:text-m3-primary-dark"
+                  : "bg-m3-surface-container dark:bg-m3-surface-dark text-gray-600 dark:text-gray-400 group-hover:bg-m3-primary/12 group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark"
               }`}
             >
               <span>{activeTab === "raags" ? "Active" : "Filter"}</span>
@@ -667,7 +667,7 @@ export default function EditorDashboard({
         </button>
 
         {/* Action: Add Raag Modal */}
-        <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 rounded-[2rem] flex flex-col justify-between">
+        <div className="bg-white dark:bg-m3-surface-container-dark p-5 rounded-[2rem] flex flex-col justify-between">
           <div>
             <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark mb-2 block">
               add_circle
@@ -683,7 +683,7 @@ export default function EditorDashboard({
         </div>
 
         {/* Action: Bulk Add Bandishes */}
-        <div className={`bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 rounded-[2rem] flex flex-col justify-between ${
+        <div className={`bg-white dark:bg-m3-surface-container-dark p-5 rounded-[2rem] flex flex-col justify-between ${
           userRole !== "admin" ? "opacity-45" : ""
         }`}>
           <div>
@@ -719,7 +719,7 @@ export default function EditorDashboard({
                 </Link>
                 <Link
                   href="/bulk"
-                  className="w-full min-h-[40px] py-2 px-4 bg-m3-primary/10 hover:bg-m3-primary/20 dark:bg-m3-primary-dark/10 dark:hover:bg-m3-primary-dark/20 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs transition-transform duration-200 active:scale-95 flex items-center justify-center gap-1.5 border border-m3-primary/20 dark:border-m3-primary-dark/20 whitespace-nowrap"
+                  className="w-full min-h-[40px] py-2 px-4 bg-m3-primary/10 hover:bg-m3-primary/18 dark:bg-m3-primary-dark/14 dark:hover:bg-m3-primary-dark/22 text-m3-primary dark:text-m3-primary-dark rounded-full font-bold text-xs transition-all duration-200 active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <span className="material-symbols-rounded text-base shrink-0">cloud_upload</span>
                   <span>Bulk JSON Tool</span>
@@ -744,7 +744,7 @@ export default function EditorDashboard({
       </div>
 
       {/* Google Health Inspired Expressive Contributions Graph */}
-      <div className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 sm:p-8 rounded-[2.5rem] animate-page-enter animate-page-delay-2">
+      <div className="bg-white dark:bg-m3-surface-container-dark p-5 sm:p-8 rounded-[2.25rem] animate-page-enter animate-page-delay-2">
         {/* Header with Google Health Top Metric Hierarchy & Scope Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5 mb-6">
           <div className="min-w-0">
@@ -763,7 +763,7 @@ export default function EditorDashboard({
               {/* Admin Metrics & Drafts Visibility Pills (Clean separate pills — zero orphaned dots) */}
               {activeTab === "bandishes" && userRole === "admin" && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs tabular-nums">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface-container/80 dark:bg-m3-surface-dark text-xs tabular-nums">
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
                       {bandishMetrics.currentPublished} Published
                     </span>
@@ -778,7 +778,7 @@ export default function EditorDashboard({
                     role="switch"
                     aria-checked={showUnpublished}
                     onClick={() => setShowUnpublished(!showUnpublished)}
-                    className="touch-hit-expand inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark font-bold text-xs cursor-pointer transition-colors text-gray-700 dark:text-gray-300 hover:border-m3-primary dark:hover:border-m3-primary-dark hover:text-m3-primary dark:hover:text-m3-primary-dark"
+                    className="touch-hit-expand inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-m3-surface-container/80 hover:bg-m3-surface-high/60 dark:bg-m3-surface-dark dark:hover:bg-m3-surface-high-dark font-bold text-xs cursor-pointer transition-colors text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark"
                     title={showUnpublished ? "Click to hide unpublished bandishes from stats and table" : "Click to include unpublished bandishes in stats and table"}
                   >
                     <span className="text-xs uppercase tracking-wider text-gray-600 dark:text-gray-400 font-semibold whitespace-nowrap">
@@ -1089,9 +1089,9 @@ export default function EditorDashboard({
             </div>
 
             {/* Bottom Status Chip & Legend */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-m3-surface-high/70 dark:border-m3-surface-high-dark">
               {selectedItem ? (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-xs font-bold text-gray-800 dark:text-gray-200">
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-m3-surface-container/80 dark:bg-m3-surface-dark text-xs font-bold text-gray-800 dark:text-gray-200">
                   <span className={`material-symbols-rounded text-sm ${activeCategoryTheme.text}`}>
                     insights
                   </span>
@@ -1145,7 +1145,7 @@ export default function EditorDashboard({
         {/* Metric Badges Row */}
         {activeTab === "bandishes" ? (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Total Repertory
               </span>
@@ -1161,7 +1161,7 @@ export default function EditorDashboard({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Raags Covered
               </span>
@@ -1170,7 +1170,7 @@ export default function EditorDashboard({
               </span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Taals Represented
               </span>
@@ -1179,7 +1179,7 @@ export default function EditorDashboard({
               </span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Gharana Traditions
               </span>
@@ -1190,7 +1190,7 @@ export default function EditorDashboard({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 {datasetScope === "user" ? "Raags Authored" : "Total Catalog"}
               </span>
@@ -1199,7 +1199,7 @@ export default function EditorDashboard({
               </span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Parent Thaats
               </span>
@@ -1208,7 +1208,7 @@ export default function EditorDashboard({
               </span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Performance Samays
               </span>
@@ -1217,7 +1217,7 @@ export default function EditorDashboard({
               </span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-m3-surface dark:bg-m3-surface-dark border border-m3-surface-high dark:border-m3-surface-high-dark">
+            <div className="p-4 rounded-[1.5rem] bg-m3-surface-container/65 dark:bg-m3-surface-dark">
               <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 block">
                 Vadi Swaras
               </span>
@@ -1232,7 +1232,7 @@ export default function EditorDashboard({
       {/* Interactive "My Contributions" Management Workspace */}
       <div
         ref={tableContainerRef}
-        className="bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark p-5 sm:p-8 rounded-[2.5rem] animate-page-enter animate-page-delay-3"
+        className="bg-white dark:bg-m3-surface-container-dark p-5 sm:p-8 rounded-[2.25rem] animate-page-enter animate-page-delay-3"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>
@@ -1370,14 +1370,14 @@ export default function EditorDashboard({
             <ReactLenis
               options={LENIS_OPTIONS}
               data-lenis-prevent="true"
-              className="max-h-[380px] overflow-y-auto m3-scrollbar pr-2 space-y-2 overscroll-contain"
+              className="max-h-[400px] overflow-y-auto m3-scrollbar rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/75 divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60 overscroll-contain"
               onWheel={(e: React.WheelEvent) => e.stopPropagation()}
               onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
             >
               {paginatedBandishes.map((b) => (
                 <div
                   key={b.id}
-                  className="flex items-center justify-between gap-3 p-3.5 bg-m3-surface dark:bg-m3-surface-dark rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 group transition-colors"
+                  className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-m3-surface-container/90 dark:hover:bg-m3-surface-high-dark/45 group transition-colors"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
@@ -1427,7 +1427,7 @@ export default function EditorDashboard({
                     href={`/bandish/${b.id}`}
                     aria-label={`Open ${b.title}`}
                     title={`Open ${b.title}`}
-                    className="w-9 h-9 sm:w-auto sm:px-3.5 sm:py-1.5 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 hover:border-m3-primary/35 dark:hover:border-m3-primary-dark/35 active:scale-95 transition-all text-xs font-bold"
+                    className="w-9 h-9 sm:w-auto sm:px-4 sm:py-1.5 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary hover:text-white dark:hover:bg-m3-primary-dark dark:hover:text-gray-950 active:scale-95 transition-all text-xs font-bold"
                   >
                     <span className="hidden sm:inline">Open</span>
                     <span className="material-symbols-rounded text-[1.05rem]" aria-hidden="true">
@@ -1484,14 +1484,14 @@ export default function EditorDashboard({
           <ReactLenis
             options={LENIS_OPTIONS}
             data-lenis-prevent="true"
-            className="max-h-[380px] overflow-y-auto m3-scrollbar pr-2 space-y-2 overscroll-contain"
+            className="max-h-[400px] overflow-y-auto m3-scrollbar rounded-[1.75rem] bg-m3-surface-container/55 dark:bg-m3-surface-dark/75 divide-y divide-m3-surface-high/60 dark:divide-m3-surface-high-dark/60 overscroll-contain"
             onWheel={(e: React.WheelEvent) => e.stopPropagation()}
             onTouchMove={(e: React.TouchEvent) => e.stopPropagation()}
           >
             {paginatedRaags.map((r) => (
               <div
                 key={r.id}
-                className="flex items-center justify-between gap-3 p-3.5 bg-m3-surface dark:bg-m3-surface-dark rounded-2xl border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/40 dark:hover:border-m3-primary-dark/40 group transition-colors"
+                className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-m3-surface-container/90 dark:hover:bg-m3-surface-high-dark/45 group transition-colors"
               >
                 <div className="flex-1 min-w-0">
                   <Link
@@ -1527,7 +1527,7 @@ export default function EditorDashboard({
                   href={`/raag/${r.slug}`}
                   aria-label={`Open ${r.name}`}
                   title={`Open ${r.name}`}
-                  className="w-9 h-9 sm:w-auto sm:px-3.5 sm:py-1.5 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 hover:border-m3-primary/35 dark:hover:border-m3-primary-dark/35 active:scale-95 transition-all text-xs font-bold"
+                  className="w-9 h-9 sm:w-auto sm:px-4 sm:py-1.5 inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark hover:bg-m3-primary hover:text-white dark:hover:bg-m3-primary-dark dark:hover:text-gray-950 active:scale-95 transition-all text-xs font-bold"
                 >
                   <span className="hidden sm:inline">Open</span>
                   <span className="material-symbols-rounded text-[1.05rem]" aria-hidden="true">
@@ -1571,7 +1571,7 @@ export default function EditorDashboard({
                     setCurrentPage((p) => Math.max(1, p - 1));
                     tableContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                   }}
-                  className="dir-touch-pill px-3 py-1.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60 transition-all flex items-center gap-1 cursor-pointer"
+                  className="dir-touch-pill px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span className="material-symbols-rounded text-base">chevron_left</span>
                   <span className="hidden sm:inline">Prev</span>
@@ -1606,10 +1606,10 @@ export default function EditorDashboard({
                           setCurrentPage(pageNum);
                           tableContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                         }}
-                        className={`dir-touch-action w-8 h-8 sm:w-7 sm:h-7 rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
+                        className={`dir-touch-action w-8 h-8 sm:w-8 sm:h-8 rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${
                           isActive
                             ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
-                            : "border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60"
+                            : "bg-m3-surface-container/75 dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark"
                         }`}
                       >
                         {pageNum}
@@ -1625,7 +1625,7 @@ export default function EditorDashboard({
                     setCurrentPage((p) => Math.min(currentTotalPages, p + 1));
                     tableContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
                   }}
-                  className="dir-touch-pill px-3 py-1.5 rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/40 dark:hover:bg-m3-surface-high-dark/60 transition-all flex items-center gap-1 cursor-pointer"
+                  className="dir-touch-pill px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark text-gray-700 dark:text-gray-300 font-bold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span className="hidden sm:inline">Next</span>
                   <span className="material-symbols-rounded text-base">chevron_right</span>
@@ -1656,6 +1656,38 @@ export default function EditorDashboard({
       <div>
         <RenditionsToIndexList />
       </div>
+
+      {/* Transliterator Reference Note (Unboxed Footer Strip) */}
+      <footer className="pt-6 border-t border-m3-surface-high dark:border-m3-surface-high-dark flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-600 dark:text-gray-400">
+        <p className="max-w-[65ch] leading-relaxed">
+          <strong className="font-bold text-gray-900 dark:text-white">Devanagari Transliterator:</strong>{" "}
+          Preserves medial sung syllables (<span className="font-mono">badariyaa</span>), drops silent word-final <span className="font-mono">a</span>, and uses uppercase letters for retroflexes (<span className="font-mono">T, Th, D, Dh, R, Rh, N, Sh, L</span>) and vocalic <span className="font-mono">Ri</span>.
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 shrink-0">
+          <a
+            href="https://github.com/one-nbm/the-bandish-wiki/blob/main/scripts/transliterate.py"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="touch-hit-expand group inline-flex items-center gap-1 py-1 font-mono font-bold text-m3-primary dark:text-m3-primary-dark rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+          >
+            <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">transliterate.py</span>
+            <span className="material-symbols-rounded text-[14px] transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5" aria-hidden="true">
+              arrow_outward
+            </span>
+          </a>
+          <a
+            href="https://github.com/one-nbm/the-bandish-wiki/blob/main/src/utils/devanagariTransliterator.ts"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="touch-hit-expand group inline-flex items-center gap-1 py-1 font-mono font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+          >
+            <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">devanagariTransliterator.ts</span>
+            <span className="material-symbols-rounded text-[14px] transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5 [@media(hover:hover)]:group-hover:-translate-y-0.5" aria-hidden="true">
+              arrow_outward
+            </span>
+          </a>
+        </div>
+      </footer>
     </div>
   );
 }

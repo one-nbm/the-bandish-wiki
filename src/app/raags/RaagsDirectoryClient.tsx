@@ -599,7 +599,7 @@ export default function RaagsDirectoryClient({
       <article
         key={raag.slug}
         onClick={() => router.push(raagHref)}
-        className={`dir-card-hover group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-4 sm:p-6 rounded-[1.5rem] border border-m3-surface-high/80 dark:border-m3-surface-high-dark [@media(hover:hover)]:hover:border-m3-primary/50 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/50 flex flex-col justify-between gap-3.5 sm:gap-4 ${
+        className={`dir-card-hover group relative cursor-pointer bg-white dark:bg-m3-surface-container-dark p-4 sm:p-6 rounded-[1.75rem] border border-transparent [@media(hover:hover)]:hover:border-m3-primary/35 dark:[@media(hover:hover)]:hover:border-m3-primary-dark/40 flex flex-col justify-between gap-3.5 sm:gap-4 ${
           isStub ? "opacity-85 [@media(hover:hover)]:hover:opacity-100" : ""
         }`}
       >
@@ -1085,7 +1085,7 @@ export default function RaagsDirectoryClient({
         }`}
       >
         {filteredRaags.length === 0 ? (
-          <div className="p-10 sm:p-12 rounded-[1.5rem] bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
+          <div className="p-10 sm:p-12 rounded-[2rem] bg-white dark:bg-m3-surface-container-dark text-center space-y-4">
             <span
               className="material-symbols-rounded text-4xl text-gray-500 dark:text-gray-400"
               aria-hidden="true"
@@ -1173,14 +1173,17 @@ export default function RaagsDirectoryClient({
                 Missing a rare raag or bandish?{" "}
                 <Link
                   href="/editor"
-                  className={`inline-flex items-center min-h-[44px] sm:min-h-0 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline rounded-full px-1 whitespace-nowrap ${FOCUS_RING}`}
+                  className={`group inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 font-bold text-m3-primary dark:text-m3-primary-dark rounded-full px-1 whitespace-nowrap ${FOCUS_RING}`}
                 >
-                  Contribute to the archive&nbsp;→
+                  <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">
+                    Contribute to the archive
+                  </span>
+                  <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
                 </Link>
               </p>
               <a
                 href="#raags-directory-top"
-                className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark hover:border-m3-primary/60 dark:hover:border-m3-primary-dark/60 text-gray-800 dark:text-gray-200 font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
+                className={`group inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-4 py-1.5 rounded-full bg-m3-surface-container hover:bg-m3-surface-high/70 dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 font-bold hover:text-m3-primary dark:hover:text-m3-primary-dark ${BUTTON_MOTION} ${FOCUS_RING}`}
               >
                 <span
                   className="material-symbols-rounded text-base transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none"

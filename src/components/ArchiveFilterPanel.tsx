@@ -9,6 +9,7 @@ import {
   taalMatchesFilter,
 } from "@/utils/traditionFormatters";
 import { acquireScrollLock } from "@/utils/scrollLock";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 
 export type FilterEntry = { key: string; value: string };
 
@@ -164,8 +165,8 @@ function buildIndexedRows(rows: any[]): IndexedRow[] {
       }
     }
 
-    const compStr = typeof b.composer === "string" ? b.composer.trim() : "";
-    const composer = compStr && !PLACEHOLDER_VALUES.has(compStr.toLowerCase()) ? [compStr] : [];
+    const visibleComp = getSummaryComposer(b.composer);
+    const composer = visibleComp ? [visibleComp] : [];
 
     const bookRaw = typeof b.book === "string" ? b.book.trim() : "";
     const bookBase = bookRaw ? bookRaw.split(",")[0].trim() : "";

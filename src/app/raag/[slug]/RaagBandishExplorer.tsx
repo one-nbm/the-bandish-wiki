@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { parseTaalList, taalMatchesFilter } from "@/utils/traditionFormatters";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import { useLenis } from "lenis/react";
 
 export interface RaagAngVariant {
@@ -507,8 +508,7 @@ export default function RaagBandishExplorer({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredBandishes.map((b) => {
               const layLabel = formatLay(b.lay);
-              const composerLabel =
-                b.composer && b.composer.toLowerCase() !== "unknown" ? b.composer : null;
+              const composerLabel = getSummaryComposer(b.composer);
               const metaParts = [b.taal, layLabel, composerLabel].filter(Boolean);
 
               return (

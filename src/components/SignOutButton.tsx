@@ -5,7 +5,12 @@ import { createClient } from "@/utils/supabase/client";
 import { signOutAction } from "@/app/actions";
 import { useToast } from "./ToastProvider";
 
-export default function SignOutButton() {
+interface SignOutButtonProps {
+  /** Compact inline pill layout for modal footer rows (full-width on narrow phones). */
+  compact?: boolean;
+}
+
+export default function SignOutButton({ compact = false }: SignOutButtonProps) {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const { showToast } = useToast();
   const supabase = createClient();
@@ -49,19 +54,23 @@ export default function SignOutButton() {
   };
 
   return (
-    <button 
+    <button
       type="button"
       onClick={handleSignOut}
       disabled={isSigningOut}
       aria-busy={isSigningOut}
-      className="min-h-[44px] flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-m3-error/10 hover:bg-m3-error/20 dark:bg-m3-error-dark/12 dark:hover:bg-m3-error-dark/22 text-m3-error dark:text-m3-error-dark rounded-full font-bold text-sm transition-all duration-300 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap cursor-pointer" 
+      className={`${
+        compact ? "w-full sm:w-auto min-h-[42px] px-4 py-2" : "w-full min-h-[44px] px-4 py-2.5"
+      } inline-flex items-center justify-center gap-2 bg-m3-error/10 hover:bg-m3-error/20 dark:bg-m3-error-dark/14 dark:hover:bg-m3-error-dark/24 text-m3-error dark:text-m3-error-dark rounded-full font-bold text-sm transition-colors duration-200 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark`}
       title={isSigningOut ? "Signing out..." : "Sign Out"}
     >
-      <span className={`material-symbols-rounded text-[1.25rem] ${isSigningOut ? "animate-spin" : ""}`}>
+      <span
+        aria-hidden="true"
+        className={`material-symbols-rounded text-[1.15rem] ${isSigningOut ? "animate-spin" : ""}`}
+      >
         {isSigningOut ? "progress_activity" : "logout"}
       </span>
       <span>{isSigningOut ? "Signing out..." : "Sign Out"}</span>
     </button>
   );
 }
-

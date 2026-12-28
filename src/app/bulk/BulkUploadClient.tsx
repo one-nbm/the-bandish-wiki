@@ -172,7 +172,7 @@ export default function BulkUploadClient() {
           devanagari: item.lyrics.devanagari || ""
         } : { english: "", devanagari: "" },
         youtube_renditions: Array.isArray(item.youtube_renditions) ? item.youtube_renditions : [],
-        contributor: item.contributor ? String(item.contributor).trim() : "Anonymous"
+        contributor: item.contributor ? String(item.contributor).trim() : "The Bandish Wiki"
       };
 
       return {

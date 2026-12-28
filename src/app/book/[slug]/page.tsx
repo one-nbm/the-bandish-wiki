@@ -15,6 +15,7 @@ import {
   BookBackToTopButton,
 } from "@/components/BookEditorialBand";
 import { fetchAllBandishes } from "@/utils/supabase/fetchAll";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import {
   getCachedPublicBookDetail,
   type CachedBookDetailStatRow,
@@ -113,13 +114,8 @@ export default async function BookDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const isValidComposer = (value: string | null | undefined): string | null => {
-    const trimmed = value?.trim();
-    if (!trimmed) return null;
-    const lower = trimmed.toLowerCase();
-    if (lower === "unknown" || lower === "n/a" || lower === "none") return null;
-    return trimmed;
-  };
+  const isValidComposer = (value: string | null | undefined): string | null =>
+    getSummaryComposer(value);
 
   // Full-book statistics (actual counts across all catalogued entries)
   const totalBandishes = fullBookStatsRows.length;
@@ -268,7 +264,7 @@ export default async function BookDetailPage({ params }: PageProps) {
           {/* Right Column: Title, Inline Credits, Description, Primary CTA & Open Stats */}
           <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-6">
             <div>
-              <h1 className="display-page-title text-[1.85rem] sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
+              <h1 className="display-page-title text-[1.75rem] sm:text-4xl lg:text-[2.75rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.1] text-balance break-words [overflow-wrap:anywhere]">
                 {book.title}
               </h1>
               {book.originalTitleDevanagari && (
@@ -479,7 +475,7 @@ export default async function BookDetailPage({ params }: PageProps) {
                                 href={link.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="touch-hit-expand group inline-flex items-center gap-2 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                                className="touch-hit-expand group inline-flex items-center gap-2 py-1.5 text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                               >
                                 <span
                                   className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0"
@@ -487,7 +483,9 @@ export default async function BookDetailPage({ params }: PageProps) {
                                 >
                                   {isPdfOrArchive ? "picture_as_pdf" : "open_in_new"}
                                 </span>
-                                <span>{link.label}</span>
+                                <span className="underline decoration-m3-primary/35 dark:decoration-m3-primary-dark/35 group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4">
+                                  {link.label}
+                                </span>
                               </a>
                             );
                           })}
@@ -532,9 +530,9 @@ export default async function BookDetailPage({ params }: PageProps) {
                 {browseableCount > 0 && (
                   <Link
                     href={browseBookHref}
-                    className="touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                    className="touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                   >
-                    <span className="tabular-nums">
+                    <span className="tabular-nums [@media(hover:hover)]:group-hover:underline underline-offset-4">
                       Search {browseableCount.toLocaleString()} bandish{browseableCount !== 1 ? "es" : ""} in archive
                     </span>
                     <span
@@ -547,10 +545,12 @@ export default async function BookDetailPage({ params }: PageProps) {
                 )}
                 <Link
                   href="/books"
-                  className="touch-hit-expand inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
+                  className="touch-hit-expand group inline-flex items-center gap-1.5 py-1.5 text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2"
                 >
-                  <span>Browse all books</span>
-                  <span aria-hidden="true">→</span>
+                  <span className="[@media(hover:hover)]:group-hover:underline underline-offset-4">
+                    Browse all books
+                  </span>
+                  <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
                 </Link>
               </div>
               <div className="self-start sm:self-auto">

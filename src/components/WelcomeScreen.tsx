@@ -7,6 +7,7 @@ import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
 import { usePreferences } from "./PreferencesProvider";
 import { slugifyBookTitle } from "@/data/books";
+import { getSummaryComposer } from "@/utils/composerVisibility";
 import HeroSamayBackdrop from "./HeroSamayBackdrop";
 
 interface RaagRecord {
@@ -377,10 +378,7 @@ export default function WelcomeScreen({
       (raagsError ? "" : slugifyRaagFallback(featuredSample.raag))
     : "";
 
-  const featuredSampleComposer =
-    featuredSample?.composer && featuredSample.composer.toLowerCase() !== "unknown"
-      ? featuredSample.composer.trim()
-      : null;
+  const featuredSampleComposer = getSummaryComposer(featuredSample?.composer);
 
   const featuredSampleBook =
     featuredSample?.book && featuredSample.book.toLowerCase() !== "n/a"
@@ -529,7 +527,7 @@ export default function WelcomeScreen({
               aria-label="Search bandishes, raags, taals, or composers"
               className="w-full relative group"
             >
-              <div className="relative flex items-center p-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark focus-within:border-m3-primary dark:focus-within:border-m3-primary-dark focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-m3-primary dark:focus-within:outline-m3-primary-dark transition-colors duration-200">
+              <div className="relative flex items-center p-1.5 rounded-full bg-white dark:bg-m3-surface-container-dark border-2 border-m3-surface-high dark:border-m3-surface-high-dark focus-within:border-m3-primary dark:focus-within:border-m3-primary-dark transition-colors duration-200">
                 <div className="pl-2.5 sm:pl-4 flex items-center pointer-events-none shrink-0">
                   <span
                     className="material-symbols-rounded text-2xl text-gray-500 dark:text-gray-400 group-focus-within:text-m3-primary dark:group-focus-within:text-m3-primary-dark transition-colors duration-200"
@@ -669,9 +667,7 @@ export default function WelcomeScreen({
                                     {[
                                       `Raag ${item.raag}`,
                                       item.taal || null,
-                                      item.composer && item.composer.toLowerCase() !== "unknown"
-                                        ? item.composer
-                                        : null,
+                                      getSummaryComposer(item.composer),
                                     ]
                                       .filter(Boolean)
                                       .join(" · ")}
@@ -818,7 +814,7 @@ export default function WelcomeScreen({
             )}
 
             <Link
-              href="/guide"
+              href="/about"
               className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-2 rounded-full text-sm font-semibold text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark active:scale-95 transition-colors cursor-pointer ${FOCUS_RING}`}
             >
               <span
@@ -827,7 +823,7 @@ export default function WelcomeScreen({
               >
                 help
               </span>
-              <span>How it works</span>
+              <span>About this wiki</span>
             </Link>
           </div>
         </div>
@@ -951,10 +947,12 @@ export default function WelcomeScreen({
                 )}
                 <Link
                   href="/raags"
-                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-2 text-sm font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-surface-high dark:decoration-m3-surface-high-dark underline-offset-4 transition-colors rounded-full ${FOCUS_RING}`}
+                  className={`group inline-flex items-center gap-1.5 min-h-[44px] px-2 text-sm font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark transition-colors rounded-full ${FOCUS_RING}`}
                 >
-                  <span>Browse Raags</span>
-                  <span aria-hidden="true">→</span>
+                  <span className="underline decoration-m3-surface-high dark:decoration-m3-surface-high-dark group-hover:decoration-m3-primary dark:group-hover:decoration-m3-primary-dark underline-offset-4">
+                    Browse Raags
+                  </span>
+                  <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:translate-x-0.5">→</span>
                 </Link>
               </div>
             </div>
@@ -963,7 +961,7 @@ export default function WelcomeScreen({
               {/* Primary Editorial Typography & Open Dual-Script Verse */}
               <div className="lg:col-span-7 min-w-0">
                 <div className="mb-3.5 sm:mb-4">
-                  <h2 className="display-page-title text-[1.75rem] sm:text-4xl lg:text-[2.65rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.12] text-balance">
+                  <h2 className="display-page-title text-[1.4rem] sm:text-[1.8rem] lg:text-[2.05rem] font-extrabold text-gray-900 dark:text-white tracking-tight leading-[1.15] text-balance break-words [overflow-wrap:anywhere]">
                     {featuredSample.title || `Bandish in Raag ${featuredSample.raag}`}
                   </h2>
                   <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium mt-2">
@@ -975,10 +973,12 @@ export default function WelcomeScreen({
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm mb-7 sm:mb-9">
                   <Link
                     href={featuredSampleRaagSlug ? `/raag/${featuredSampleRaagSlug}` : "/raags"}
-                    className={`touch-hit-expand inline-flex items-center gap-1 py-1 pr-0.5 font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                    className={`touch-hit-expand group/raaglink inline-flex items-center gap-1 py-1 pr-0.5 font-bold text-m3-primary dark:text-m3-primary-dark active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
                   >
-                    <span>Raag {featuredSample.raag}</span>
-                    <span aria-hidden="true">→</span>
+                    <span className="[@media(hover:hover)]:group-hover/raaglink:underline underline-offset-4">
+                      Raag {featuredSample.raag}
+                    </span>
+                    <span aria-hidden="true" className="transition-transform duration-200 [@media(hover:hover)]:group-hover/raaglink:translate-x-0.5">→</span>
                   </Link>
                   {featuredSample.taal && (
                     <>
@@ -1097,12 +1097,14 @@ export default function WelcomeScreen({
                       featuredSampleBookSlug ? (
                         <Link
                           href={`/book/${featuredSampleBookSlug}`}
-                          className={`inline-flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark underline decoration-m3-primary/30 dark:decoration-m3-primary-dark/30 hover:decoration-m3-primary dark:hover:decoration-m3-primary-dark underline-offset-4 rounded ${FOCUS_RING}`}
+                          className={`group/booklink inline-flex items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300 hover:text-m3-primary dark:hover:text-m3-primary-dark rounded ${FOCUS_RING}`}
                         >
                           <span className="material-symbols-rounded text-base text-m3-tertiary dark:text-m3-tertiary-dark shrink-0" aria-hidden="true">
                             menu_book
                           </span>
-                          <span>{featuredSampleBook}</span>
+                          <span className="underline decoration-m3-primary/30 dark:decoration-m3-primary-dark/30 group-hover/booklink:decoration-m3-primary dark:group-hover/booklink:decoration-m3-primary-dark underline-offset-4">
+                            {featuredSampleBook}
+                          </span>
                         </Link>
                       ) : (
                         <span className="text-gray-700 dark:text-gray-300 font-medium">{featuredSampleBook}</span>
@@ -1172,7 +1174,7 @@ export default function WelcomeScreen({
 
                   <Link
                     href={`/bandish/${featuredSample.id}`}
-                    className={`group/sample inline-flex items-center gap-2 min-h-[44px] text-sm sm:text-base font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 active:scale-95 transition-all rounded-full ${FOCUS_RING}`}
+                    className={`group/sample inline-flex items-center justify-center sm:justify-start gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-m3-primary/14 hover:bg-m3-primary dark:bg-m3-primary-dark/18 dark:hover:bg-m3-primary-dark text-m3-primary hover:text-white dark:text-m3-primary-dark dark:hover:text-gray-950 text-sm font-bold ${SPRING_TRANSITION} [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                   >
                     <span>Open full bandish</span>
                     <span
@@ -1438,9 +1440,9 @@ export default function WelcomeScreen({
             </h2>
             <Link
               href="/raags"
-              className={`touch-hit-expand group/raags inline-flex items-center gap-1 py-1 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark hover:underline underline-offset-4 transition-colors whitespace-nowrap rounded-full ${FOCUS_RING}`}
+              className={`touch-hit-expand group/raags inline-flex items-center gap-1 py-1 text-xs sm:text-sm font-bold text-m3-primary dark:text-m3-primary-dark transition-colors whitespace-nowrap rounded-full ${FOCUS_RING}`}
             >
-              <span>
+              <span className="[@media(hover:hover)]:group-hover/raags:underline underline-offset-4">
                 {totalRaags > 0
                   ? `Browse all ${totalRaags.toLocaleString()} raags`
                   : "Browse all raags"}
@@ -1463,11 +1465,11 @@ export default function WelcomeScreen({
                 <Link
                   key={raag.slug}
                   href={`/raag/${raag.slug}`}
-                  className={`touch-hit-expand group/raag inline-flex items-center gap-1.5 sm:gap-2 min-h-[38px] sm:min-h-[42px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-m3-surface-container/80 dark:bg-m3-surface-container-dark border border-m3-surface-high/90 dark:border-m3-surface-high-dark hover:border-m3-primary/50 dark:hover:border-m3-primary-dark/50 hover:bg-m3-primary/10 dark:hover:bg-m3-primary-dark/15 text-[13px] sm:text-base font-bold text-gray-900 dark:text-white hover:text-m3-primary dark:hover:text-m3-primary-dark ${SPRING_TRANSITION} [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
+                  className={`touch-hit-expand group/raag inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-4 sm:px-5 py-2 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/14 hover:bg-m3-primary dark:hover:bg-m3-primary-dark text-[13px] sm:text-base font-bold text-m3-primary dark:text-m3-primary-dark hover:text-white dark:hover:text-gray-950 ${SPRING_TRANSITION} [@media(hover:hover)]:hover:-translate-y-0.5 active:scale-95 ${FOCUS_RING}`}
                 >
                   <span>Raag {raag.name}</span>
                   {typeof raag.count === "number" && (
-                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-400 group-hover/raag:text-m3-primary dark:group-hover/raag:text-m3-primary-dark tabular-nums">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/75 dark:bg-m3-surface-dark/60 text-m3-primary dark:text-m3-primary-dark group-hover/raag:bg-white/20 dark:group-hover/raag:bg-gray-950/20 group-hover/raag:text-white dark:group-hover/raag:text-gray-950 tabular-nums transition-colors">
                       {raag.count}
                     </span>
                   )}
