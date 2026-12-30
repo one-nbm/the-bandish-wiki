@@ -362,12 +362,45 @@ function transliterateWord(word: string): string {
     }
 
     if (ch === ANUSVARA) {
-      const nextCh = i + 1 < n ? chars[i + 1] : "";
-      const nasal = LABIAL_CONSONANTS.has(nextCh)
-        ? "m"
-        : RETROFLEX_CONSONANTS.has(nextCh)
-          ? "N"
-          : "n";
+      // Look ahead past trailing dandas / joiners to accurately detect word-final anusvara (e.g. शरणं॥)
+      let j = i + 1;
+      while (
+        j < n &&
+        (chars[j] === "।" ||
+          chars[j] === "॥" ||
+          chars[j] === NUKTA ||
+          chars[j] === "\u200c" ||
+          chars[j] === "\u200d")
+      ) {
+        j += 1;
+      }
+      const nextCh = j < n ? chars[j] : "";
+      const isWordFinalAnusvara = !nextCh || !/[\u0904-\u0939\u0958-\u0961]/.test(nextCh);
+      const prevTok = tokens.length > 0 ? tokens[tokens.length - 1] : null;
+      const afterInherentA =
+        Boolean(prevTok) &&
+        ((prevTok!.kind === "consonant" && !prevTok!.hasExplicitVowel && !prevTok!.followedByHalant) ||
+          (prevTok!.kind === "vowel" && prevTok!.text === "a"));
+      const isSanskritKim =
+        isWordFinalAnusvara &&
+        tokens.length === 1 &&
+        prevTok?.kind === "consonant" &&
+        prevTok.rawConsonant === "क" &&
+        prevTok.text === "ki";
+
+      let nasal: string;
+      if (isWordFinalAnusvara && (afterInherentA || isSanskritKim)) {
+        // Word-final anusvara after inherent short 'a' (Sanskrit/Persian -am: शरणं, स्वयं, अहं, दिल्बरं)
+        // or standalone Sanskrit किं (kim) resolves to 'm'; matra-final Hindi/Braj anusvara stays 'n'.
+        nasal = "m";
+      } else if (LABIAL_CONSONANTS.has(nextCh)) {
+        nasal = "m";
+      } else if (RETROFLEX_CONSONANTS.has(nextCh)) {
+        nasal = "N";
+      } else {
+        nasal = "n";
+      }
+
       tokens.push({
         kind: "other",
         text: nasal,

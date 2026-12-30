@@ -2855,6 +2855,8 @@ export interface BandishLyricVersion {
   scan_image_url?: string | null;
   notes?: string | null;
   contributor?: string | null;
+  /** When false, this alternate version is visible only to admins (when Show unpublished drafts is on). Defaults to true. */
+  is_published?: boolean;
 }
 
 export async function addBandishLyricVersion(
@@ -2866,6 +2868,7 @@ export async function addBandishLyricVersion(
     source_book?: string;
     source_page?: string;
     notes?: string;
+    is_published?: boolean;
   }
 ): Promise<{
   success: boolean;
@@ -2885,11 +2888,13 @@ export async function addBandishLyricVersion(
   const sourcePage = (payload.source_page || "").trim() || null;
   const notes = (payload.notes || "").trim() || null;
 
+  const isVersionPublished = role === "admin" ? payload.is_published !== false : true;
+
   if (label.length < 2 || label.length > 120) {
     return { success: false, error: "Please enter a version label (e.g. 'Agra Gharana' or 'Kramik Pustak Malika')." };
   }
-  if (!devanagari && !english) {
-    return { success: false, error: "Please provide Devanagari or English transliterated lyrics." };
+  if (isVersionPublished && !devanagari && !english) {
+    return { success: false, error: "Please provide Devanagari or English transliterated lyrics (or save as an Admin Draft)." };
   }
 
   const { data: existing, error: fetchErr } = await supabaseAdmin
@@ -2918,6 +2923,7 @@ export async function addBandishLyricVersion(
     scan_image_url: null,
     notes,
     contributor: contributorName,
+    is_published: isVersionPublished,
   };
 
   const nextVersions = [...currentVersions, newVersion];

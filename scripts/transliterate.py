@@ -193,8 +193,27 @@ def _transliterate_word(word: str) -> str:
             continue
 
         if ch == ANUSVARA:
-            next_ch = chars[i + 1] if i + 1 < n else ""
-            if next_ch in LABIAL_CONSONANTS:
+            j = i + 1
+            while j < n and chars[j] in ("।", "॥", NUKTA, "\u200c", "\u200d"):
+                j += 1
+            next_ch = chars[j] if j < n else ""
+            is_word_final_anusvara = (not next_ch) or (not re.match(r"[\u0904-\u0939\u0958-\u0961]", next_ch))
+            prev_tok = tokens[-1] if tokens else None
+            after_inherent_a = bool(prev_tok) and (
+                (prev_tok[0] == "consonant" and not prev_tok[2] and not prev_tok[4])
+                or (prev_tok[0] == "vowel" and prev_tok[1] == "a")
+            )
+            is_sanskrit_kim = (
+                is_word_final_anusvara
+                and len(tokens) == 1
+                and bool(prev_tok)
+                and prev_tok[0] == "consonant"
+                and prev_tok[5] == "क"
+                and prev_tok[1] == "ki"
+            )
+            if is_word_final_anusvara and (after_inherent_a or is_sanskrit_kim):
+                nasal = "m"
+            elif next_ch in LABIAL_CONSONANTS:
                 nasal = "m"
             elif next_ch in RETROFLEX_CONSONANTS:
                 nasal = "N"

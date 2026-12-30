@@ -138,7 +138,7 @@ export function BandishModal({
   onEdit,
 }: BandishModalProps) {
   const router = useRouter();
-  const { language, enableGlur } = usePreferences();
+  const { language, enableGlur, showUnpublished } = usePreferences();
   const { showToast } = useToast();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const isPresent = useIsPresent();
@@ -166,10 +166,12 @@ export function BandishModal({
     null
   );
 
-  const versions: BandishLyricVersion[] = useMemo(
-    () => (Array.isArray(bandish.lyric_versions) ? bandish.lyric_versions : []),
-    [bandish.lyric_versions]
-  );
+  const versions: BandishLyricVersion[] = useMemo(() => {
+    const raw = Array.isArray(bandish.lyric_versions) ? bandish.lyric_versions : [];
+    return raw.filter(
+      (v) => v.is_published !== false || (effectiveRole === "admin" && showUnpublished)
+    );
+  }, [bandish.lyric_versions, effectiveRole, showUnpublished]);
 
   const activeAltVersion = useMemo(
     () =>
@@ -181,11 +183,21 @@ export function BandishModal({
 
   const resolvedVersionId = activeAltVersion ? activeAltVersion.id : "primary";
 
+  const activeAltLegacyLyrics = activeAltVersion
+    ? (activeAltVersion as BandishLyricVersion & {
+        lyrics?: { devanagari?: string | null; english?: string | null; roman?: string | null };
+      }).lyrics
+    : undefined;
+
   const activeDevanagari = (
-    activeAltVersion ? activeAltVersion.devanagari : bandish.lyrics?.devanagari
+    activeAltVersion
+      ? activeAltVersion.devanagari ?? activeAltLegacyLyrics?.devanagari
+      : bandish.lyrics?.devanagari
   )?.trim();
   const activeEnglish = (
-    activeAltVersion ? activeAltVersion.english : bandish.lyrics?.english
+    activeAltVersion
+      ? activeAltVersion.english ?? activeAltLegacyLyrics?.english ?? activeAltLegacyLyrics?.roman
+      : bandish.lyrics?.english
   )?.trim();
   const hasDevanagari = Boolean(activeDevanagari);
   const hasEnglish = Boolean(activeEnglish);
@@ -907,7 +919,11 @@ export function BandishModal({
                   onChange={handleVersionChange}
                   options={[
                     { value: "primary", label: primaryLabel },
-                    ...versions.map((ver) => ({ value: ver.id, label: ver.label })),
+                    ...versions.map((ver) => ({
+                      value: ver.id,
+                      label: ver.label,
+                      icon: ver.is_published === false ? "lock" : undefined,
+                    })),
                   ]}
                 />
 

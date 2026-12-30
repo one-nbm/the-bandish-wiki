@@ -61,7 +61,7 @@ export default function BandishLyricsViewer({
   children,
 }: BandishLyricsViewerProps) {
   const router = useRouter();
-  const { language } = usePreferences();
+  const { language, showUnpublished } = usePreferences();
   const [bandishState, setBandishState] = useState<BandishFormRecord>(initialBandish);
   const [activeVersionId, setActiveVersionId] = useState<string>("primary");
   const [scriptMode, setScriptMode] = useState<ScriptMode>("both");
@@ -87,20 +87,30 @@ export default function BandishLyricsViewer({
   const canManageVersions = userRole === "admin" || userRole === "contributor";
   const isAdmin = userRole === "admin";
 
-  const versions: BandishLyricVersion[] = Array.isArray(bandishState.lyric_versions)
+  const allVersions: BandishLyricVersion[] = Array.isArray(bandishState.lyric_versions)
     ? bandishState.lyric_versions
     : [];
+  const versions = allVersions.filter(
+    (v) => v.is_published !== false || (isAdmin && showUnpublished)
+  );
 
   const activeAltVersion =
     activeVersionId === "primary"
       ? null
       : versions.find((v) => v.id === activeVersionId) || null;
+  const resolvedVersionId = activeAltVersion ? activeAltVersion.id : "primary";
+
+  const activeAltLegacyLyrics = activeAltVersion
+    ? (activeAltVersion as BandishLyricVersion & {
+        lyrics?: { devanagari?: string | null; english?: string | null; roman?: string | null };
+      }).lyrics
+    : undefined;
 
   const activeDevanagari = activeAltVersion
-    ? activeAltVersion.devanagari
+    ? activeAltVersion.devanagari ?? activeAltLegacyLyrics?.devanagari
     : bandishState.lyrics?.devanagari;
   const activeEnglish = activeAltVersion
-    ? activeAltVersion.english
+    ? activeAltVersion.english ?? activeAltLegacyLyrics?.english ?? activeAltLegacyLyrics?.roman
     : bandishState.lyrics?.english;
   const rawScanUrl = activeAltVersion
     ? activeAltVersion.scan_image_url || null
@@ -173,9 +183,12 @@ export default function BandishLyricsViewer({
         setActiveVersionId("primary");
       } else if (
         editModalVersionId === "__new__" &&
-        nextVersions.length > versions.length
+        nextVersions.length > allVersions.length
       ) {
-        setActiveVersionId(nextVersions[nextVersions.length - 1].id);
+        const newest = nextVersions[nextVersions.length - 1];
+        if (newest.is_published !== false || (isAdmin && showUnpublished)) {
+          setActiveVersionId(newest.id);
+        }
       }
       showToast({ type: "success", message: "Saved bandish changes." });
       router.refresh();
@@ -231,11 +244,15 @@ export default function BandishLyricsViewer({
               size="sm"
               surface="white"
               buttonClassName="min-h-[36px] sm:min-h-[38px] px-3.5 sm:px-4"
-              value={activeVersionId}
+              value={resolvedVersionId}
               onChange={setActiveVersionId}
               options={[
                 { value: "primary", label: primaryLabel },
-                ...versions.map((ver) => ({ value: ver.id, label: ver.label })),
+                ...versions.map((ver) => ({
+                  value: ver.id,
+                  label: ver.label,
+                  icon: ver.is_published === false ? "lock" : undefined,
+                })),
               ]}
             />
           </div>
@@ -269,7 +286,7 @@ export default function BandishLyricsViewer({
               <>
                 <button
                   type="button"
-                  onClick={() => setEditModalVersionId(activeVersionId)}
+                  onClick={() => setEditModalVersionId(resolvedVersionId)}
                   className="touch-hit-expand inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[42px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:text-m3-primary dark:hover:text-m3-primary-dark text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
                 >
                   <span className="material-symbols-rounded text-base" aria-hidden="true">
@@ -338,6 +355,14 @@ export default function BandishLyricsViewer({
               <span className="font-bold text-gray-900 dark:text-white">
                 {activeAltVersion.label}
               </span>
+              {activeAltVersion.is_published === false && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-m3-tertiary/15 dark:bg-m3-tertiary-dark/20 text-m3-tertiary dark:text-m3-tertiary-dark font-bold">
+                  <span className="material-symbols-rounded text-xs" aria-hidden="true">
+                    lock
+                  </span>
+                  <span>Admin Draft</span>
+                </span>
+              )}
               {activeVersionSubtitle && (
                 <span className="text-gray-600 dark:text-gray-400">
                   · {activeVersionSubtitle}

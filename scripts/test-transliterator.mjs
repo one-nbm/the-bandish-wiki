@@ -112,9 +112,23 @@ const WORD_AND_LINE_CASES = [
   { label: "ङ+् before velars & standalone ङ", input: "अङ्ग शङ्कर कालिङ्गड़ा", expected: "ang shankar kaalingaRaa" },
   { label: "ञ+् before palatals", input: "पञ्चम चञ्चल मञ्जरी", expected: "pancham chanchal manjaree" },
 
-  // 11. Visarga & word-final combining markers (bug fix: नमः -> namah, स्वयं -> svayan)
+  // 11. Visarga & word-final combining markers (नमः -> namah; Sanskrit/Persian -am & किं -> -m)
   { label: "Visarga preserves schwa", input: "नमो नमः पुनः प्रातः", expected: "namo namah punah praatah" },
-  { label: "Word-final anusvara after bare consonant", input: "स्वयं अहं", expected: "svayan ahan" },
+  {
+    label: "Word-final anusvara after bare consonant -> -m (Sanskrit/Persian/Tarana)",
+    input: "स्वयं अहं त्वं एवं शरणं दिल्बरं गुफ़्तं बंबं",
+    expected: "svayam aham tvam evam sharaNam dilbaram guftam bambam",
+  },
+  {
+    label: "Word-final anusvara with trailing dandas & Sanskrit किं -> kim",
+    input: "विधि लिखितमविचलितं त्वन्यथा, किं भविष्यति।\n\nनरहरि चरण युगमेव खलु शरणं ते शरणं ते शरणं॥",
+    expected: "vidhi likhitamavichalitam tvanyathaa, kim bhaviShyati\n\nnarahari charaN yugamev khalu sharaNam te sharaNam te sharaNam",
+  },
+  {
+    label: "Hindi/Braj matra-final anusvara stays -n",
+    input: "में मैं नहीं सों हों हैं तूं कहूं नहिं मोहिं कबहुं जहां बतियां",
+    expected: "men main naheen son hon hain toon kahoon nahin mohin kabahun jahaan batiyaan",
+  },
 
   // 12. Word-final clusters & single-consonant particles
   { label: "Single-consonant particle keeps a", input: "न त", expected: "na ta" },

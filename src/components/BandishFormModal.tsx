@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
@@ -84,6 +85,19 @@ interface BandishFormModalProps {
 
 const emptySubscribe = () => () => {};
 
+function extractVersionLyrics(v: BandishLyricVersion): {
+  devanagari: string;
+  english: string;
+} {
+  const legacy = (v as BandishLyricVersion & {
+    lyrics?: { devanagari?: string | null; english?: string | null; roman?: string | null };
+  }).lyrics;
+  return {
+    devanagari: v.devanagari ?? legacy?.devanagari ?? "",
+    english: v.english ?? legacy?.english ?? legacy?.roman ?? "",
+  };
+}
+
 function createBlankVersion(contributorName: string): BandishLyricVersion {
   return {
     id:
@@ -103,6 +117,7 @@ function createBlankVersion(contributorName: string): BandishLyricVersion {
     scan_image_url: null,
     notes: "",
     contributor: contributorName,
+    is_published: true,
   };
 }
 
@@ -150,6 +165,7 @@ export default function BandishFormModal({
 
   // Alternate Lyric Versions (independently editable tabs)
   const [formVersions, setFormVersions] = useState<BandishLyricVersion[]>([]);
+  const hiddenAdminDraftVersionsRef = useRef<BandishLyricVersion[]>([]);
   const [activeVersionTab, setActiveVersionTab] = useState<string>("primary");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -285,15 +301,31 @@ export default function BandishFormModal({
         setFormIsPublished(bandish.is_published !== false);
         setFormSourceType(bandish.source_type === "ocr" ? "ocr" : "human");
 
-        const existingVersions: BandishLyricVersion[] = Array.isArray(
+        const normalizedVersions: BandishLyricVersion[] = Array.isArray(
           bandish.lyric_versions
         )
-          ? bandish.lyric_versions.map((v) => ({
-              ...v,
-              source_type:
-                v.source_type || (v.scan_image_url ? "ocr" : "human"),
-            }))
+          ? bandish.lyric_versions.map((v) => {
+              const extracted = extractVersionLyrics(v);
+              return {
+                ...v,
+                devanagari: extracted.devanagari,
+                english: extracted.english,
+                source_type:
+                  v.source_type || (v.scan_image_url ? "ocr" : "human"),
+                is_published: v.is_published !== false,
+              };
+            })
           : [];
+
+        // Non-admin contributors should not see or accidentally drop Admin-only draft versions
+        const existingVersions =
+          userRole === "admin"
+            ? normalizedVersions
+            : normalizedVersions.filter((v) => v.is_published !== false);
+        hiddenAdminDraftVersionsRef.current =
+          userRole === "admin"
+            ? []
+            : normalizedVersions.filter((v) => v.is_published === false);
 
         if (initialVersionId === "__new__") {
           const blank = createBlankVersion(contributorName);
@@ -327,11 +359,12 @@ export default function BandishFormModal({
         setFormIsPublished(true);
         setFormSourceType("human");
         setFormVersions([]);
+        hiddenAdminDraftVersionsRef.current = [];
         setActiveVersionTab("primary");
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [isOpen, isEdit, bandish, initialVersionId, contributorName]);
+  }, [isOpen, isEdit, bandish, initialVersionId, contributorName, userRole]);
 
   const handleClose = useCallback(() => {
     setIsClosing(true);
@@ -524,6 +557,7 @@ export default function BandishFormModal({
       const rawDev = (v.devanagari || "").trim();
       const dev = rawDev ? cleanDevanagariLyrics(rawDev) : "";
       const eng = (v.english || "").trim();
+      const isVersionPublished = userRole === "admin" ? v.is_published !== false : true;
       if (!lbl && !dev && !eng) {
         // Ignore completely empty untouched draft tab
         continue;
@@ -537,10 +571,13 @@ export default function BandishFormModal({
         });
         return;
       }
-      if (!dev && !eng) {
+      if (isVersionPublished && !dev && !eng) {
         setActiveVersionTab(v.id);
         showToast({
-          message: `Version "${lbl}" needs Devanagari or English transliterated lyrics.`,
+          message:
+            userRole === "admin"
+              ? `Version "${lbl}" needs lyrics to be Public — add lyrics or switch it to Admin Draft.`
+              : `Version "${lbl}" needs Devanagari or English transliterated lyrics.`,
           type: "error",
         });
         return;
@@ -567,8 +604,14 @@ export default function BandishFormModal({
         scan_image_url: v.scan_image_url || null,
         notes: (v.notes || "").trim() || null,
         contributor: v.contributor || contributorName,
+        is_published: isVersionPublished,
       });
     }
+
+    const finalVersions =
+      hiddenAdminDraftVersionsRef.current.length > 0
+        ? [...cleanedVersions, ...hiddenAdminDraftVersionsRef.current]
+        : cleanedVersions;
 
     setIsSubmitting(true);
 
@@ -594,7 +637,7 @@ export default function BandishFormModal({
         english: formEnglish.trim(),
         devanagari: cleanedPrimaryDev,
       },
-      lyric_versions: cleanedVersions,
+      lyric_versions: finalVersions,
       contributor: contributorName,
     };
 
@@ -770,6 +813,7 @@ export default function BandishFormModal({
                   ...formVersions.map((ver, idx) => ({
                     value: ver.id,
                     label: ver.label?.trim() || `Version ${idx + 2}`,
+                    icon: ver.is_published === false ? "lock" : undefined,
                   })),
                 ]}
               />
@@ -1339,6 +1383,56 @@ export default function BandishFormModal({
                           open_in_new
                         </span>
                       </a>
+                    </div>
+                  )}
+
+                  {/* Per-Version Visibility Toggle (Admin Only — Draft versions allow saving without lyrics & stay hidden from public) */}
+                  {userRole === "admin" && (
+                    <div className="w-full p-4 rounded-[1.5rem] bg-m3-surface-container/75 dark:bg-m3-surface-dark flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                            activeAltVersion.is_published === false
+                              ? "bg-m3-tertiary/15 dark:bg-m3-tertiary-dark/20 text-m3-tertiary dark:text-m3-tertiary-dark"
+                              : "bg-emerald-500/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300"
+                          }`}
+                        >
+                          <span className="material-symbols-rounded text-lg">
+                            {activeAltVersion.is_published === false ? "lock" : "public"}
+                          </span>
+                        </span>
+                        <div className="min-w-0">
+                          <span className="text-sm font-bold text-gray-900 dark:text-white block">
+                            Version Visibility
+                          </span>
+                          <span className="text-xs text-gray-600 dark:text-gray-400">
+                            {activeAltVersion.is_published === false
+                              ? "Admin Draft · Hidden from public visitors (lyrics optional while drafting)"
+                              : "Public · Shown to all visitors on this bandish page"}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveVersionField({
+                            is_published: activeAltVersion.is_published === false,
+                          })
+                        }
+                        className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold transition-colors duration-150 active:scale-95 flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                          activeAltVersion.is_published === false
+                            ? "bg-m3-tertiary/15 hover:bg-m3-tertiary/25 dark:bg-m3-tertiary-dark/20 dark:hover:bg-m3-tertiary-dark/30 text-m3-tertiary dark:text-m3-tertiary-dark"
+                            : "bg-emerald-500/12 hover:bg-emerald-500/20 dark:bg-emerald-400/15 dark:hover:bg-emerald-400/25 text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        <span className="material-symbols-rounded text-sm" aria-hidden="true">
+                          {activeAltVersion.is_published === false ? "lock" : "public"}
+                        </span>
+                        <span>
+                          {activeAltVersion.is_published === false ? "Admin Draft" : "Public"}
+                        </span>
+                      </button>
                     </div>
                   )}
 
