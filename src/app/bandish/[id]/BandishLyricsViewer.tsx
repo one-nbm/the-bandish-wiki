@@ -10,6 +10,7 @@ import { BandishScanViewer } from "@/components/BandishScanViewer";
 import { BookLinkButton } from "@/components/BookLinkButton";
 import { ProvenanceBadge, type BandishSourceType } from "@/components/ProvenanceBadge";
 import BandishFormModal, { type BandishFormRecord } from "@/components/BandishFormModal";
+import MergeBandishModal from "@/components/MergeBandishModal";
 import OcrCorrectionModal from "./OcrCorrectionModal";
 import {
   deleteBandishLyricVersion,
@@ -68,6 +69,7 @@ export default function BandishLyricsViewer({
   const prevGlobalLanguageRef = useRef(language);
   const [fontStep, setFontStep] = useState<number>(1);
   const [editModalVersionId, setEditModalVersionId] = useState<string | null>(null);
+  const [isMergeOpen, setIsMergeOpen] = useState<boolean>(false);
   const { showToast } = useToast();
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -195,6 +197,41 @@ export default function BandishLyricsViewer({
     }
   };
 
+  const handleMergeSuccess = ({
+    targetBandish,
+    addedVersionId,
+    deletedSourceId,
+  }: {
+    targetBandish: Record<string, unknown>;
+    addedVersionId: string;
+    deletedSourceId: string;
+  }) => {
+    setIsMergeOpen(false);
+    const targetId = String(targetBandish.id);
+    const targetTitle = String(targetBandish.title || "bandish");
+    if (deletedSourceId === bandishState.id) {
+      showToast({
+        type: "success",
+        message: `Combined into "${targetTitle}". Redirecting…`,
+      });
+      router.replace(`/bandish/${targetId}`);
+      return;
+    }
+    setBandishState(targetBandish as unknown as BandishFormRecord);
+    const nextVersions = Array.isArray(targetBandish.lyric_versions)
+      ? (targetBandish.lyric_versions as BandishLyricVersion[])
+      : [];
+    const added = nextVersions.find((v) => v.id === addedVersionId);
+    if (added && (added.is_published !== false || (isAdmin && showUnpublished))) {
+      setActiveVersionId(added.id);
+    }
+    showToast({
+      type: "success",
+      message: `Combined bandish as "${added?.label || "alternate version"}".`,
+    });
+    router.refresh();
+  };
+
   const handleDeleteVersion = async (ver: BandishLyricVersion) => {
     if (!window.confirm(`Remove lyric version "${ver.label}"?`)) return;
     setDeletingId(ver.id);
@@ -304,6 +341,19 @@ export default function BandishLyricsViewer({
                   </span>
                   <span>Add Version</span>
                 </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setIsMergeOpen(true)}
+                    title="Combine this bandish with another entry"
+                    className="touch-hit-expand inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[42px] px-3.5 sm:px-4 rounded-full bg-white hover:bg-m3-surface-container dark:bg-m3-surface-container-dark dark:hover:bg-m3-surface-high-dark text-gray-800 dark:text-gray-200 hover:text-m3-secondary dark:hover:text-m3-secondary-dark text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                  >
+                    <span className="material-symbols-rounded text-base" aria-hidden="true">
+                      merge
+                    </span>
+                    <span>Merge</span>
+                  </button>
+                )}
               </>
             )}
 
@@ -544,6 +594,19 @@ export default function BandishLyricsViewer({
           allRaags={allRaags}
           onClose={() => setEditModalVersionId(null)}
           onSuccess={handleFormSuccess}
+        />
+      )}
+
+      {/* Admin Merge Bandish Modal */}
+      {isAdmin && (
+        <MergeBandishModal
+          isOpen={isMergeOpen}
+          bandish={{
+            ...bandishState,
+            lyric_versions_count: allVersions.length,
+          }}
+          onClose={() => setIsMergeOpen(false)}
+          onMerged={handleMergeSuccess}
         />
       )}
     </>

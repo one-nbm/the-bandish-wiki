@@ -60,6 +60,7 @@ interface BandishModalProps {
   canNavigateNext?: boolean;
   onClose: () => void;
   onEdit: (bandish: BandishModalRecord, versionId?: string) => void;
+  onMerge?: (bandish: BandishModalRecord) => void;
 }
 
 const emptySubscribe = () => () => {};
@@ -136,6 +137,7 @@ export function BandishModal({
   canNavigateNext = false,
   onClose,
   onEdit,
+  onMerge,
 }: BandishModalProps) {
   const router = useRouter();
   const { language, enableGlur, showUnpublished } = usePreferences();
@@ -758,6 +760,21 @@ export function BandishModal({
                       <span className="hidden sm:inline">
                         {effectiveRole === "admin" ? "Edit" : "Suggest"}
                       </span>
+                    </button>
+                  )}
+
+                  {effectiveRole === "admin" && onMerge && (
+                    <button
+                      type="button"
+                      onClick={() => onMerge(bandish)}
+                      aria-label="Combine with another bandish"
+                      title="Combine with another bandish"
+                      className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border text-xs font-bold cursor-pointer bg-m3-surface-container dark:bg-m3-surface-high-dark border-m3-secondary/25 dark:border-m3-surface-high-dark text-m3-secondary dark:text-m3-secondary-dark hover:border-m3-secondary/60 dark:hover:border-m3-secondary-dark/60 ${BUTTON_MOTION} ${FOCUS_RING}`}
+                    >
+                      <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
+                        merge
+                      </span>
+                      <span className="hidden sm:inline">Merge</span>
                     </button>
                   )}
 

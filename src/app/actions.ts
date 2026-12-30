@@ -3088,6 +3088,411 @@ export async function deleteBandishLyricVersion(
   return { success: true };
 }
 
+// ─── Admin: Merge Duplicate / Variant Bandishes ────────────────────────────
+
+export interface BandishMergeCandidate {
+  id: string;
+  title: string;
+  raag: string;
+  taal?: string | null;
+  lay?: string[] | null;
+  composer?: string | null;
+  tradition?: string | null;
+  book?: string | null;
+  source_page?: string | null;
+  source_type?: "human" | "ocr" | null;
+  scan_image_url?: string | null;
+  is_published?: boolean | null;
+  contributor?: string | null;
+  notes?: string | null;
+  lyrics?: {
+    devanagari?: string | null;
+    english?: string | null;
+  } | null;
+  lyric_versions_count: number;
+  renditions_count: number;
+  similarityScore: number;
+}
+
+function tokenizeForSimilarity(text: string): Set<string> {
+  const cleaned = text
+    .toLowerCase()
+    .replace(/[।॥.,!?;:'"()[\]{}\-–—/\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return new Set();
+  const tokens = cleaned.split(" ").filter((t) => t.length >= 2);
+  // Add consonant-skeleton variants for Roman tokens to catch spelling differences (e.g. samujhayo vs samajhaavore)
+  const out = new Set<string>();
+  for (const tok of tokens) {
+    out.add(tok);
+    if (/^[a-z]+$/.test(tok) && tok.length >= 4) {
+      const skel = tok.replace(/[aeiou]+/g, "").slice(0, 4);
+      if (skel.length >= 3) out.add(`~${skel}`);
+    }
+  }
+  return out;
+}
+
+function computeCandidateSimilarity(
+  anchor: { title?: string | null; lyrics?: { devanagari?: string | null; english?: string | null } | null },
+  cand: { title?: string | null; lyrics?: { devanagari?: string | null; english?: string | null } | null }
+): number {
+  const anchorText = [
+    anchor.title || "",
+    (anchor.lyrics?.devanagari || "").slice(0, 180),
+    (anchor.lyrics?.english || "").slice(0, 180),
+  ].join(" ");
+  const candText = [
+    cand.title || "",
+    (cand.lyrics?.devanagari || "").slice(0, 180),
+    (cand.lyrics?.english || "").slice(0, 180),
+  ].join(" ");
+
+  const aSet = tokenizeForSimilarity(anchorText);
+  const bSet = tokenizeForSimilarity(candText);
+  if (aSet.size === 0 || bSet.size === 0) return 0;
+
+  let overlap = 0;
+  for (const tok of aSet) {
+    if (bSet.has(tok)) overlap++;
+  }
+  const union = aSet.size + bSet.size - overlap;
+  return union > 0 ? overlap / union : 0;
+}
+
+function extractRenditionKey(r: unknown): string | null {
+  if (!r || typeof r !== "object") return null;
+  const obj = r as { url?: string; youtube_url?: string; videoId?: string };
+  if (obj.videoId && obj.videoId.trim()) return `vid:${obj.videoId.trim()}`;
+  const rawUrl = (obj.url || obj.youtube_url || "").trim();
+  if (!rawUrl) return null;
+  const match = rawUrl.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+  return match ? `vid:${match[1]}` : `url:${rawUrl.toLowerCase()}`;
+}
+
+export async function getBandishMergeCandidates(
+  currentBandishId: string,
+  searchQuery?: string
+): Promise<{
+  success: boolean;
+  candidates?: BandishMergeCandidate[];
+  error?: string;
+}> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Only administrators can merge bandishes." };
+  }
+
+  const { data: current, error: currErr } = await supabaseAdmin
+    .from("bandishes")
+    .select("id, title, raag, lyrics")
+    .eq("id", currentBandishId)
+    .single();
+
+  if (currErr || !current) {
+    return { success: false, error: "Current bandish not found." };
+  }
+
+  const selectCols =
+    "id, title, raag, taal, lay, composer, tradition, book, source_page, source_type, scan_image_url, is_published, contributor, notes, lyrics, lyric_versions, youtube_renditions";
+
+  const trimmedQuery = (searchQuery || "").trim();
+  let rows: Array<Record<string, unknown>> = [];
+
+  if (trimmedQuery.length >= 2) {
+    const safePattern = `%${trimmedQuery.replace(/[,%()]/g, "")}%`;
+    const { data, error: qErr } = await supabaseAdmin
+      .from("bandishes")
+      .select(selectCols)
+      .neq("id", currentBandishId)
+      .or(
+        `title.ilike.${safePattern},raag.ilike.${safePattern},book.ilike.${safePattern},composer.ilike.${safePattern}`
+      )
+      .limit(80);
+
+    if (qErr) {
+      console.error("getBandishMergeCandidates search error:", qErr);
+      return { success: false, error: qErr.message };
+    }
+    rows = (data as Array<Record<string, unknown>>) || [];
+  } else {
+    const raagTrimmed = (current.raag || "").trim();
+    const queryBuilder = supabaseAdmin
+      .from("bandishes")
+      .select(selectCols)
+      .neq("id", currentBandishId);
+
+    const { data, error: qErr } = raagTrimmed
+      ? await queryBuilder.ilike("raag", raagTrimmed).limit(160)
+      : await queryBuilder.limit(60);
+
+    if (qErr) {
+      console.error("getBandishMergeCandidates raag lookup error:", qErr);
+      return { success: false, error: qErr.message };
+    }
+    rows = (data as Array<Record<string, unknown>>) || [];
+  }
+
+  const currentLyrics = (current.lyrics as { devanagari?: string | null; english?: string | null } | null) || null;
+  const currentRaagLower = (current.raag || "").trim().toLowerCase();
+
+  const candidates: BandishMergeCandidate[] = rows.map((row) => {
+    const rowLyrics = (row.lyrics as { devanagari?: string | null; english?: string | null; roman?: string | null } | null) || null;
+    const normalizedLyrics = rowLyrics
+      ? {
+          devanagari: rowLyrics.devanagari ?? null,
+          english: rowLyrics.english ?? rowLyrics.roman ?? null,
+        }
+      : null;
+    const sim = computeCandidateSimilarity(
+      { title: current.title as string, lyrics: currentLyrics },
+      { title: row.title as string, lyrics: normalizedLyrics }
+    );
+    const sameRaagBonus =
+      currentRaagLower &&
+      String(row.raag || "").trim().toLowerCase() === currentRaagLower
+        ? 0.05
+        : 0;
+
+    return {
+      id: String(row.id),
+      title: String(row.title || "Untitled"),
+      raag: String(row.raag || ""),
+      taal: (row.taal as string | null) ?? null,
+      lay: Array.isArray(row.lay)
+        ? (row.lay as string[])
+        : typeof row.lay === "string" && row.lay.trim()
+          ? [row.lay.trim()]
+          : null,
+      composer: (row.composer as string | null) ?? null,
+      tradition: (row.tradition as string | null) ?? null,
+      book: (row.book as string | null) ?? null,
+      source_page: (row.source_page as string | null) ?? null,
+      source_type: (row.source_type as "human" | "ocr" | null) ?? null,
+      scan_image_url: (row.scan_image_url as string | null) ?? null,
+      is_published: (row.is_published as boolean | null) ?? true,
+      contributor: (row.contributor as string | null) ?? null,
+      notes: (row.notes as string | null) ?? null,
+      lyrics: normalizedLyrics,
+      lyric_versions_count: Array.isArray(row.lyric_versions) ? row.lyric_versions.length : 0,
+      renditions_count: Array.isArray(row.youtube_renditions) ? row.youtube_renditions.length : 0,
+      similarityScore: Math.min(1, Number((sim + sameRaagBonus).toFixed(4))),
+    };
+  });
+
+  candidates.sort((a, b) => {
+    if (Math.abs(b.similarityScore - a.similarityScore) > 0.01) {
+      return b.similarityScore - a.similarityScore;
+    }
+    const aPub = a.is_published !== false ? 1 : 0;
+    const bPub = b.is_published !== false ? 1 : 0;
+    if (bPub !== aPub) return bPub - aPub;
+    return a.title.localeCompare(b.title);
+  });
+
+  return { success: true, candidates };
+}
+
+export async function mergeBandishes(payload: {
+  targetId: string;
+  sourceId: string;
+  versionLabel: string;
+  notes?: string;
+  publishVersion?: boolean;
+}): Promise<{
+  success: boolean;
+  targetBandish?: Record<string, unknown>;
+  addedVersionId?: string;
+  deletedSourceId?: string;
+  error?: string;
+}> {
+  const { authorized, error, supabaseAdmin } = await authorizeAdmin();
+  if (!authorized || !supabaseAdmin) {
+    return { success: false, error: error ?? "Only administrators can merge bandishes." };
+  }
+
+  const targetId = (payload.targetId || "").trim();
+  const sourceId = (payload.sourceId || "").trim();
+  const versionLabel = (payload.versionLabel || "").trim();
+
+  if (!targetId || !sourceId) {
+    return { success: false, error: "Both a primary bandish and a bandish to merge are required." };
+  }
+  if (targetId === sourceId) {
+    return { success: false, error: "Cannot merge a bandish into itself." };
+  }
+  if (versionLabel.length < 2 || versionLabel.length > 120) {
+    return { success: false, error: "Please enter a version label between 2 and 120 characters." };
+  }
+
+  const [{ data: target, error: targetErr }, { data: source, error: sourceErr }] = await Promise.all([
+    supabaseAdmin.from("bandishes").select("*").eq("id", targetId).single(),
+    supabaseAdmin.from("bandishes").select("*").eq("id", sourceId).single(),
+  ]);
+
+  if (targetErr || !target) {
+    return { success: false, error: "Primary (target) bandish not found." };
+  }
+  if (sourceErr || !source) {
+    return { success: false, error: "Bandish to merge (source) not found." };
+  }
+
+  const sourceLyricsObj =
+    (source.lyrics as { devanagari?: string | null; english?: string | null; roman?: string | null } | null) || null;
+  const sourceDevanagari = (sourceLyricsObj?.devanagari || "").trim() || null;
+  const sourceEnglish = (sourceLyricsObj?.english || sourceLyricsObj?.roman || "").trim() || null;
+  const hasAnyLyrics = Boolean(sourceDevanagari || sourceEnglish);
+
+  const sourceLay = normalizeLayArray(source.lay as string[] | string | null);
+  const newVersionId = crypto.randomUUID();
+  const mergedVersion: BandishLyricVersion = {
+    id: newVersionId,
+    label: versionLabel,
+    devanagari: sourceDevanagari,
+    english: sourceEnglish,
+    taal: typeof source.taal === "string" && source.taal.trim() ? source.taal.trim() : null,
+    lay: sourceLay.length > 0 ? sourceLay : null,
+    composer:
+      typeof source.composer === "string" && source.composer.trim()
+        ? source.composer.trim()
+        : null,
+    tradition:
+      typeof source.tradition === "string" && source.tradition.trim()
+        ? source.tradition.trim()
+        : null,
+    source_book:
+      typeof source.book === "string" && source.book.trim() ? source.book.trim() : null,
+    source_page:
+      typeof source.source_page === "string" && source.source_page.trim()
+        ? source.source_page.trim()
+        : null,
+    source_type:
+      source.source_type === "ocr" || source.source_type === "human"
+        ? source.source_type
+        : source.scan_image_url
+          ? "ocr"
+          : "human",
+    scan_image_url:
+      typeof source.scan_image_url === "string" && source.scan_image_url.trim()
+        ? source.scan_image_url.trim()
+        : null,
+    notes:
+      (payload.notes || "").trim() ||
+      (typeof source.notes === "string" && source.notes.trim() ? source.notes.trim() : null),
+    contributor:
+      typeof source.contributor === "string" && source.contributor.trim()
+        ? source.contributor.trim()
+        : "The Bandish Wiki",
+    is_published: hasAnyLyrics ? payload.publishVersion !== false : false,
+  };
+
+  // Preserve all existing alternate lyric versions on both target and source
+  const targetVersions: BandishLyricVersion[] = Array.isArray(target.lyric_versions)
+    ? (target.lyric_versions as BandishLyricVersion[])
+    : [];
+  const sourceVersions: BandishLyricVersion[] = Array.isArray(source.lyric_versions)
+    ? (source.lyric_versions as BandishLyricVersion[])
+    : [];
+
+  const usedIds = new Set<string>([
+    ...targetVersions.map((v) => v.id),
+    newVersionId,
+  ]);
+  const carriedSourceVersions: BandishLyricVersion[] = sourceVersions.map((v) => {
+    const id = v.id && !usedIds.has(v.id) ? v.id : crypto.randomUUID();
+    usedIds.add(id);
+    return { ...v, id };
+  });
+
+  const nextVersions: BandishLyricVersion[] = [
+    ...targetVersions,
+    mergedVersion,
+    ...carriedSourceVersions,
+  ];
+
+  // Merge & deduplicate youtube_renditions so zero recordings are lost
+  const targetRenditions = Array.isArray(target.youtube_renditions)
+    ? (target.youtube_renditions as Array<Record<string, unknown>>)
+    : [];
+  const sourceRenditions = Array.isArray(source.youtube_renditions)
+    ? (source.youtube_renditions as Array<Record<string, unknown>>)
+    : [];
+
+  const seenRenditionKeys = new Set<string>();
+  const mergedRenditions: Array<Record<string, unknown>> = [];
+  for (const r of [...targetRenditions, ...sourceRenditions]) {
+    const key = extractRenditionKey(r);
+    if (key) {
+      if (seenRenditionKeys.has(key)) continue;
+      seenRenditionKeys.add(key);
+    }
+    mergedRenditions.push(r);
+  }
+
+  // Step 1: Update target FIRST and confirm success before touching source
+  const { data: updatedTarget, error: updateErr } = await supabaseAdmin
+    .from("bandishes")
+    .update({
+      lyric_versions: nextVersions,
+      youtube_renditions: mergedRenditions,
+    })
+    .eq("id", targetId)
+    .select("*")
+    .single();
+
+  if (updateErr || !updatedTarget) {
+    console.error("mergeBandishes update error:", updateErr);
+    return {
+      success: false,
+      error: updateErr?.message || "Failed to update primary bandish.",
+    };
+  }
+
+  // Step 2: Delete source row by exact ID now that target safely holds all merged content
+  const { error: deleteErr } = await supabaseAdmin
+    .from("bandishes")
+    .delete()
+    .eq("id", sourceId);
+
+  if (deleteErr) {
+    console.error("mergeBandishes delete error:", deleteErr);
+    return {
+      success: false,
+      error: `Merged version was saved to "${target.title}", but removing the duplicate failed: ${deleteErr.message}`,
+    };
+  }
+
+  invalidatePublicCache("bandishes");
+  revalidatePath("/");
+  revalidatePath("/raags");
+  revalidatePath(`/bandish/${targetId}`);
+  revalidatePath(`/bandish/${sourceId}`);
+
+  const raagSlugs = new Set(
+    [target.raag, source.raag]
+      .filter((r): r is string => typeof r === "string" && r.trim().length > 0)
+      .map((r) =>
+        r
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)+/g, "")
+      )
+      .filter(Boolean)
+  );
+  for (const slug of raagSlugs) {
+    revalidatePath(`/raag/${slug}`);
+  }
+
+  return {
+    success: true,
+    targetBandish: updatedTarget as Record<string, unknown>,
+    addedVersionId: newVersionId,
+    deletedSourceId: sourceId,
+  };
+}
+
 
 export interface AdminNotificationSnapshot {
   pendingStagedCount: number;

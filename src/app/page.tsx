@@ -14,6 +14,7 @@ import WelcomeScreen, {
 import { BandishCard } from "@/components/BandishCard";
 import { BandishModal } from "@/components/BandishModal";
 import BandishFormModal from "@/components/BandishFormModal";
+import MergeBandishModal from "@/components/MergeBandishModal";
 import PublicBandishSubmitModal from "@/components/PublicBandishSubmitModal";
 import {
   ArchiveFilterPanel,
@@ -113,6 +114,7 @@ export default function Home() {
   const [isPublicSubmitOpen, setIsPublicSubmitOpen] = useState(false);
   const [editingBandish, setEditingBandish] = useState<any | null>(null);
   const [editingVersionId, setEditingVersionId] = useState<string>("primary");
+  const [mergingBandish, setMergingBandish] = useState<any | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{ message: string, onConfirm: () => void } | null>(null);
   // Keyboard-highlighted card lives in refs (never React state) so arrow keys cause zero re-renders of the grid
   const activeCardRef = useRef<{ id: string; el: HTMLElement } | null>(null);
@@ -317,9 +319,9 @@ export default function Home() {
 
   // Lock Background Scrolling (BandishModal & WikiInfoModal manage their own lock through exit animations)
   useEffect(() => {
-    if (!(isAddOpen || editingBandish)) return;
+    if (!(isAddOpen || editingBandish || mergingBandish)) return;
     return acquireScrollLock();
-  }, [isAddOpen, editingBandish]);
+  }, [isAddOpen, editingBandish, mergingBandish]);
 
   const topRaags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -433,6 +435,38 @@ export default function Home() {
     // Close the viewing modal without animation to transition smoothly to edit
     setSelectedBandish(null);
   };
+
+  const openMergeModal = (bandish: any) => {
+    setMergingBandish(bandish);
+    setSelectedBandish(null);
+  };
+
+  const handleMergeSuccess = useCallback(
+    ({
+      targetBandish,
+      deletedSourceId,
+    }: {
+      targetBandish: Record<string, unknown>;
+      addedVersionId: string;
+      deletedSourceId: string;
+    }) => {
+      archiveSessionCache = null;
+      const targetId = String(targetBandish.id);
+      setBaseData((prev) =>
+        prev
+          .filter((b) => b.id !== deletedSourceId)
+          .map((b) => (b.id === targetId ? targetBandish : b))
+      );
+      setMergingBandish(null);
+      setSelectedBandish(targetBandish);
+      router.refresh();
+      showToast({
+        message: `Combined into "${String(targetBandish.title || "bandish")}" successfully!`,
+        type: "success",
+      });
+    },
+    [router, showToast]
+  );
 
   const maxExistingId = useMemo(() => {
     const currentIds = baseData.map(b => parseInt(b.id, 10)).filter(n => !isNaN(n));
@@ -633,7 +667,7 @@ export default function Home() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isModalOpen = Boolean(selectedBandish || isAddOpen || editingBandish);
+      const isModalOpen = Boolean(selectedBandish || isAddOpen || editingBandish || mergingBandish);
 
       if (e.key === "Escape") {
         if (confirmDialog) setConfirmDialog(null);
@@ -813,7 +847,7 @@ export default function Home() {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("reset-browsing", handleResetBrowsing);
     };
-  }, [confirmDialog, isSettingsOpen, closeSettings, isFilterOpen, isAddOpen, editingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
+  }, [confirmDialog, isSettingsOpen, closeSettings, isFilterOpen, isAddOpen, editingBandish, mergingBandish, selectedBandish, hasStartedBrowsing, selectBandish, clearActiveCard, activateCard]);
 
   const clearAllFiltersWithUndo = useCallback(() => {
     if (activeFilters.length === 0) return;
@@ -1484,9 +1518,38 @@ export default function Home() {
         onSuccess={handleBandishModalSuccess}
       />
 
+      {/* --- MERGE BANDISH MODAL (Admin only) --- */}
+      {isAdmin && (
+        <MergeBandishModal
+          isOpen={Boolean(mergingBandish)}
+          bandish={
+            mergingBandish
+              ? {
+                  ...mergingBandish,
+                  lyric_versions_count: Array.isArray(mergingBandish.lyric_versions)
+                    ? mergingBandish.lyric_versions.length
+                    : 0,
+                  renditions_count: Array.isArray(mergingBandish.youtube_renditions)
+                    ? mergingBandish.youtube_renditions.length
+                    : 0,
+                }
+              : null
+          }
+          onClose={() => {
+            const prev = mergingBandish;
+            setMergingBandish(null);
+            if (prev) {
+              const latest = baseData.find((b) => b.id === prev.id);
+              if (latest) setSelectedBandish(latest);
+            }
+          }}
+          onMerged={handleMergeSuccess}
+        />
+      )}
+
       {/* --- EXPANDED BANDISH MODAL (GPU-accelerated FLIP animation) --- */}
       <AnimatePresence onExitComplete={() => setIsModalAnimating(false)}>
-        {selectedBandish && !editingBandish && (() => {
+        {selectedBandish && !editingBandish && !mergingBandish && (() => {
           const currentIdx = processedData.findIndex((b) => b.id === selectedBandish.id);
           const canPrev = currentIdx > 0;
           const canNext = currentIdx >= 0 && currentIdx < processedData.length - 1;
@@ -1518,6 +1581,7 @@ export default function Home() {
               canNavigateNext={canNext}
               onClose={closeModal}
               onEdit={openEditModal}
+              onMerge={isAdmin ? openMergeModal : undefined}
             />
           );
         })()}
