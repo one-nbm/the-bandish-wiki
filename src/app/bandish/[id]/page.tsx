@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ProvenanceBadge, BandishSourceType } from "@/components/ProvenanceBadge";
 import { PageBreadcrumbs } from "@/components/PageBreadcrumbs";
+import { BandishSymbol } from "@/components/WikiIcon";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
 import { BookEditorialBand, BookBackToTopButton } from "@/components/BookEditorialBand";
 import BandishLyricsViewer from "./BandishLyricsViewer";
@@ -597,8 +598,12 @@ export default async function BandishPage({
                       className="group pt-5 border-t border-m3-primary/15 dark:border-m3-surface-high-dark flex flex-col justify-between gap-3 min-w-0"
                     >
                       <div className="space-y-2 min-w-0">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
-                          {reasonText}
+                        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400">
+                          <BandishSymbol
+                            icon={reasonBadge.icon}
+                            className="text-[14px] text-m3-primary dark:text-m3-primary-dark shrink-0"
+                          />
+                          <span>{reasonText}</span>
                         </p>
 
                         <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white leading-snug break-words [overflow-wrap:anywhere]">

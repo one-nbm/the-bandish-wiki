@@ -16,6 +16,7 @@ import ContributorSubmissionsList from "./ContributorSubmissionsList";
 import { UserRole, type RoleApplicationRecord } from "@/app/actions";
 import { useToast } from "@/components/ToastProvider";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { WikiIcon } from "@/components/WikiIcon";
 import { usePreferences } from "@/components/PreferencesProvider";
 
 interface ContributedBandish {
@@ -634,9 +635,10 @@ export default function EditorDashboard({
           }`}
         >
           <div className="flex items-center justify-between w-full mb-3">
-            <span className="material-symbols-rounded text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark">
-              queue_music
-            </span>
+            <WikiIcon
+              name="tanpura"
+              className="text-2xl sm:text-3xl text-m3-primary dark:text-m3-primary-dark"
+            />
             <span
               className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap transition-colors ${
                 activeTab === "raags"
@@ -1265,7 +1267,7 @@ export default function EditorDashboard({
               {
                 value: "raags",
                 label: `Raags (${userRaags.length})`,
-                icon: "queue_music",
+                icon: "tanpura",
               },
             ]}
           />
@@ -1441,7 +1443,7 @@ export default function EditorDashboard({
         ) : userRaags.length === 0 ? (
           <div className="text-center py-12 px-6 rounded-2xl border border-dashed border-m3-surface-high dark:border-m3-surface-high-dark bg-m3-surface/30 dark:bg-m3-surface-dark/30">
             <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/10 flex items-center justify-center text-m3-primary dark:text-m3-primary-dark">
-              <span className="material-symbols-rounded text-2xl">queue_music</span>
+              <WikiIcon name="tanpura" className="text-2xl" />
             </div>
             <h3 className="text-base font-bold text-gray-900 dark:text-white">
               No raags authored yet

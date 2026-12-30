@@ -2,6 +2,7 @@
 
 import React, { useId, useRef } from "react";
 import { LayoutGroup, motion } from "framer-motion";
+import { BandishSymbol } from "@/components/WikiIcon";
 
 export const SEGMENTED_SPRING = {
   type: "spring" as const,
@@ -13,7 +14,7 @@ export const SEGMENTED_SPRING = {
 export interface SegmentedOption<T extends string> {
   value: T;
   label: React.ReactNode;
-  /** Optional Material Symbol icon name rendered before the label */
+  /** Optional Material Symbol or custom WikiIcon name rendered before the label */
   icon?: string;
   /** Optional custom active sliding pill background classes (defaults to M3 primary) */
   activePillClassName?: string;
@@ -194,9 +195,7 @@ export function SegmentedControl<T extends string>({
                 )}
                 <span className="relative z-[1] inline-flex items-center justify-center gap-1.5 max-w-full min-w-0">
                   {option.icon && (
-                    <span className="material-symbols-rounded text-sm leading-none shrink-0" aria-hidden="true">
-                      {option.icon}
-                    </span>
+                    <BandishSymbol icon={option.icon} className="text-sm leading-none shrink-0" />
                   )}
                   <span className="truncate">{option.label}</span>
                 </span>
@@ -273,9 +272,7 @@ export function SegmentedControl<T extends string>({
               )}
               <span className="relative z-[1] inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
                 {option.icon && (
-                  <span className="material-symbols-rounded text-sm leading-none shrink-0" aria-hidden="true">
-                    {option.icon}
-                  </span>
+                  <BandishSymbol icon={option.icon} className="text-sm leading-none shrink-0" />
                 )}
                 <span>{option.label}</span>
               </span>

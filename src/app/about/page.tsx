@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
 import { WikiPageHeader } from "@/components/WikiPageHeader";
 import { AboutFooterBand } from "@/components/AboutFooterBand";
+import { BandishSymbol } from "@/components/WikiIcon";
 import { ABOUT_GUIDE_LINKS, UPCOMING_FOOTER_PAGE_LIST } from "@/data/aboutPages";
 
 export const metadata: Metadata = {
@@ -67,7 +68,7 @@ export default function AboutWikiPage() {
                     aria-hidden="true"
                     className="w-11 h-11 rounded-full bg-m3-primary/10 dark:bg-m3-primary-dark/15 text-m3-primary dark:text-m3-primary-dark flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 transition-transform duration-200 [@media(hover:hover)]:group-hover:scale-105"
                   >
-                    <span className="material-symbols-rounded text-xl">{item.icon}</span>
+                    <BandishSymbol icon={item.icon} className="text-xl" />
                   </span>
                   <div className="min-w-0 space-y-1">
                     <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white group-hover:text-m3-primary dark:group-hover:text-m3-primary-dark transition-colors">

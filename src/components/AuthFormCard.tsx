@@ -313,7 +313,7 @@ export default function AuthFormCard({
         type="button"
         onClick={handleGoogleLogin}
         disabled={loading || googleLoading}
-        className="w-full min-h-[48px] flex items-center justify-center gap-3 bg-white dark:bg-m3-surface-container-dark hover:bg-gray-50 dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-white border border-m3-surface-high dark:border-m3-surface-high-dark px-5 py-3 rounded-2xl font-bold text-sm sm:text-base transition-colors duration-200 active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2 dark:focus-visible:ring-offset-m3-surface-dark"
+        className="w-full min-h-[48px] flex items-center justify-center gap-3 bg-m3-surface-container hover:bg-m3-surface-high/75 dark:bg-m3-surface-high-dark/80 dark:hover:bg-m3-surface-high-dark text-gray-900 dark:text-white px-5 py-3 rounded-full font-bold text-sm sm:text-base transition-colors duration-200 active:scale-[0.98] disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
       >
         <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -367,7 +367,7 @@ export default function AuthFormCard({
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="e.g. Pandit Ravi / Your Name"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+              className="w-full min-h-[46px] px-5 py-2.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark border-2 border-transparent text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium transition-colors duration-150 focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark"
             />
           </div>
         )}
@@ -387,7 +387,7 @@ export default function AuthFormCard({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+            className="w-full min-h-[46px] px-5 py-2.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark border-2 border-transparent text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium transition-colors duration-150 focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark"
           />
         </div>
 
@@ -420,13 +420,13 @@ export default function AuthFormCard({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "signup" ? "At least 6 characters" : "Enter your password"}
-                className="w-full min-h-[44px] pl-4 pr-12 py-2.5 rounded-xl bg-white dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium focus-visible:outline-none focus-visible:border-m3-primary dark:focus-visible:border-m3-primary-dark"
+                className="w-full min-h-[46px] pl-5 pr-12 py-2.5 rounded-full bg-m3-surface-container dark:bg-m3-surface-dark border-2 border-transparent text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 text-base sm:text-sm font-medium transition-colors duration-150 focus:outline-none focus:border-m3-primary dark:focus:border-m3-primary-dark"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-full text-gray-500 dark:text-gray-400 hover:bg-m3-surface-high/60 dark:hover:bg-m3-surface-high-dark hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
                   {showPassword ? "visibility_off" : "visibility"}
@@ -439,7 +439,7 @@ export default function AuthFormCard({
         <button
           type="submit"
           disabled={loading || googleLoading}
-          className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 font-bold text-sm sm:text-base transition-colors duration-200 active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark focus-visible:ring-offset-2 dark:focus-visible:ring-offset-m3-surface-dark"
+          className="w-full min-h-[48px] px-5 py-3 rounded-full bg-m3-primary hover:bg-m3-primary/90 dark:bg-m3-primary-dark dark:hover:bg-m3-primary-dark/90 text-white dark:text-gray-900 font-bold text-sm sm:text-base transition-colors duration-200 active:scale-[0.98] disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
         >
           <span className="material-symbols-rounded text-[1.15rem]" aria-hidden="true">
             {mode === "signin"

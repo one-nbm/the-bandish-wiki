@@ -186,14 +186,14 @@ export default function SignInModal({
                 ...morphStyle,
                 transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease",
               }}
-              className="relative z-10 w-full max-w-[460px] max-h-[90dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark"
+              className="relative z-10 w-full max-w-[460px] max-h-[90dvh] overflow-y-auto overscroll-contain m3-scrollbar bg-m3-surface dark:bg-m3-surface-container-dark rounded-[2rem] p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] border border-m3-surface-high dark:border-m3-surface-high-dark"
             >
               <button
                 ref={closeBtnRef}
                 type="button"
                 onClick={closeModal}
                 aria-label="Close sign in dialog"
-                className="absolute top-5 right-5 w-11 h-11 flex items-center justify-center bg-m3-surface-container dark:bg-m3-surface-high-dark hover:bg-m3-surface-high dark:hover:bg-m3-surface-container-dark text-gray-900 dark:text-white rounded-full border border-m3-surface-high dark:border-m3-surface-high-dark transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark"
+                className="absolute top-5 right-5 w-11 h-11 flex items-center justify-center bg-m3-surface-container hover:bg-m3-surface-high/70 dark:bg-m3-surface-high-dark dark:hover:bg-m3-surface-dark text-gray-900 dark:text-white rounded-full transition-colors active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-m3-primary dark:focus-visible:outline-m3-primary-dark"
               >
                 <span className="material-symbols-rounded text-xl" aria-hidden="true">
                   close

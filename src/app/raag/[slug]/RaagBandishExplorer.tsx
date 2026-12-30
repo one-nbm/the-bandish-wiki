@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { WikiIcon } from "@/components/WikiIcon";
 import { parseTaalList, taalMatchesFilter } from "@/utils/traditionFormatters";
 import { getSummaryComposer } from "@/utils/composerVisibility";
 import { useLenis } from "lenis/react";
@@ -454,12 +455,10 @@ export default function RaagBandishExplorer({
         {/* Bandish Cards or Actionable Empty State */}
         {bandishes.length === 0 ? (
           <div className="p-8 sm:p-10 rounded-3xl bg-m3-surface-container/45 dark:bg-m3-surface-container-dark border border-m3-surface-high dark:border-m3-surface-high-dark text-center space-y-4">
-            <span
-              className="material-symbols-rounded text-3xl text-m3-primary dark:text-m3-primary-dark"
-              aria-hidden="true"
-            >
-              library_music
-            </span>
+            <WikiIcon
+              name="tanpura"
+              className="text-3xl text-m3-primary dark:text-m3-primary-dark"
+            />
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">
                 No published bandishes in Raag {raagName} yet

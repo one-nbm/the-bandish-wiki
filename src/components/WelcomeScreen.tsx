@@ -9,6 +9,7 @@ import { usePreferences } from "./PreferencesProvider";
 import { slugifyBookTitle } from "@/data/books";
 import { getSummaryComposer } from "@/utils/composerVisibility";
 import HeroSamayBackdrop from "./HeroSamayBackdrop";
+import { WikiIcon } from "./WikiIcon";
 
 interface RaagRecord {
   name: string;
@@ -1327,8 +1328,12 @@ export default function WelcomeScreen({
                     →
                   </span>
                 </div>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
-                  Explore by scale &amp; thaat
+                <p className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400 mt-2 leading-relaxed">
+                  <WikiIcon
+                    name="tanpura"
+                    className="text-base text-m3-secondary dark:text-m3-secondary-dark shrink-0 mt-0.5"
+                  />
+                  <span>Explore by scale &amp; thaat</span>
                 </p>
               </Link>
             )}

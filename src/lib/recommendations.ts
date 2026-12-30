@@ -108,14 +108,14 @@ export function getRecommendedBandishes(
       score += 40;
       const displayLay = Array.isArray(b.lay) ? b.lay.join(", ") : (b.lay || "");
       reasons.push({
-        icon: "timer",
+        icon: "tabla",
         label: `Same Taal & Tempo: ${sharedTaal}${displayLay ? ` (${displayLay})` : ""}`,
         weight: 40,
       });
     } else if (sameTaal) {
       score += 25;
       reasons.push({
-        icon: "timer",
+        icon: "tabla",
         label: `Same Rhythm: ${sharedTaal}`,
         weight: 25,
       });
@@ -133,7 +133,7 @@ export function getRecommendedBandishes(
       score += 30;
       const displayThaat = raagToThaatMap[candNormRaag] || currentThaat;
       reasons.push({
-        icon: "grain",
+        icon: "harmonium",
         label: `Shared Thaat: ${displayThaat}`,
         weight: 30,
       });

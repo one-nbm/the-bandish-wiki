@@ -46,7 +46,7 @@ export const ABOUT_GUIDE_LINKS: readonly AboutGuideLink[] = [
     shortTitle: "Raag Terms",
     description:
       "A concise glossary of core Hindustani classical terms used across the wiki: Thaat, Samay & Ritu, Vadi & Samvadi, Ang, and Taal & Lay.",
-    icon: "music_note",
+    icon: "tanpura",
   },
   {
     slug: "sur-notation",
@@ -55,7 +55,7 @@ export const ABOUT_GUIDE_LINKS: readonly AboutGuideLink[] = [
     shortTitle: "Sur Notation",
     description:
       "How to read The Bandish Wiki's keyboard-friendly Romanized swara notation — the 12 swaras, octaves (saptak), phrasing, and kan swars.",
-    icon: "piano",
+    icon: "harmonium",
   },
 ] as const;
 

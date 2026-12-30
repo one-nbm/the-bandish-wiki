@@ -5,6 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import EditRaagModal from "./EditRaagModal";
 import { PageBreadcrumbs } from "@/components/PageBreadcrumbs";
 import SurNotationGuideButton from "@/components/SurNotationGuideButton";
+import { WikiIcon } from "@/components/WikiIcon";
 import HeroSamayBackdrop from "@/components/HeroSamayBackdrop";
 import {
   BookEditorialBand,
@@ -638,8 +639,14 @@ export default async function RaagPage({
             <div className="pt-8 border-t border-m3-primary/15 dark:border-m3-surface-high-dark grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
               {hasComposers && (
                 <div className={hasTaals ? "lg:col-span-7" : "lg:col-span-12"}>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-3 tabular-nums">
-                    Composers in this Raag ({topComposers.length})
+                  <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-3 tabular-nums">
+                    <span
+                      className="material-symbols-rounded text-[15px] text-m3-tertiary dark:text-m3-tertiary-dark shrink-0"
+                      aria-hidden="true"
+                    >
+                      person
+                    </span>
+                    <span>Composers in this Raag ({topComposers.length})</span>
                   </h2>
                   <div className="flex flex-wrap gap-2">
                     {topComposers.map(([composer, count]) => {
@@ -677,8 +684,12 @@ export default async function RaagPage({
                       : "lg:col-span-12"
                   }
                 >
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-3 tabular-nums">
-                    Taals in this Raag ({topTaals.length})
+                  <h2 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-3 tabular-nums">
+                    <WikiIcon
+                      name="tabla"
+                      className="text-[15px] text-m3-secondary dark:text-m3-secondary-dark"
+                    />
+                    <span>Taals in this Raag ({topTaals.length})</span>
                   </h2>
                   <div className="flex flex-wrap gap-2">
                     {topTaals.map(([taal, count]) => {

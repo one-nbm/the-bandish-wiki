@@ -10,6 +10,7 @@ import {
 } from "@/utils/traditionFormatters";
 import { acquireScrollLock } from "@/utils/scrollLock";
 import { getSummaryComposer } from "@/utils/composerVisibility";
+import { BandishSymbol } from "@/components/WikiIcon";
 
 export type FilterEntry = { key: string; value: string };
 
@@ -19,15 +20,16 @@ interface FacetTab {
   key: FacetKey;
   label: string;
   placeholder: string;
+  icon: string;
 }
 
 const FACET_TABS: readonly FacetTab[] = [
-  { key: "raag", label: "Raag", placeholder: "Find a raag..." },
-  { key: "taal", label: "Taal", placeholder: "Find a taal..." },
-  { key: "lay", label: "Lay", placeholder: "Find a lay..." },
-  { key: "composer", label: "Composer", placeholder: "Find a composer..." },
-  { key: "book", label: "Book", placeholder: "Find a book..." },
-  { key: "tradition", label: "Gharana", placeholder: "Find a gharana..." },
+  { key: "raag", label: "Raag", placeholder: "Find a raag...", icon: "tanpura" },
+  { key: "taal", label: "Taal", placeholder: "Find a taal...", icon: "tabla" },
+  { key: "lay", label: "Lay", placeholder: "Find a lay...", icon: "speed" },
+  { key: "composer", label: "Composer", placeholder: "Find a composer...", icon: "person" },
+  { key: "book", label: "Book", placeholder: "Find a book...", icon: "menu_book" },
+  { key: "tradition", label: "Gharana", placeholder: "Find a gharana...", icon: "account_balance" },
 ];
 
 const INITIAL_CHIP_LIMIT = 18;
@@ -388,12 +390,13 @@ function ArchiveFilterPanelImpl({
             role="tab"
             aria-selected={isSelected}
             onClick={() => setActiveTab(tab.key)}
-            className={`touch-hit-expand inline-flex items-center gap-1 min-h-[34px] px-2.5 sm:px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
+            className={`touch-hit-expand inline-flex items-center gap-1.5 min-h-[34px] px-2.5 sm:px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-m3-primary dark:focus-visible:ring-m3-primary-dark ${
               isSelected
                 ? "bg-m3-primary dark:bg-m3-primary-dark text-white dark:text-gray-900"
                 : "text-gray-600 dark:text-gray-300 [@media(hover:hover)]:hover:text-gray-900 dark:[@media(hover:hover)]:hover:text-white [@media(hover:hover)]:hover:bg-m3-surface-container/70 dark:[@media(hover:hover)]:hover:bg-m3-surface-high-dark/50"
             }`}
           >
+            <BandishSymbol icon={tab.icon} className="text-[15px] leading-none shrink-0" />
             <span>{tab.label}</span>
             {activeCount > 0 && (
               <span

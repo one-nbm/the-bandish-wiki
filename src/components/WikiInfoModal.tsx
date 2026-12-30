@@ -17,6 +17,7 @@ import {
   useReducedMotion,
 } from "framer-motion";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { BandishSymbol } from "@/components/WikiIcon";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { acquireScrollLock } from "@/utils/scrollLock";
 import { decodeSurExamples } from "@/utils/raagHelpers";
@@ -45,7 +46,7 @@ const FOCUS_RING =
 const RAAG_GLOSSARY = [
   {
     term: "Thaat (Parent Scale)",
-    icon: "piano",
+    icon: "harmonium",
     definition:
       "One of the ten 7-note parent scales codified by Pt. V. N. Bhatkhande (e.g., Kalyan, Bhairav, Kafi) used to classify raags by their core swara set.",
   },
@@ -57,7 +58,7 @@ const RAAG_GLOSSARY = [
   },
   {
     term: "Vadi & Samvadi (Focal Notes)",
-    icon: "music_note",
+    icon: "tanpura",
     definition:
       "Vadi is the most important note of a raag; Samvadi is its second most important note, typically fourth or fifth away (with exceptions).",
   },
@@ -69,7 +70,7 @@ const RAAG_GLOSSARY = [
   },
   {
     term: "Taal & Lay (Rhythm & Tempo)",
-    icon: "timer",
+    icon: "tabla",
     definition:
       "Taal is the repeating rhythmic cycle (e.g., Tintaal, Ektaal, Jhaptaal); a bandish may be sung in multiple taals depending on lineage or gayki. Lay describes tempo from slowest to fastest: Vilambit, Madhyalay, and Drut.",
   },
@@ -402,7 +403,7 @@ export default function WikiInfoModal({
                         },
                         {
                           value: "terms",
-                          icon: "music_note",
+                          icon: "tanpura",
                           label: (
                             <>
                               <span className="sm:hidden">Terms</span>
@@ -412,7 +413,7 @@ export default function WikiInfoModal({
                         },
                         {
                           value: "notation",
-                          icon: "piano",
+                          icon: "harmonium",
                           label: (
                             <>
                               <span className="sm:hidden">Notation</span>
@@ -534,12 +535,10 @@ export default function WikiInfoModal({
                           {RAAG_GLOSSARY.map((entry) => (
                             <div key={entry.term} className="py-4 first:pt-1 last:pb-0 space-y-1.5">
                               <dt className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">
-                                <span
-                                  className="material-symbols-rounded text-xl text-m3-primary dark:text-m3-primary-dark shrink-0"
-                                  aria-hidden="true"
-                                >
-                                  {entry.icon}
-                                </span>
+                                <BandishSymbol
+                                  icon={entry.icon}
+                                  className="text-xl text-m3-primary dark:text-m3-primary-dark shrink-0"
+                                />
                                 <span>{entry.term}</span>
                               </dt>
                               <dd className="text-sm sm:text-[0.95rem] text-gray-700 dark:text-gray-300 leading-relaxed pl-7">

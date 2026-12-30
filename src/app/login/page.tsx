@@ -32,7 +32,7 @@ function LoginPageContent() {
           </Link>
         </div>
 
-        <div className="w-full bg-m3-surface dark:bg-m3-surface-dark rounded-[2rem] p-5 sm:p-8 md:p-10 border border-m3-surface-high dark:border-m3-surface-high-dark">
+        <div className="w-full bg-white dark:bg-m3-surface-container-dark rounded-[2rem] p-5 sm:p-8 md:p-10">
           <AuthFormCard
             variant="page"
             redirectPath={nextPath}
