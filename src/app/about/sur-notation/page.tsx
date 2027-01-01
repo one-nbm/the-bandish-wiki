@@ -7,7 +7,7 @@ import { AboutFooterBand } from "@/components/AboutFooterBand";
 import { SurNotationContextHeader } from "./SurNotationDecodedExample";
 
 export const metadata: Metadata = {
-  title: "Sur Notation — About This Wiki | The Bandish Wiki",
+  title: "Sur Notation",
   description:
     "Read Hindustani classical swara notation in The Bandish Wiki: the 12 swaras, Mandra/Madhya/Taar octaves (saptak), phrasing commas, and kan swars.",
   alternates: {

@@ -10,7 +10,7 @@ import VerifyQueueSkeleton from "./VerifyQueueSkeleton";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "OCR Verification Queue | The Bandish Wiki",
+  title: "OCR Verification Queue",
   description:
     "Side-by-side Devanagari proofreading cockpit for verifying dual-OCR bandish scans before publishing.",
   robots: {

@@ -53,13 +53,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const book = getBookBySlug(slug);
 
-  if (!book) return { title: "Book Not Found | The Bandish Wiki" };
+  if (!book) return { title: "Book Not Found" };
 
   const canonicalUrl = `https://bandish-wiki.vercel.app/book/${slug}`;
   const description = `${book.title} (${book.originalTitleDevanagari || ""}): ${book.description.slice(0, 160)}... Explore classical compositions, swar notations, and authentic Hindustani bandishes.`;
 
   return {
-    title: `${book.title} - Classical Music Book & Bandishes | The Bandish Wiki`,
+    title: `${book.title} — Classical Music Book & Bandishes`,
     description,
     alternates: {
       canonical: canonicalUrl,

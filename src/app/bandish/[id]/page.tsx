@@ -116,7 +116,7 @@ export async function generateMetadata({
     .single();
   const bandish = data as BandishRecord | null;
 
-  if (!bandish) return { title: "Not Found | The Bandish Wiki" };
+  if (!bandish) return { title: "Bandish Not Found" };
 
   const canonicalUrl = `https://bandish-wiki.vercel.app/bandish/${resolvedId}`;
   const taalLabel = bandish.taal?.trim() || "Hindustani Classical";
@@ -130,9 +130,9 @@ export async function generateMetadata({
   }`;
 
   return {
-    title: `${bandish.title} - ${bandish.raag}${
+    title: `${bandish.title} — ${bandish.raag}${
       bandish.taal ? ` (${bandish.taal})` : ""
-    } | The Bandish Wiki`,
+    }`,
     description,
     alternates: {
       canonical: canonicalUrl,

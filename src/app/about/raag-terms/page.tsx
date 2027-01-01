@@ -7,7 +7,7 @@ import { AboutFooterBand } from "@/components/AboutFooterBand";
 import { BandishSymbol } from "@/components/WikiIcon";
 
 export const metadata: Metadata = {
-  title: "Raag Terms — About This Wiki | The Bandish Wiki",
+  title: "Raag Terms",
   description:
     "Glossary of core Hindustani classical terms used across The Bandish Wiki: Thaat, Samay & Ritu, Vadi & Samvadi, Ang, and Taal & Lay.",
   alternates: {

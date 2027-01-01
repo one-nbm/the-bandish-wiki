@@ -6,7 +6,7 @@ import { WikiPageHeader } from "@/components/WikiPageHeader";
 import { AboutFooterBand } from "@/components/AboutFooterBand";
 
 export const metadata: Metadata = {
-  title: "Using the Wiki — About This Wiki | The Bandish Wiki",
+  title: "Using the Wiki",
   description:
     "Learn how to search, filter, navigate with keyboard shortcuts, switch scripts, listen to renditions, and contribute to The Bandish Wiki.",
   alternates: {

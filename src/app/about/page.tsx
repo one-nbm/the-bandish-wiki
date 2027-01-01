@@ -8,7 +8,7 @@ import { BandishSymbol } from "@/components/WikiIcon";
 import { ABOUT_GUIDE_LINKS, UPCOMING_FOOTER_PAGE_LIST } from "@/data/aboutPages";
 
 export const metadata: Metadata = {
-  title: "About This Wiki | The Bandish Wiki",
+  title: "About This Wiki",
   description:
     "Guides for using The Bandish Wiki, understanding Hindustani classical Raag terminology, reading Romanized Sur notation, and exploring project information.",
   alternates: {

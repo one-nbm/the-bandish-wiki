@@ -5,7 +5,7 @@ import { ComingSoonPage } from "@/components/ComingSoonPage";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Contact & Feedback (Coming Soon) | The Bandish Wiki",
+  title: "Contact & Feedback (Coming Soon)",
   description: "Coming soon — Contact & Feedback for The Bandish Wiki.",
   robots: {
     index: false,

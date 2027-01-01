@@ -11,14 +11,21 @@ import { getSummaryComposer } from "@/utils/composerVisibility";
 import HeroSamayBackdrop from "./HeroSamayBackdrop";
 import { WikiIcon } from "./WikiIcon";
 
-interface RaagRecord {
+export interface WelcomeRaagRecord {
   name: string;
   slug: string;
   thaat?: string | null;
   samay?: string | null;
 }
 
-interface FeaturedRaag extends RaagRecord {
+export interface InitialFeaturedRaag extends WelcomeRaagRecord {
+  bandishCount?: number;
+  samayKey: string;
+  samayLabel: string;
+  samayIcon: string;
+}
+
+interface FeaturedRaag extends WelcomeRaagRecord {
   bandishCount?: number;
 }
 
@@ -115,6 +122,9 @@ type WelcomeScreenProps = {
   onRetryArchive?: () => void;
   raagCounts?: Record<string, number>;
   sampleBandishes?: SampleBandishExcerpt[];
+  initialFeaturedSample?: SampleBandishExcerpt | null;
+  initialRaags?: WelcomeRaagRecord[];
+  initialFeaturedRaag?: InitialFeaturedRaag | null;
   topRaags?: TopRaagCount[];
   liveMatches?: HeroSearchMatch[];
   liveMatchTotal?: number;
@@ -150,6 +160,9 @@ export default function WelcomeScreen({
   onRetryArchive,
   raagCounts = {},
   sampleBandishes = [],
+  initialFeaturedSample = null,
+  initialRaags = [],
+  initialFeaturedRaag = null,
   topRaags = [],
   liveMatches = [],
   liveMatchTotal = 0,
@@ -165,8 +178,9 @@ export default function WelcomeScreen({
     () => false
   );
 
-  const [allRaags, setAllRaags] = useState<RaagRecord[]>([]);
-  const [raagsLoading, setRaagsLoading] = useState(true);
+  const hasInitialRaags = initialRaags.length > 0;
+  const [allRaags, setAllRaags] = useState<WelcomeRaagRecord[]>(initialRaags);
+  const [raagsLoading, setRaagsLoading] = useState(!hasInitialRaags);
   const [raagsError, setRaagsError] = useState(false);
 
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -230,7 +244,7 @@ export default function WelcomeScreen({
     [clientNow]
   );
 
-  // Query ONLY the lightweight raags table — bandish counts come directly from page.tsx's baseData
+  // Query ONLY the lightweight raags table if SSR didn't already supply it
   const loadRaagsIndex = useCallback(async () => {
     const supabase = createClient();
     const { data, error } = await supabase
@@ -238,7 +252,7 @@ export default function WelcomeScreen({
       .select("name, slug, thaat, samay")
       .order("name");
     if (error) throw error;
-    return (data as RaagRecord[]) || [];
+    return (data as WelcomeRaagRecord[]) || [];
   }, []);
 
   const handleRetryRaags = useCallback(() => {
@@ -251,6 +265,7 @@ export default function WelcomeScreen({
   }, [loadRaagsIndex]);
 
   useEffect(() => {
+    if (hasInitialRaags) return;
     let cancelled = false;
     loadRaagsIndex()
       .then((rows) => {
@@ -268,7 +283,7 @@ export default function WelcomeScreen({
     return () => {
       cancelled = true;
     };
-  }, [loadRaagsIndex]);
+  }, [hasInitialRaags, loadRaagsIndex]);
 
   // Close live search popover when clicking outside
   useEffect(() => {
@@ -292,15 +307,29 @@ export default function WelcomeScreen({
     return map;
   }, [allRaags]);
 
+  const activeTimeState = useMemo(() => {
+    if (timeState) return timeState;
+    if (initialFeaturedRaag) {
+      return {
+        samay: initialFeaturedRaag.samayKey,
+        label: initialFeaturedRaag.samayLabel,
+        icon: initialFeaturedRaag.samayIcon,
+      };
+    }
+    return null;
+  }, [timeState, initialFeaturedRaag]);
+
   const isSamayReady = Boolean(isMounted && clientNow && !raagsLoading && !isArchiveLoading);
 
   const featuredRaag: FeaturedRaag | null = useMemo(() => {
-    if (!isSamayReady || !clientNow || !timeState || allRaags.length === 0) return null;
+    if (!isSamayReady || !clientNow || !timeState || allRaags.length === 0) {
+      return initialFeaturedRaag;
+    }
 
     const raagsWithPublicBandishes = allRaags.filter(
       (r) => (raagCounts[r.name.trim().toLowerCase()] || 0) > 0
     );
-    if (raagsWithPublicBandishes.length === 0) return null;
+    if (raagsWithPublicBandishes.length === 0) return initialFeaturedRaag;
 
     const samayLower = timeState.samay.toLowerCase();
     let pool = raagsWithPublicBandishes.filter((r) =>
@@ -318,25 +347,22 @@ export default function WelcomeScreen({
 
     const sortedPool = [...pool].sort((a, b) => a.name.localeCompare(b.name));
     const picked = pickDeterministicItem(sortedPool, timeState.samay, clientNow);
-    if (!picked) return null;
+    if (!picked) return initialFeaturedRaag;
 
     return {
       ...picked,
       bandishCount: raagCounts[picked.name.trim().toLowerCase()] || 0,
     };
-  }, [isSamayReady, clientNow, timeState, allRaags, raagCounts]);
+  }, [isSamayReady, clientNow, timeState, allRaags, raagCounts, initialFeaturedRaag]);
 
   const dayKey = clientNow
     ? `${clientNow.getFullYear()}-${clientNow.getMonth()}-${clientNow.getDate()}`
     : null;
 
-  // Pick today's featured bandish deterministically once per calendar day (never rotates mid-day by Samay)
+  // Pick today's featured bandish deterministically once per calendar day (falls back cleanly to SSR value)
   const featuredSample = useMemo(() => {
-    if (!dayKey || isArchiveLoading) {
-      return null as SampleBandishExcerpt | null;
-    }
-    if (!sampleBandishes || sampleBandishes.length === 0) {
-      return null as SampleBandishExcerpt | null;
+    if (!dayKey || isArchiveLoading || !sampleBandishes || sampleBandishes.length === 0) {
+      return initialFeaturedSample;
     }
     const multiRenditionPool = sampleBandishes.filter(
       (b) => (b.renditionCount ?? 0) >= 3
@@ -346,12 +372,14 @@ export default function WelcomeScreen({
 
     const sorted = [...eligiblePool].sort((a, b) => a.id.localeCompare(b.id));
     const [year, month, day] = dayKey.split("-").map(Number);
-    return pickDeterministicItem(
-      sorted,
-      "daily-featured-bandish",
-      new Date(year, month, day)
+    return (
+      pickDeterministicItem(
+        sorted,
+        "daily-featured-bandish",
+        new Date(year, month, day)
+      ) ?? initialFeaturedSample
     );
-  }, [dayKey, isArchiveLoading, sampleBandishes]);
+  }, [dayKey, isArchiveLoading, sampleBandishes, initialFeaturedSample]);
 
   const featuredRenditionCount = featuredSample?.renditionCount ?? (featuredSample?.hasAudio ? 1 : 0);
   const featuredArtists = useMemo(
@@ -490,7 +518,7 @@ export default function WelcomeScreen({
           Generous vertical air, subtle Samay horizon light, minimal chrome
          ===================================================================== */}
       <div className="relative w-full">
-        <HeroSamayBackdrop samay={timeState?.samay} />
+        <HeroSamayBackdrop samay={activeTimeState?.samay} />
         <section
           aria-label="Search the archive"
           className="relative z-10 w-full max-w-6xl mx-auto page-safe-x pt-6 sm:pt-10 lg:pt-12 pb-6 sm:pb-8 lg:pb-10 min-h-[calc(100svh-4.5rem)] flex flex-col justify-between"
@@ -845,7 +873,7 @@ export default function WelcomeScreen({
                   </button>
                 )}
               </span>
-            ) : isArchiveLoading ? (
+            ) : isArchiveLoading && totalBandishes === 0 ? (
               <span>Loading archive index...</span>
             ) : totalBandishes > 0 ? (
               <>
@@ -1252,7 +1280,7 @@ export default function WelcomeScreen({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           {/* Pillar 1: Samay-Matched Time-of-Day Raag */}
           <div className="sm:col-span-2 lg:col-span-1 pb-5 sm:pb-10 lg:pb-0 lg:pr-10">
-            {!isMounted || !timeState || raagsLoading || isArchiveLoading ? (
+            {!featuredRaag && (!isMounted || !activeTimeState || raagsLoading || isArchiveLoading) ? (
               <div aria-busy="true" aria-live="polite" className="animate-pulse space-y-2.5 py-1">
                 <span className="sr-only">Loading time-of-day raag...</span>
                 <div className="h-6 w-40 bg-m3-surface-high/70 dark:bg-m3-surface-high-dark rounded-full" />
@@ -1261,7 +1289,7 @@ export default function WelcomeScreen({
             ) : raagsError ? (
               <div role="alert" className="space-y-2.5">
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white leading-snug">
-                  {timeState.label} unavailable
+                  {activeTimeState?.label || "Time-of-day raag"} unavailable
                 </h2>
                 <button
                   type="button"
@@ -1271,7 +1299,7 @@ export default function WelcomeScreen({
                   Try again
                 </button>
               </div>
-            ) : featuredRaag ? (
+            ) : featuredRaag && activeTimeState ? (
               <Link
                 href={
                   featuredRaag.slug
@@ -1296,11 +1324,11 @@ export default function WelcomeScreen({
                     className="material-symbols-rounded text-base text-m3-secondary dark:text-m3-secondary-dark shrink-0 mt-0.5"
                     aria-hidden="true"
                   >
-                    {timeState.icon}
+                    {activeTimeState.icon}
                   </span>
                   <span>
                     {[
-                      timeState.label,
+                      activeTimeState.label,
                       featuredRaag.thaat && `${featuredRaag.thaat}\u00A0thaat`,
                       featuredRaag.bandishCount != null &&
                         `${featuredRaag.bandishCount}\u00A0bandish${

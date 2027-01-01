@@ -15,7 +15,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Book Directory | The Bandish Wiki",
+  title: "Book Directory",
   description:
     "Explore classical Hindustani music treatises, compendiums, and songbooks indexed in The Bandish Wiki — including Raag Sarita, Sangita Raga-Kalpadruma, and Kramik Pustak Malika.",
   alternates: {
