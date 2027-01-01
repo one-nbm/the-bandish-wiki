@@ -47,5 +47,6 @@ next-env.d.ts
 .gemini/
 .impeccable/
 
-# Local extraction data & PDFs
+# Local extraction data, PDFs & OAuth secret downloads
 bandish_files/
+client_secret*.json

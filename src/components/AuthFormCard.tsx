@@ -292,7 +292,7 @@ export default function AuthFormCard({
         </p>
       </div>
 
-      {/* Google Sign-In (Google Identity Services + Supabase signInWithIdToken, with OAuth fallback) */}
+      {/* Google Sign-In (native Next.js OAuth 2.0 + Supabase signInWithIdToken, with OAuth fallback) */}
       <GoogleSignInButton
         resolvedNext={resolvedNext}
         disabled={loading}
